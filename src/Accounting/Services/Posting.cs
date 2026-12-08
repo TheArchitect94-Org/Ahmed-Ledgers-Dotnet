@@ -10,7 +10,7 @@ namespace Accounting.Services;
 
 /// <summary>
 /// Posting transactions to the ledger, and clearing receivables and payables by assignment. These are the C# forms of
-/// the Laravel package's <c>Transaction::post</c>, <c>addAssigned</c> and <c>processAssigned</c>.
+/// upstream's <c>Transaction::post</c>, <c>addAssigned</c> and <c>processAssigned</c>.
 /// </summary>
 public static class Posting
 {
@@ -124,7 +124,7 @@ public static class Posting
 
     /// <summary>
     /// Clears as much of the transaction's balance as the account allows, against its outstanding items oldest first: each item
-    /// is cleared in full until the balance runs out, and the last one partly. This is the Laravel package's <c>Assignment::bulkAssign</c>.
+    /// is cleared in full until the balance runs out, and the last one partly. This is upstream's <c>Assignment::bulkAssign</c>.
     /// Each assignment is saved and validated as any other.
     /// </summary>
     public static async Task BulkAssignAsync(this AccountingDbContext db, Transaction transaction, CancellationToken ct = default)

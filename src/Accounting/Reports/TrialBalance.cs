@@ -25,7 +25,7 @@ public sealed class DebitCredit
 
 /// <summary>
 /// The trial balance of a reporting period: the closing balance of every account, grouped by account type under the income
-/// statement and the balance sheet. This is the Laravel package's <c>TrialBalance</c>.
+/// statement and the balance sheet. This is upstream's <c>TrialBalance</c>.
 /// </summary>
 public sealed class TrialBalance : FinancialStatement
 {

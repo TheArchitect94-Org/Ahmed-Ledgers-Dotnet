@@ -14,7 +14,7 @@ public sealed record OverClearedFinding(long Id, string ClearedType, decimal Amo
 /// <summary>
 /// Finds records that versions before 7.1.1 may have corrupted. Nothing here changes data. An over cleared transaction is a
 /// fact, but how to put it right is an accounting decision. A compounded balance cannot be told apart from one that was
-/// legitimately re-entered, so those findings are candidates to check against the source of the balance. This is the Laravel package's
+/// legitimately re-entered, so those findings are candidates to check against the source of the balance. This is upstream's
 /// <c>BalanceAudit</c>.
 /// </summary>
 public static class BalanceAudit

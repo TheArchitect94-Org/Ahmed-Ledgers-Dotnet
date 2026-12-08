@@ -8,7 +8,7 @@ namespace Accounting.Services;
 /// <summary>
 /// Restoring and force deleting soft deleted records. A soft delete by a signed in user records a <see cref="RecycledObject"/>,
 /// so that the last recycler can restore the record. A destroyed (force deleted) record cannot be restored, and force deleting
-/// records nothing. These are the Recycling trait's <c>restore</c> and <c>forceDelete</c> of the Laravel package.
+/// records nothing. These are the Recycling trait's <c>restore</c> and <c>forceDelete</c> of upstream.
 /// </summary>
 public static class Recycling
 {

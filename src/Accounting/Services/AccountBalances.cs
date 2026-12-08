@@ -23,7 +23,7 @@ public sealed class SectionCategory
     public decimal Total { get; set; }
 }
 
-/// <summary>The balances of a chart of accounts section, as the Laravel package's <c>sectionBalances</c> returns them.</summary>
+/// <summary>The balances of a chart of accounts section, as upstream's <c>sectionBalances</c> returns them.</summary>
 public sealed record SectionBalances(
     decimal SectionOpeningBalance,
     decimal SectionMovement,
@@ -44,13 +44,13 @@ public sealed record AccountTransactions(decimal Total, IReadOnlyList<Transactio
 
 /// <summary>
 /// Account balances from ledger rows and opening balances. Balances are keyed by currency id: the entity's reporting
-/// currency always has a key, and the requested currency has one too when given. This is the Laravel package's Account balance API.
+/// currency always has a key, and the requested currency has one too when given. This is upstream's Account balance API.
 /// </summary>
 public static class AccountBalances
 {
     /// <summary>
     /// The opening balance of the account in a reporting period. The period is the year given, or the current one. A period
-    /// that does not exist has no balances, so the result is zero (the Laravel package throws here instead).
+    /// that does not exist has no balances, so the result is zero (upstream throws here instead).
     /// </summary>
     public static async Task<Dictionary<long, decimal>> OpeningBalanceAsync(this AccountingDbContext db, Account account,
         int? year = null, long? currencyId = null, CancellationToken ct = default)
@@ -230,7 +230,7 @@ public static class AccountBalances
     }
 
     /// <summary>
-    /// The balances of the accounts of a category, as the Laravel package's <c>Category::getAccountBalances</c> gives them: the
+    /// The balances of the accounts of a category, as upstream's <c>Category::getAccountBalances</c> gives them: the
     /// total of the closing balances in the reporting currency, and each account with a non-zero balance. The balance is
     /// from the start date (the start of the period containing the end date by default) to the end date (now by default),
     /// and the opening balance of the period is added when the start is the start of the period.
@@ -374,7 +374,7 @@ public static class AccountBalances
     /// <summary>
     /// The contribution of one transaction to an account: debits less credits of its ledger rows. Without a currency the
     /// rows' reporting amounts are summed; with one, the amounts in that currency (the rows' amounts divided by their rates).
-    /// Like the Laravel package's Ledger::contribution, the currency is not used to filter the rows.
+    /// Like upstream's Ledger::contribution, the currency is not used to filter the rows.
     /// </summary>
     public static async Task<decimal> ContributionAsync(this AccountingDbContext db, Account account, long transactionId,
         long? currencyId = null, CancellationToken ct = default)

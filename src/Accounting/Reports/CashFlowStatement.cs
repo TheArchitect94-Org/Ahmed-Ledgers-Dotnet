@@ -7,11 +7,11 @@ namespace Accounting.Reports;
 
 /// <summary>
 /// The cash flow statement for a period, using the indirect method: operations, investment and financing cash flows, from
-/// which the cash at the start and end of the period are found. This is the Laravel package's <c>CashFlowStatement</c>.
+/// which the cash at the start and end of the period are found. This is upstream's <c>CashFlowStatement</c>.
 /// </summary>
 public sealed class CashFlowStatement : FinancialStatement
 {
-    /// <summary>The sections whose movements feed operations, in the order the Laravel package sums them.</summary>
+    /// <summary>The sections whose movements feed operations, in the order upstream sums them.</summary>
     private static readonly string[] Sections =
     [
         Statements.Provisions,

@@ -12,14 +12,14 @@ namespace Accounting.Services;
 public sealed record TransactionCurrency(long CurrencyId, string CurrencyCode);
 
 /// <summary>
-/// One forex translation of an account's balance in a currency, as the Laravel package's <c>getTranslations</c> reports it:
+/// One forex translation of an account's balance in a currency, as upstream's <c>getTranslations</c> reports it:
 /// the closing rate, the balances in the currency and in the reporting currency, the translation and whether it is posted.
 /// </summary>
 public sealed record TranslationLine(string Currency, decimal ClosingRate, decimal CurrencyBalance, decimal LocalBalance,
     decimal ForeignBalance, decimal Translation, bool Posted);
 
 /// <summary>
-/// Forex translation of the foreign currency balances of a reporting period, as the Laravel package's ReportingPeriod does it. Each
+/// Forex translation of the foreign currency balances of a reporting period, as upstream's ReportingPeriod does it. Each
 /// foreign currency balance is translated at the period's closing rate, and the difference is booked against an equity forex
 /// account by an unposted journal entry. Those journal entries are the period's <see cref="ClosingTransaction"/>s until they
 /// are posted. The period is read for its id, calendar year and status only, and is never attached to the context.

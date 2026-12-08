@@ -4,7 +4,7 @@ using Accounting.Models;
 namespace Accounting.Support;
 
 /// <summary>
-/// The human-readable names of records, as the Laravel package's <c>toString</c> methods give them: an account is named by its
+/// The human-readable names of records, as upstream's <c>toString</c> methods give them: an account is named by its
 /// type and name when a type is asked for, and a balance by its account and year.
 /// </summary>
 public static class Labels

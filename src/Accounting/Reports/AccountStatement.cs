@@ -12,7 +12,7 @@ public sealed record StatementLine(Transaction Transaction, string TransactionTy
 /// <summary>
 /// The statement of an account for a period: its opening balance, the transactions that touched it with their debits and
 /// credits and running balance, and the closing balance. Amounts are in the reporting currency, or in the currency given.
-/// This is the Laravel package's <c>AccountStatement</c>.
+/// This is upstream's <c>AccountStatement</c>.
 /// </summary>
 public sealed class AccountStatement
 {

@@ -7,7 +7,7 @@ using Accounting.Support;
 
 namespace Accounting.Services;
 
-/// <summary>Entity lookups, and the defaults that the Laravel package creates on first use (default exchange rate, current reporting period).</summary>
+/// <summary>Entity lookups, and the defaults that upstream creates on first use (default exchange rate, current reporting period).</summary>
 public static class Entities
 {
     /// <summary>A query over <typeparamref name="T"/> that is not limited to the current entity. Soft deletes still apply.</summary>
@@ -73,7 +73,7 @@ public static class Entities
         return rate;
     }
 
-    /// <summary>The entity's default exchange rate, creating and saving it if there is none (the Laravel package's default_rate).</summary>
+    /// <summary>The entity's default exchange rate, creating and saving it if there is none (upstream's default_rate).</summary>
     public static async Task<ExchangeRate> GetDefaultRateAsync(this AccountingDbContext db, Entity entity, CancellationToken ct = default)
     {
         var rate = await db.FindOrAddDefaultRateAsync(entity, ct);
@@ -133,7 +133,7 @@ public static class Entities
     }
 
     /// <summary>
-    /// The entity's reporting period for the current year, created (and saved) if there is none, as the Laravel package does on first use.
+    /// The entity's reporting period for the current year, created (and saved) if there is none, as upstream does on first use.
     /// </summary>
     public static async Task<ReportingPeriod> GetCurrentReportingPeriodAsync(this AccountingDbContext db, Entity entity, CancellationToken ct = default)
     {
@@ -148,7 +148,7 @@ public static class Entities
 
     /// <summary>
     /// The amount formatted for the entity's locale, or the given one, with the symbol of the currency: the entity's reporting
-    /// currency unless a currency code is given. This is the Laravel package's <c>localizeAmount</c>.
+    /// currency unless a currency code is given. This is upstream's <c>localizeAmount</c>.
     /// </summary>
     public static async Task<string> LocalizeAmountAsync(this AccountingDbContext db, Entity entity, decimal amount, string? currencyCode = null,
         string? locale = null, CancellationToken ct = default)

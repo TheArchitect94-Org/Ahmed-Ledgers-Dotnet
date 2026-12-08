@@ -8,7 +8,7 @@ namespace Accounting.Reports;
 
 /// <summary>
 /// The part of the financial statements that they share: the entity, the debit and credit totals, and the closing
-/// balance of each account type in each section. This is the Laravel package's <c>FinancialStatement</c>.
+/// balance of each account type in each section. This is upstream's <c>FinancialStatement</c>.
 /// </summary>
 public abstract class FinancialStatement
 {
@@ -32,7 +32,7 @@ public abstract class FinancialStatement
 
     /// <summary>
     /// The key of an account type in the statement maps: its upper snake case name, for example <c>INVENTORY</c> or
-    /// <c>NON_CURRENT_ASSET</c>. These are the keys the Laravel package's account type constants have.
+    /// <c>NON_CURRENT_ASSET</c>. These are the keys upstream's account type constants have.
     /// </summary>
     public static string Key(AccountType type) => ModelConfiguration.ToUpperSnake(type.ToString());
 
@@ -64,7 +64,7 @@ public abstract class FinancialStatement
     }
 
     /// <summary>
-    /// Adds the closing balance of each account type of each section, the way the Laravel package's <c>getSections</c> does. A type
+    /// Adds the closing balance of each account type of each section, the way upstream's <c>getSections</c> does. A type
     /// whose closing balance is zero is left out. The section maps must already have an entry for each section.
     /// </summary>
     protected async Task AddSectionsAsync(

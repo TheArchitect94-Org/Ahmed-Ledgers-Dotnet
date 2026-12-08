@@ -1,6 +1,6 @@
 # Accounting
 
-A .NET port of a Laravel package, a double-entry accounting library.
+A .NET port of an MIT-licensed PHP double-entry accounting library by Edward Mungai.
 It runs on Entity Framework Core and targets .NET 11.
 
 The port follows the upstream behaviour. Its tests are ported from the upstream PHP suite and check the same figures.
@@ -42,7 +42,7 @@ Statements are `IncomeStatement`, `BalanceSheet`, `CashFlowStatement` and `Trial
 way as upstream's constants: section names such as `ASSETS` or `NET_PROFIT`, and account types as upper snake names
 such as `NON_CURRENT_ASSET`.
 
-## Deliberate deviations from the Laravel package
+## Deliberate deviations from upstream
 
 - **Exception messages** have no trailing space when there is no detail.
 - **Opening balances for a period that does not exist** are zero. Upstream throws.

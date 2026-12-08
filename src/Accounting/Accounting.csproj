@@ -10,7 +10,7 @@
     <PackageId>Accounting</PackageId>
     <Version>0.1.0</Version>
     <Authors>Ahmed</Authors>
-    <Description>Accounting double-entry accounting for Entity Framework Core. A .NET port of the Laravel package.</Description>
+    <Description>double-entry accounting for Entity Framework Core. A .NET port of upstream.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1591</NoWarn>

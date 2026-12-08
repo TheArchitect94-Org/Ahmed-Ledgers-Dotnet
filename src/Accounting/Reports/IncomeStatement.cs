@@ -8,7 +8,7 @@ namespace Accounting.Reports;
 
 /// <summary>
 /// The income statement for a period: operating and non operating revenues and expenses, with gross profit, total
-/// revenue and net profit. This is the Laravel package's <c>IncomeStatement</c>.
+/// revenue and net profit. This is upstream's <c>IncomeStatement</c>.
 /// </summary>
 public sealed class IncomeStatement : FinancialStatement
 {
@@ -49,7 +49,7 @@ public sealed class IncomeStatement : FinancialStatement
 
     /// <summary>
     /// Loads the balances of the statement's sections, and works out its results. Each call starts from empty maps, so calling
-    /// it again gives the same figures. (the Laravel package accumulates the totals on each call.)
+    /// it again gives the same figures. (upstream accumulates the totals on each call.)
     /// </summary>
     public async Task GetSectionsAsync(CancellationToken ct = default)
     {

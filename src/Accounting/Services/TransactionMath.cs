@@ -78,7 +78,7 @@ public static class TransactionMath
 
     /// <summary>
     /// The VAT of a transaction: the total of its line items' VAT, and the total for each VAT code (keyed by the code, with
-    /// <c>total</c> for the sum of all of them). This is the Laravel package's <c>vat</c> attribute.
+    /// <c>total</c> for the sum of all of them). This is upstream's <c>vat</c> attribute.
     /// </summary>
     public static async Task<Dictionary<string, decimal>> GetVatAsync(this AccountingDbContext db, Transaction transaction, CancellationToken ct = default)
     {
@@ -100,7 +100,7 @@ public static class TransactionMath
 
     /// <summary>
     /// Whether a transaction can be assigned: its type is one that assigns, and no transaction has been cleared by it. This is
-    /// the Laravel package's <c>assignable</c> predicate.
+    /// upstream's <c>assignable</c> predicate.
     /// </summary>
     public static async Task<bool> IsAssignableAsync(this AccountingDbContext db, Transaction transaction, CancellationToken ct = default)
     {
@@ -114,7 +114,7 @@ public static class TransactionMath
 
     /// <summary>
     /// Whether a transaction can be cleared: its type is one that clears, and it has not assigned anything. This is
-    /// the Laravel package's <c>clearable</c> predicate.
+    /// upstream's <c>clearable</c> predicate.
     /// </summary>
     public static async Task<bool> IsClearableAsync(this AccountingDbContext db, Transaction transaction, CancellationToken ct = default)
     {
@@ -128,7 +128,7 @@ public static class TransactionMath
 
     /// <summary>
     /// The record an attachment names (its type is the full name of its class, and its id is the record's). Null when the
-    /// transaction has no attachment. This is the Laravel package's <c>attachment</c> relation.
+    /// transaction has no attachment. This is upstream's <c>attachment</c> relation.
     /// </summary>
     public static async Task<object?> GetAttachmentAsync(this AccountingDbContext db, Transaction transaction, CancellationToken ct = default)
     {

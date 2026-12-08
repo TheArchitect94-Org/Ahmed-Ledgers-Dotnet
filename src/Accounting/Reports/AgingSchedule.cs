@@ -10,7 +10,7 @@ public sealed record AgingAccount(Account Account, Dictionary<string, decimal> B
 
 /// <summary>
 /// The aging of the receivable or payable accounts of an entity as at an end date: the uncleared amounts of each account
-/// in brackets by the age of the transactions. This is the Laravel package's <c>AgingSchedule</c>.
+/// in brackets by the age of the transactions. This is upstream's <c>AgingSchedule</c>.
 /// </summary>
 public sealed class AgingSchedule
 {

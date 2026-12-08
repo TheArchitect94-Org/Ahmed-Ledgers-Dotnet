@@ -7,7 +7,7 @@ namespace Accounting.Reports;
 
 /// <summary>
 /// The balance sheet as at a date: assets, liabilities, equity and reconciliation, with net assets and total equity. Net
-/// profit of the period is shown in equity. This is the Laravel package's <c>BalanceSheet</c>.
+/// profit of the period is shown in equity. This is upstream's <c>BalanceSheet</c>.
 /// </summary>
 public sealed class BalanceSheet : FinancialStatement
 {

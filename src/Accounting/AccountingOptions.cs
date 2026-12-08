@@ -3,7 +3,7 @@ using System.Security.Cryptography;
 namespace Accounting;
 
 /// <summary>
-/// Configuration for the library. The defaults are those of the Laravel package's <c>config/accounting.php</c>.
+/// Configuration for the library. The defaults are those of upstream's <c>the upstream config file</c>.
 /// </summary>
 public sealed class AccountingOptions
 {

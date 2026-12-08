@@ -9,7 +9,7 @@ using Accounting.Transactions;
 
 namespace Accounting.Data;
 
-/// <summary>Maps the models onto tables and columns, as the Laravel package's migrations do.</summary>
+/// <summary>Maps the models onto tables and columns, as upstream's migrations do.</summary>
 public static class ModelConfiguration
 {
     /// <summary>
@@ -136,7 +136,7 @@ public static class ModelConfiguration
         modelBuilder.Entity<ReportingPeriod>().HasIndex(p => new { p.EntityId, p.CalendarYear });
     }
 
-    /// <summary>snake_case, as the the Laravel package column names are: <c>PostAccountId</c> becomes <c>post_account_id</c>.</summary>
+    /// <summary>snake_case, as the upstream column names are: <c>PostAccountId</c> becomes <c>post_account_id</c>.</summary>
     public static string ToSnakeCase(string name)
     {
         return Regex.Replace(name, "(?<!^)([A-Z])", "_$1").ToLowerInvariant();

@@ -15,7 +15,7 @@ public sealed record MisattachedBalance(Balance Balance, ReportingPeriod From, R
 /// <summary>
 /// Finds and moves balances that versions before 7.0.0 attached to the wrong reporting period. A balance entered in the
 /// months before the year start, in the period of the year it was entered, is moved to the period of the year before. Nothing
-/// is moved from a closed period, or to one that does not exist. This is the Laravel package's <c>MisattachedBalances</c>.
+/// is moved from a closed period, or to one that does not exist. This is upstream's <c>MisattachedBalances</c>.
 /// </summary>
 public static class MisattachedBalances
 {

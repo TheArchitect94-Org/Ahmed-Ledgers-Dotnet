@@ -10,7 +10,7 @@ namespace Accounting.Data;
 
 /// <summary>
 /// Turns posted transactions into ledger rows, and adds the rows for forex differences. It also maintains and verifies the
-/// hash chain. This is the posting logic of the Laravel package's <c>Ledger</c> model.
+/// hash chain. This is the posting logic of upstream's <c>Ledger</c> model.
 /// </summary>
 internal static class LedgerPoster
 {
@@ -162,7 +162,7 @@ internal static class LedgerPoster
 
     /// <summary>
     /// Compound posting: two passes, one per side. Each pass allocates the amounts of its side against the amounts of the
-    /// other side, in order, and writes one row per allocation. This is makeCompountEntryLedgers of the Laravel package.
+    /// other side, in order, and writes one row per allocation. This is makeCompountEntryLedgers of upstream.
     /// </summary>
     private static void PostCompound(PostingContext context, (List<(long AccountId, decimal Amount)> Credit, List<(long AccountId, decimal Amount)> Debit) entries, List<Ledger> rows)
     {

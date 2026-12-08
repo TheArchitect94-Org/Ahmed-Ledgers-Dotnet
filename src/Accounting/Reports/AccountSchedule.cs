@@ -31,7 +31,7 @@ public sealed record ScheduleLine(
 
 /// <summary>
 /// The schedule of a receivable or payable account as at an end date: each opening balance and transaction that is not
-/// fully cleared, with the totals and the average age of the uncleared lines. This is the Laravel package's <c>AccountSchedule</c>.
+/// fully cleared, with the totals and the average age of the uncleared lines. This is upstream's <c>AccountSchedule</c>.
 /// </summary>
 public sealed class AccountSchedule
 {

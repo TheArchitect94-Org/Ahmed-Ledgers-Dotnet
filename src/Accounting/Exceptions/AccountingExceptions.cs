@@ -1,6 +1,6 @@
 namespace Accounting.Exceptions;
 
-/// <summary>Base class of every error raised by the library. Messages match the Laravel package.</summary>
+/// <summary>Base class of every error raised by the accounting library. Messages match upstream.</summary>
 public abstract class AccountingException : Exception
 {
     /// <summary>The message is the text, followed by the detail when there is one.</summary>

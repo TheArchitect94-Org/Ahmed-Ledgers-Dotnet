@@ -9,7 +9,7 @@ public class Entity : SoftDeletableModel
     public long? ParentId { get; set; }
     public Entity? Parent { get; set; }
 
-    /// <summary>First month of the financial year, 1 to 12 (the Laravel package's year_start).</summary>
+    /// <summary>First month of the financial year, 1 to 12 (upstream's year_start).</summary>
     public int YearStart { get; set; } = 1;
 
     public bool MultiCurrency { get; set; }
@@ -74,7 +74,7 @@ public class Vat : SegregatedModel
 {
     public string Name { get; set; } = "";
 
-    /// <summary>One character tax code (as in the Laravel package's <c>code</c> column).</summary>
+    /// <summary>One character tax code (as in upstream's <c>code</c> column).</summary>
     public string Code { get; set; } = "";
 
     /// <summary>Percentage, for example 16 for 16%.</summary>

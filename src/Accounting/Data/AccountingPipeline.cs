@@ -9,7 +9,7 @@ using Accounting.Transactions;
 namespace Accounting.Data;
 
 /// <summary>
-/// The save pipeline. Before a save it processes every pending change, in dependency order, the way the Laravel package's
+/// The save pipeline. Before a save it processes every pending change, in dependency order, the way upstream's
 /// model <c>save()</c> and <c>delete()</c> methods do: defaults, validation, numbering, staged line items and
 /// assignments, balance conversion, soft deletes and recycling. A change it adds (a default rate, a line item, a
 /// forex row) is processed in the same pass.
@@ -250,7 +250,7 @@ internal static class AccountingPipeline
             && entry.OriginalValues.GetValue<AccountType>(nameof(Account.AccountType)) != account.AccountType;
         if (account.Code == 0 || typeChanged)
         {
-            // The count includes soft deleted accounts and, for a type change, the account itself, as the Laravel package does.
+            // The count includes soft deleted accounts and, for a type change, the account itself, as upstream does.
             var count = await db.Accounts.IgnoreQueryFilters()
                 .CountAsync(a => a.EntityId == account.EntityId && a.AccountType == account.AccountType, ct);
             var baseCode = options.AccountCodes.GetValueOrDefault(account.AccountType);
@@ -391,7 +391,7 @@ internal static class AccountingPipeline
         var options = db.AccountingOptions;
         var entity = await db.RequireEntityAsync(transaction.EntityId, ct);
 
-        // Main account. The subtype's rule runs first, as in the Laravel package; a missing account fails it.
+        // Main account. The subtype's rule runs first, as in upstream; a missing account fails it.
         var account = transaction.AccountId == 0
             ? null
             : transaction.Account is { } loadedAccount && loadedAccount.Id == transaction.AccountId
@@ -463,7 +463,7 @@ internal static class AccountingPipeline
 
     /// <summary>
     /// The next transaction number of the type in the period: the type code, the two digit period count, a slash and a
-    /// four digit sequence. The sequence counts soft deleted transactions too, as the Laravel package does.
+    /// four digit sequence. The sequence counts soft deleted transactions too, as upstream does.
     /// </summary>
     internal static async Task<string> TransactionNumberAsync(AccountingDbContext db, TransactionType type, DateTime date,
         ReportingPeriod period, Entity entity, CancellationToken ct)

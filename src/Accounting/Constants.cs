@@ -1,6 +1,6 @@
 namespace Accounting;
 
-/// <summary>Account types. Stored as their upper snake case name (e.g. <c>NON_CURRENT_ASSET</c>), as in the Laravel package.</summary>
+/// <summary>Account types. Stored as their upper snake case name (e.g. <c>NON_CURRENT_ASSET</c>), as in upstream.</summary>
 public enum AccountType
 {
     NonCurrentAsset = 1,
