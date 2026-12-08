@@ -34,4 +34,5 @@ test:
   stage: test
   needs: [build]
   script:
-    - dotnet test Ahmed.Dotnet.Ledgers.slnx --no-build --configuration Release --nologo
+    # Each job starts from a clean checkout, so the build job's output is not here: the tests build themselves.
+    - dotnet test Ahmed.Dotnet.Ledgers.slnx --configuration Release --nologo
