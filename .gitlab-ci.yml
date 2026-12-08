@@ -34,4 +34,4 @@ test:
   stage: test
   needs: [build]
   script:
-    - dotnet test Ahmed.Dotnet.Ledgers.slnx --no-build --configuration Release --logger "console;verbosity=normal"
+    - dotnet test Ahmed.Dotnet.Ledgers.slnx --no-build --configuration Release --nologo
