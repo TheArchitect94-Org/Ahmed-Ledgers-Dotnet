@@ -1,0 +1,37 @@
+# Build and test on the maintainer's MacBook, through a shell-executor GitLab Runner.
+#
+# Security: this project is public and its runner runs jobs as a local user on a personal machine. The pipeline only runs for
+# the default branch and for merge requests opened from this project (not from forks), and fork pipelines must not run on
+# this project's runners. Keep those project settings in place.
+
+workflow:
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_SOURCE_PROJECT_ID == $CI_PROJECT_ID
+
+stages:
+  - build
+  - test
+
+variables:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "1"
+
+default:
+  # The runner's shell may not have Homebrew on its PATH, so put the dotnet SDK's location first.
+  before_script:
+    - export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+    - dotnet --version
+
+build:
+  stage: build
+  script:
+    - dotnet restore Ahmed.Dotnet.Ledgers.slnx
+    - dotnet build Ahmed.Dotnet.Ledgers.slnx --no-restore --configuration Release -warnaserror
+
+test:
+  stage: test
+  needs: [build]
+  script:
+    - dotnet test Ahmed.Dotnet.Ledgers.slnx --no-build --configuration Release --logger "console;verbosity=normal"

@@ -1,0 +1,162 @@
+using Microsoft.EntityFrameworkCore;
+using Accounting;
+using Accounting.Data;
+using Accounting.Exceptions;
+using Accounting.Models;
+using Accounting.Reports;
+using Accounting.Support;
+
+namespace Accounting.Services;
+
+/// <summary>
+/// Posting transactions to the ledger, and clearing receivables and payables by assignment. These are the C# forms of
+/// the Laravel package's <c>Transaction::post</c>, <c>addAssigned</c> and <c>processAssigned</c>.
+/// </summary>
+public static class Posting
+{
+    /// <summary>
+    /// Saves the transaction and posts it to the ledger, in one database transaction: if posting fails (an unbalanced
+    /// compound entry, for example), nothing is saved. A transaction with no line items cannot be posted.
+    /// </summary>
+    public static async Task PostAsync(this AccountingDbContext db, Transaction transaction, CancellationToken ct = default)
+    {
+        if (transaction.GetLineItems().Count == 0)
+        {
+            throw new MissingLineItem();
+        }
+
+        // A new transaction is added here, as upstream's post() saves an unsaved model
+        if (db.Entry(transaction).State == EntityState.Detached)
+        {
+            db.Add(transaction);
+        }
+
+        // A caller's own database transaction takes precedence; otherwise posting gets its own
+        await using var scope = db.Database.CurrentTransaction is null
+            ? await db.Database.BeginTransactionAsync(ct)
+            : null;
+
+        await db.SaveChangesAsync(ct);
+
+        if (transaction.Compound)
+        {
+            var (credit, debit) = transaction.GetCompoundEntries();
+            if (credit.Sum(e => e.Amount) != debit.Sum(e => e.Amount))
+            {
+                throw new UnbalancedTransaction();
+            }
+        }
+
+        await LedgerPoster.PostAsync(db, transaction, ct);
+        await db.SaveChangesAsync(ct);
+
+        if (scope is not null)
+        {
+            await scope.CommitAsync(ct);
+        }
+    }
+
+    /// <summary>
+    /// Stages an assignment of part of a posted receivable or payable to this transaction. The amount is capped at the
+    /// transaction's remaining balance. Staged assignments take effect when <see cref="ProcessAssignedAsync"/> runs.
+    /// An existing assignment of the same cleared transaction is replaced.
+    /// </summary>
+    public static async Task AddAssignedAsync(this AccountingDbContext db, Transaction transaction, long clearedId, decimal amount,
+        CancellationToken ct = default)
+    {
+        var cleared = await db.Transactions.FirstOrDefaultAsync(t => t.Id == clearedId, ct);
+        if (cleared is null || !await db.IsPostedAsync(cleared.Id, ct))
+        {
+            throw new UnpostedAssignment();
+        }
+
+        // The existing assignment is removed first, so the balance below no longer counts it
+        var existing = await db.Assignments.FirstOrDefaultAsync(
+            a => a.TransactionId == transaction.Id && a.ClearedId == clearedId && a.ClearedType == ClearableType.Transaction, ct);
+        if (existing is not null)
+        {
+            db.Assignments.Remove(existing);
+            await db.SaveChangesAsync(ct);
+        }
+
+        if (transaction.Assigned.Any(a => a.ClearedId == clearedId) || amount <= 0)
+        {
+            return;
+        }
+
+        var staged = transaction.Assigned.Sum(a => a.Amount);
+        var remaining = await db.GetBalanceAsync(transaction, ct) - staged;
+        if (remaining > amount)
+        {
+            transaction.StageClearance(clearedId, amount);
+        }
+        else if (remaining > 0)
+        {
+            transaction.StageClearance(clearedId, remaining);
+        }
+    }
+
+    /// <summary>
+    /// Creates the assignments staged on the transaction, then clears the staging. The forex account is needed when the
+    /// rates of the two transactions differ, and is recorded on each assignment.
+    /// </summary>
+    public static async Task ProcessAssignedAsync(this AccountingDbContext db, Transaction transaction, long? forexAccountId = null,
+        CancellationToken ct = default)
+    {
+        var now = DateTime.Now;
+        foreach (var (clearedId, amount) in transaction.Assigned)
+        {
+            db.Assignments.Add(new Assignment
+            {
+                EntityId = transaction.EntityId,
+                AssignmentDate = now,
+                TransactionId = transaction.Id,
+                ForexAccountId = forexAccountId,
+                ClearedId = clearedId,
+                ClearedType = ClearableType.Transaction,
+                Amount = amount,
+            });
+        }
+
+        transaction.ClearStagedClearances();
+        await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Clears as much of the transaction's balance as the account allows, against its outstanding items oldest first: each item
+    /// is cleared in full until the balance runs out, and the last one partly. This is the Laravel package's <c>Assignment::bulkAssign</c>.
+    /// Each assignment is saved and validated as any other.
+    /// </summary>
+    public static async Task BulkAssignAsync(this AccountingDbContext db, Transaction transaction, CancellationToken ct = default)
+    {
+        var balance = await db.GetBalanceAsync(transaction, ct);
+        var account = await db.Unscoped<Account>().FirstAsync(a => a.Id == transaction.AccountId, ct);
+        var schedule = new AccountSchedule(db, account, transaction.CurrencyId);
+        await schedule.GetTransactionsAsync(ct);
+
+        foreach (var outstanding in schedule.Transactions)
+        {
+            if (Math.Round(balance, 4) <= 0)
+            {
+                break;
+            }
+
+            var amount = Math.Min(outstanding.UnclearedAmount, balance);
+            db.Assignments.Add(new Assignment
+            {
+                EntityId = transaction.EntityId,
+                AssignmentDate = Periods.ToSecond(DateTime.Now),
+                TransactionId = transaction.Id,
+                ClearedId = outstanding.Id,
+                ClearedType = outstanding.IsBalance ? ClearableType.Balance : ClearableType.Transaction,
+                Amount = amount,
+            });
+            await db.SaveChangesAsync(ct);
+            balance -= amount;
+        }
+    }
+
+    /// <summary>Whether a posted transaction's ledger rows still match their integrity hashes.</summary>
+    public static Task<bool> HasIntegrityAsync(this AccountingDbContext db, long transactionId, CancellationToken ct = default) =>
+        LedgerPoster.HasIntegrityAsync(db, transactionId, ct);
+}
