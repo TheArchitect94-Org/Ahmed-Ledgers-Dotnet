@@ -1,4 +1,5 @@
 using Accounting;
+using Accounting.Data;
 using Accounting.Models;
 using Accounting.Services;
 using Accounting.Transactions;
@@ -132,5 +133,108 @@ public class LedgerTests
         Asserts.Balances(
             new Dictionary<long, decimal> { [h.ReportingCurrencyId] = -750m, [rate1.CurrencyId] = -75m },
             await h.Db.CurrentBalanceAsync(account, currencyId: rate1.CurrencyId));
+    }
+
+    // Vectors computed from upstream's Ledger::hashed() and hash() with PHP 8.4: the fields of each row imploded with no
+    // separator (floats as PHP prints them), the previous hash (or the seed "test-seed" for the first row), utf8_encode, and
+    // sha256. Row A is the first row; B to E chain to the row before them; F has a non-ASCII seed.
+    private const string VectorA = "385b31bf787b605b38557d9b12489a7a036eddbf98ceb85f52aaaf3d42f25ec6";
+    private const string VectorB = "2d4b0f8dc9787329e88435bb01b264893e4aa5db5cb8a90cefa001cdced20c98";
+    private const string VectorC = "7d17c60dd27ad935c0a4d8cd960eb63613280786204fe129bec79b3a961d25a9";
+    private const string VectorD = "51a9b5502128021063a2a154d9a9c74178aca6ec5f0d78ab6f914a776b088817";
+    private const string VectorE = "bc30b09766dc5a8899cd967b14ffa5a3639afb2c640110664bd2d89d4a26d320";
+    private const string VectorF = "9bbf227a74f364fe3c89f40a95e086edac59d55d11a693fe56f29ebefc035e18";
+
+    [Fact]
+    public async Task LedgerHashUsesSeedWhenPreviousRowIsDeleted()
+    {
+        // Upstream finds the row with id minus one through its soft delete scope, so a deleted predecessor counts as absent.
+        // Each posting makes two rows (post and folio): the second row of the first posting is deleted, so the first row of
+        // the second posting has no visible predecessor and chains to the seed, and its folio row chains to it.
+        await using var h = await Harness.CreateAsync();
+        var bank = await h.AccountAsync(AccountType.Bank);
+        var revenue = await h.AccountAsync(AccountType.OperatingRevenue, "Revenue");
+        var first = new JournalEntry { AccountId = bank.Id, TransactionDate = DateTime.Now, Narration = "first" };
+        first.AddLineItem(Harness.LineItem(revenue, 10));
+        await h.Db.PostAsync(first);
+        var firstRows = await h.Db.Ledgers.Where(l => l.TransactionId == first.Id).OrderBy(l => l.Id).ToListAsync();
+        Assert.Equal(2, firstRows.Count);
+
+        await h.Db.Ledgers.IgnoreQueryFilters()
+            .Where(l => l.Id == firstRows[1].Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(l => l.DeletedAt, DateTime.Now));
+
+        var second = new JournalEntry { AccountId = bank.Id, TransactionDate = DateTime.Now, Narration = "second" };
+        second.AddLineItem(Harness.LineItem(revenue, 20));
+        await h.Db.PostAsync(second);
+        var rows = await h.Db.Ledgers.Where(l => l.TransactionId == second.Id).OrderBy(l => l.Id).ToListAsync();
+        Assert.Equal(2, rows.Count);
+
+        Assert.Equal(LedgerPoster.ComputeHash(h.Options, rows[0], false, null), rows[0].Hash);
+        Assert.Equal(LedgerPoster.ComputeHash(h.Options, rows[1], true, rows[0].Hash), rows[1].Hash);
+        Assert.True(await h.Db.HasIntegrityAsync(second.Id));
+    }
+
+    [Fact]
+    public async Task LedgerAddedDirectlyIsHashed()
+    {
+        // As upstream's Ledger::save hashes every row it saves, a row added without posting also gets its hash and verifies
+        await using var h = await Harness.CreateAsync();
+        var account = await h.AccountAsync(AccountType.Bank);
+        var ledger = await h.LedgerAsync(account, EntryType.Debit, 10, DateTime.Now);
+
+        Assert.False(string.IsNullOrEmpty(ledger.Hash));
+        Assert.True(await h.Db.HasIntegrityAsync(ledger.TransactionId));
+    }
+
+    [Fact]
+    public void LedgerHashMatchesUpstreamVectors()
+    {
+        var options = new AccountingOptions { HashSeed = "test-seed" };
+        var postingDate = new DateTime(2026, 12, 8);
+        var createdAt = new DateTime(2026, 12, 8, 10, 15, 30);
+
+        Ledger Row(long? vatId, long? lineItemId, EntryType entryType, decimal amount) => new()
+        {
+            EntityId = 1,
+            TransactionId = 7,
+            CurrencyId = 1,
+            VatId = vatId,
+            PostAccountId = 3,
+            FolioAccountId = 4,
+            LineItemId = lineItemId,
+            PostingDate = postingDate,
+            EntryType = entryType,
+            Amount = amount,
+            CreatedAt = createdAt,
+        };
+
+        // A: whole-number amount, no previous row, so the seed is the previous hash
+        var a = Row(null, 11, EntryType.Debit, 100m);
+        var hashA = LedgerPoster.ComputeHash(options, a, false, null);
+        Assert.Equal(VectorA, hashA);
+
+        // B: a VAT, a fractional amount, chained to A
+        var b = Row(5, 12, EntryType.Credit, 12.5m);
+        var hashB = LedgerPoster.ComputeHash(options, b, true, hashA);
+        Assert.Equal(VectorB, hashB);
+
+        // C: no VAT and no line item (both empty in the payload), a repeating decimal, chained to B
+        var c = Row(null, null, EntryType.Debit, 1m / 3m);
+        var hashC = LedgerPoster.ComputeHash(options, c, true, hashB);
+        Assert.Equal(VectorC, hashC);
+
+        // D: four decimal places, chained to C
+        var d = Row(5, 13, EntryType.Credit, 1234.5678m);
+        Assert.Equal(VectorD, LedgerPoster.ComputeHash(options, d, true, hashC));
+
+        // E: an amount that PHP prints in exponent form, chained to D
+        var e = Row(null, 14, EntryType.Debit, 10000000000000000000000000m);
+        Assert.Equal(VectorE, LedgerPoster.ComputeHash(options, e, true, VectorD));
+
+        // F: a non-ASCII seed, which upstream's utf8_encode encodes a second time
+        var f = Row(null, 15, EntryType.Debit, 100m);
+        var seeded = new AccountingOptions { HashSeed = "sé-seed" };
+        Assert.Equal(VectorF, LedgerPoster.ComputeHash(seeded, f, false, null));
     }
 }

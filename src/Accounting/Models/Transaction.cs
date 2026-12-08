@@ -1,6 +1,8 @@
 using System.ComponentModel.DataAnnotations.Schema;
 using Accounting.Exceptions;
 
+using Accounting.Interfaces;
+
 namespace Accounting.Models;
 
 /// <summary>
@@ -8,7 +10,7 @@ namespace Accounting.Models;
 /// (<c>ClientInvoice</c>, <c>CashSale</c>, <c>JournalEntry</c>, ...), which share one table through EF's
 /// table-per-hierarchy mapping, discriminated by the transaction type code.
 /// </summary>
-public abstract class Transaction : SegregatedModel
+public abstract class Transaction : SegregatedModel, IRecyclable, IClearable, IAssignable
 {
     public long AccountId { get; set; }
     public Account? Account { get; set; }

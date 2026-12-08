@@ -78,6 +78,34 @@ public sealed class IncomeStatement : FinancialStatement
         Results[Statements.NetProfit] = Results[Statements.TotalRevenue] - Totals[Statements.NonOperatingExpenses];
     }
 
+    /// <summary>
+    /// The income statement as text, laid out as upstream's <c>toString</c> prints it. Revenues are negated for display.
+    /// Lines end with "\n", not the platform's line ending (upstream prints PHP_EOL). Call <see cref="GetSectionsAsync"/> first.
+    /// </summary>
+    public string ToText()
+    {
+        var printer = new StatementPrinter(Db.AccountingOptions);
+        printer.Title(Entity.Name, Statements.IncomeStatement, StartDate, EndDate);
+
+        printer.Section(Statements.OperatingRevenues, Balances, -1);
+        printer.Section(Statements.OperatingExpenses, Balances, 1);
+        printer.Result(Statements.GrossProfit, Results, ResultIndents);
+
+        printer.Section(Statements.NonOperatingRevenues, Balances, -1);
+        printer.Result(Statements.TotalRevenue, Results, ResultIndents);
+
+        printer.Section(Statements.NonOperatingExpenses, Balances, 1);
+        printer.Total(Statements.NonOperatingExpenses, Totals, 1, indentFactor: 1);
+
+        printer.Result(Statements.NetProfit, Results, ResultIndents);
+        printer.GrandTotalRule();
+
+        return printer.Text;
+    }
+
+    /// <summary>Writes the text of <see cref="ToText()"/> to the writer.</summary>
+    public void ToText(TextWriter writer) => writer.Write(ToText());
+
     /// <summary>The account types of the income statement: the account types of all its revenue and expense sections.</summary>
     public static IEnumerable<AccountType> AccountTypes(AccountingOptions options) => TypesOf(options, Sections);
 

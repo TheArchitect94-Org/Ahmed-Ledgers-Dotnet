@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
@@ -205,29 +206,61 @@ internal static class LedgerPoster
         }
     }
 
-    /// <summary>The hash of a row, chained to the hash of the previous row by id (or the seed for the first row).</summary>
+    /// <summary>
+    /// The hash of a row, as upstream's <c>Ledger::hashed</c> computes it: the row's fields joined with no separator, in
+    /// order, then the previous hash. The previous row is the one with id minus one, found by <see cref="PreviousAsync"/>;
+    /// without it the seed is used. The payload is the UTF-8 bytes of its Latin-1 reading, as upstream's utf8_encode gives.
+    /// </summary>
     internal static string ComputeHash(AccountingOptions options, Ledger row, bool hasPrevious, string? previousHash)
+    {
+        var payload = HashPayload(options, row, hasPrevious, previousHash);
+        var bytes = Encoding.UTF8.GetBytes(payload);
+        return Convert.ToHexString(CryptographicOperations.HashData(options.HashingAlgorithm, bytes)).ToLowerInvariant();
+    }
+
+    /// <summary>
+    /// The payload that <see cref="ComputeHash"/> hashes, as a string. Its UTF-8 bytes are the hashed bytes. It is upstream's
+    /// <c>Ledger::hashed</c> result after <c>utf8_encode</c>, which for the ASCII fields here is the same text.
+    /// </summary>
+    internal static string HashPayload(AccountingOptions options, Ledger row, bool hasPrevious, string? previousHash)
     {
         options.EnsureHashingConfigured();
         var previous = hasPrevious ? previousHash ?? "" : options.HashSeed!;
-        var payload = ModelConfiguration.Join(
-            row.EntityId.ToString(),
-            row.TransactionId.ToString(),
-            row.CurrencyId.ToString(),
-            row.VatId?.ToString(),
-            row.PostAccountId.ToString(),
-            row.FolioAccountId.ToString(),
-            row.LineItemId?.ToString(),
+        var payload = string.Concat(
+            row.EntityId.ToString(CultureInfo.InvariantCulture),
+            row.TransactionId.ToString(CultureInfo.InvariantCulture),
+            row.CurrencyId.ToString(CultureInfo.InvariantCulture),
+            row.VatId?.ToString(CultureInfo.InvariantCulture),
+            row.PostAccountId.ToString(CultureInfo.InvariantCulture),
+            row.FolioAccountId.ToString(CultureInfo.InvariantCulture),
+            row.LineItemId?.ToString(CultureInfo.InvariantCulture),
             ModelConfiguration.FormatTimestamp(row.PostingDate),
             row.EntryType == EntryType.Debit ? "D" : "C",
-            ModelConfiguration.FormatAmount(row.Amount),
+            PhpFormat.Float(PhpFormat.ToDouble(row.Amount)),
             ModelConfiguration.FormatTimestamp(row.CreatedAt),
             previous);
-        var bytes = HashData(options.HashingAlgorithm, Encoding.UTF8.GetBytes(payload));
-        return Convert.ToHexString(bytes).ToLowerInvariant();
+        return Encoding.Latin1.GetString(Encoding.UTF8.GetBytes(payload));
     }
 
-    private static byte[] HashData(HashAlgorithmName algorithm, byte[] data) => CryptographicOperations.HashData(algorithm, data);
+    /// <summary>
+    /// The row with id minus one, read through the context's default filters (soft delete and entity scope), as upstream's
+    /// <c>Ledger::find(id - 1)</c>. Returns whether such a row is visible, and its hash. A row of the same batch that is
+    /// not saved yet is taken from <paramref name="batch"/>.
+    /// </summary>
+    internal static async Task<(bool Found, string? Hash)> PreviousAsync(AccountingDbContext db, long id, Dictionary<long, Ledger> batch, CancellationToken ct)
+    {
+        var previousId = id - 1;
+        if (batch.TryGetValue(previousId, out var inBatch))
+        {
+            return (db.CurrentEntityId is null || inBatch.EntityId == db.CurrentEntityId, inBatch.Hash);
+        }
+
+        var stored = await db.Ledgers.AsNoTracking()
+            .Where(x => x.Id == previousId)
+            .Select(x => new { x.Hash })
+            .FirstOrDefaultAsync(ct);
+        return (stored is not null, stored?.Hash);
+    }
 
     /// <summary>
     /// Hashes the rows added since the last save. Rows are hashed in id order, so each row's previous row is hashed first.
@@ -248,21 +281,12 @@ internal static class LedgerPoster
         }
 
         db.AccountingOptions.EnsureHashingConfigured();
-        var first = pending[0];
-        var previous = await db.Ledgers.IgnoreQueryFilters()
-            .Where(x => x.Id < first.Id)
-            .OrderByDescending(x => x.Id)
-            .Select(x => new { x.Hash })
-            .FirstOrDefaultAsync(ct);
-
-        var hasPrevious = previous is not null;
-        var previousHash = previous?.Hash;
+        var hashed = new Dictionary<long, Ledger>();
         foreach (var row in pending)
         {
-            var hash = ComputeHash(db.AccountingOptions, row, hasPrevious, previousHash);
-            row.Hash = hash;
-            hasPrevious = true;
-            previousHash = hash;
+            var previous = await PreviousAsync(db, row.Id, hashed, ct);
+            row.Hash = ComputeHash(db.AccountingOptions, row, previous.Found, previous.Hash);
+            hashed[row.Id] = row;
         }
     }
 
@@ -281,12 +305,8 @@ internal static class LedgerPoster
 
         foreach (var row in rows)
         {
-            var previous = await db.Ledgers.IgnoreQueryFilters().AsNoTracking()
-                .Where(x => x.Id < row.Id)
-                .OrderByDescending(x => x.Id)
-                .Select(x => new { x.Hash })
-                .FirstOrDefaultAsync(ct);
-            var expected = ComputeHash(db.AccountingOptions, row, previous is not null, previous?.Hash);
+            var previous = await PreviousAsync(db, row.Id, new Dictionary<long, Ledger>(), ct);
+            var expected = ComputeHash(db.AccountingOptions, row, previous.Found, previous.Hash);
             if (!string.Equals(expected, row.Hash, StringComparison.Ordinal))
             {
                 return false;

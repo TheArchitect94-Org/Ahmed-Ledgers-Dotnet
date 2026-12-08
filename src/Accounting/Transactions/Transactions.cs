@@ -1,4 +1,5 @@
 using Accounting.Exceptions;
+using Accounting.Interfaces;
 using Accounting.Models;
 
 namespace Accounting.Transactions;
@@ -6,17 +7,6 @@ namespace Accounting.Transactions;
 /// <summary>The account type rules shared by the transaction subtypes.</summary>
 internal static class Rules
 {
-    internal static readonly AccountType[] Purchasables =
-    [
-        AccountType.OperatingExpense,
-        AccountType.DirectExpense,
-        AccountType.OverheadExpense,
-        AccountType.OtherExpense,
-        AccountType.NonCurrentAsset,
-        AccountType.CurrentAsset,
-        AccountType.Inventory,
-    ];
-
     internal static string Label(AccountingOptions options, AccountType type) =>
         options.AccountNames.TryGetValue(type, out var label) ? label : type.ToString();
 
@@ -50,7 +40,7 @@ internal static class Rules
 }
 
 /// <summary>A sales document: the main account is a receivable and the line items are operating revenue.</summary>
-public abstract class SellingTransaction : Transaction
+public abstract class SellingTransaction : Transaction, ISells
 {
     protected internal override void ValidateMainAccount(Account account, AccountingOptions options) =>
         Rules.RequireMain(options, TransactionType, account, AccountType.Receivable);
@@ -60,13 +50,13 @@ public abstract class SellingTransaction : Transaction
 }
 
 /// <summary>A purchase document: the main account is a payable and the line items are purchasable accounts.</summary>
-public abstract class BuyingTransaction : Transaction
+public abstract class BuyingTransaction : Transaction, IBuys
 {
     protected internal override void ValidateMainAccount(Account account, AccountingOptions options) =>
         Rules.RequireMain(options, TransactionType, account, AccountType.Payable);
 
     protected internal override void ValidateLineItemAccount(Account account, AccountingOptions options) =>
-        Rules.RequireLine(options, TransactionType, account, Rules.Purchasables);
+        Rules.RequireLine(options, TransactionType, account, Account.Purchasables.ToArray());
 }
 
 /// <summary>Cash Sale (CS): a sale paid straight into a bank account.</summary>

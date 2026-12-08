@@ -159,4 +159,67 @@ public static class Posting
     /// <summary>Whether a posted transaction's ledger rows still match their integrity hashes.</summary>
     public static Task<bool> HasIntegrityAsync(this AccountingDbContext db, long transactionId, CancellationToken ct = default) =>
         LedgerPoster.HasIntegrityAsync(db, transactionId, ct);
+
+    /// <summary>
+    /// The text that a ledger row's integrity hash is computed from: its fields in order, then the hash of the row with the
+    /// previous id (or the hash seed when there is none). The hash is the configured algorithm over the UTF-8 bytes of this
+    /// text, so SHA-256 of those bytes is the stored <see cref="Ledger.Hash"/> of an unchanged row.
+    /// </summary>
+    /// <param name="db">The context. Its options supply the seed and the algorithm settings.</param>
+    /// <param name="ledger">The row. It must have its id, as a saved row does.</param>
+    /// <param name="ct">Cancels the lookup of the previous row.</param>
+    public static async Task<string> LedgerHashPayloadAsync(this AccountingDbContext db, Ledger ledger, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(ledger);
+        var previous = await LedgerPoster.PreviousAsync(db, ledger.Id, new Dictionary<long, Ledger>(), ct);
+        return LedgerPoster.HashPayload(db.AccountingOptions, ledger, previous.Found, previous.Hash);
+    }
+
+    /// <summary>
+    /// Posts the realised exchange gain or loss of an assignment: two ledger rows for the difference between the transaction's
+    /// rate and the cleared record's rate, times the assignment amount, against the assignment's forex account. The rows are
+    /// saved and hashed. The assignment's save already posts these rows when the rates differ, so call this only for rows
+    /// that are not yet posted, or the gain or loss is counted twice.
+    /// </summary>
+    /// <param name="db">The context.</param>
+    /// <param name="assignment">The saved assignment. It must have a forex account.</param>
+    /// <param name="ct">Cancels the work.</param>
+    public static async Task PostForexAsync(this AccountingDbContext db, Assignment assignment, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(assignment);
+        if (assignment.ForexAccountId is null)
+        {
+            throw new MissingForexAccount();
+        }
+
+        var transaction = await db.Unscoped<Transaction>().FirstOrDefaultAsync(t => t.Id == assignment.TransactionId, ct)
+            ?? throw new MissingAccount("Assignment transaction");
+        var transactionRate = await RateAsync(db, transaction.ExchangeRateId, ct);
+
+        var clearedRate = assignment.ClearedType == ClearableType.Balance
+            ? await BalanceRateAsync(db, assignment.ClearedId, ct)
+            : await TransactionRateAsync(db, assignment.ClearedId, ct);
+
+        var entity = await db.RequireEntityAsync(transaction.EntityId, ct);
+        var reportingCurrency = await db.ReportingCurrencyIdAsync(entity, ct);
+        LedgerPoster.AddForexRows(db, assignment, transaction, entity, reportingCurrency, transactionRate, clearedRate);
+        await db.SaveChangesAsync(ct);
+    }
+
+    private static async Task<decimal> RateAsync(AccountingDbContext db, long exchangeRateId, CancellationToken ct) =>
+        (await db.Unscoped<ExchangeRate>().FirstAsync(r => r.Id == exchangeRateId, ct)).Rate;
+
+    private static async Task<decimal> BalanceRateAsync(AccountingDbContext db, long balanceId, CancellationToken ct)
+    {
+        var balance = await db.Unscoped<Balance>().FirstOrDefaultAsync(b => b.Id == balanceId, ct)
+            ?? throw new MissingAccount("Assignment cleared balance");
+        return await RateAsync(db, balance.ExchangeRateId, ct);
+    }
+
+    private static async Task<decimal> TransactionRateAsync(AccountingDbContext db, long transactionId, CancellationToken ct)
+    {
+        var transaction = await db.Unscoped<Transaction>().FirstOrDefaultAsync(t => t.Id == transactionId, ct)
+            ?? throw new MissingAccount("Assignment cleared transaction");
+        return await RateAsync(db, transaction.ExchangeRateId, ct);
+    }
 }

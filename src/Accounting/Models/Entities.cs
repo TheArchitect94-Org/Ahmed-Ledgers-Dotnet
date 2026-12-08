@@ -1,13 +1,18 @@
+using Accounting.Interfaces;
+
 namespace Accounting.Models;
 
 /// <summary>A reporting entity: the tenant that owns accounts, transactions and ledgers.</summary>
-public class Entity : SoftDeletableModel
+public class Entity : SoftDeletableModel, IRecyclable
 {
     public string Name { get; set; } = "";
     public long? CurrencyId { get; set; }
     public Currency? Currency { get; set; }
     public long? ParentId { get; set; }
     public Entity? Parent { get; set; }
+
+    /// <summary>The entities whose parent this is (upstream's daughters).</summary>
+    public ICollection<Entity> Daughters { get; set; } = [];
 
     /// <summary>First month of the financial year, 1 to 12 (upstream's year_start).</summary>
     public int YearStart { get; set; } = 1;
@@ -22,7 +27,7 @@ public class Entity : SoftDeletableModel
 }
 
 /// <summary>A currency known to an entity.</summary>
-public class Currency : SegregatedModel
+public class Currency : SegregatedModel, IRecyclable
 {
     public string Name { get; set; } = "";
 
@@ -33,7 +38,7 @@ public class Currency : SegregatedModel
 }
 
 /// <summary>An exchange rate of a currency against the entity's reporting currency, valid from a date.</summary>
-public class ExchangeRate : SegregatedModel
+public class ExchangeRate : SegregatedModel, IRecyclable
 {
     public long CurrencyId { get; set; }
     public Currency? Currency { get; set; }
@@ -45,7 +50,7 @@ public class ExchangeRate : SegregatedModel
 }
 
 /// <summary>A grouping of accounts of one account type, for statement presentation.</summary>
-public class Category : SegregatedModel
+public class Category : SegregatedModel, IRecyclable
 {
     public string Name { get; set; } = "";
     public Accounting.AccountType CategoryType { get; set; }
@@ -53,8 +58,23 @@ public class Category : SegregatedModel
 }
 
 /// <summary>A general ledger account.</summary>
-public class Account : SegregatedModel
+public class Account : SegregatedModel, IRecyclable
 {
+    /// <summary>
+    /// The account types that a buying transaction (a cash purchase, supplier bill or debit note) may take as its line item
+    /// accounts. Upstream's <c>Account::PURCHASABLES</c>.
+    /// </summary>
+    public static readonly IReadOnlyList<Accounting.AccountType> Purchasables =
+    [
+        Accounting.AccountType.OperatingExpense,
+        Accounting.AccountType.DirectExpense,
+        Accounting.AccountType.OverheadExpense,
+        Accounting.AccountType.OtherExpense,
+        Accounting.AccountType.NonCurrentAsset,
+        Accounting.AccountType.CurrentAsset,
+        Accounting.AccountType.Inventory,
+    ];
+
     public string Name { get; set; } = "";
     public string? Description { get; set; }
     public Accounting.AccountType AccountType { get; set; }
@@ -70,7 +90,7 @@ public class Account : SegregatedModel
 }
 
 /// <summary>A tax (VAT) rate. Rates above zero post to a CONTROL account; zero-rated VAT has no account.</summary>
-public class Vat : SegregatedModel
+public class Vat : SegregatedModel, IRecyclable
 {
     public string Name { get; set; } = "";
 

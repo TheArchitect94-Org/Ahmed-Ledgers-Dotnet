@@ -14,11 +14,8 @@ namespace Accounting.Data;
 /// assignments, balance conversion, soft deletes and recycling. A change it adds (a default rate, a line item, a
 /// forex row) is processed in the same pass.
 /// </summary>
-internal static class AccountingPipeline
-{
-    internal static readonly TransactionType[] Assignables = [TransactionType.RC, TransactionType.PY, TransactionType.CN, TransactionType.DN, TransactionType.JN];
-    internal static readonly TransactionType[] Clearables = [TransactionType.IN, TransactionType.BL, TransactionType.JN];
-    private static readonly TransactionType[] BalanceTypes = [TransactionType.IN, TransactionType.BL, TransactionType.JN];
+public static class AccountingPipeline
+{    private static readonly TransactionType[] BalanceTypes = [TransactionType.IN, TransactionType.BL, TransactionType.JN];
 
     /// <summary>Processes all pending changes of the context, including those that processing adds.</summary>
     internal static async Task PrepareAsync(AccountingDbContext db, CancellationToken ct)
@@ -453,7 +450,7 @@ internal static class AccountingPipeline
 
         if (string.IsNullOrEmpty(transaction.TransactionNo))
         {
-            transaction.TransactionNo = await TransactionNumberAsync(db, transaction.TransactionType, transaction.TransactionDate, period, entity, ct);
+            transaction.TransactionNo = await NextTransactionNumberAsync(db, transaction.TransactionType, transaction.TransactionDate, period, entity, ct);
         }
 
         transaction.ValidateBeforeSave(options);
@@ -462,10 +459,22 @@ internal static class AccountingPipeline
     }
 
     /// <summary>
+    /// The next transaction number of a type on a date, as upstream's <c>Transaction::transactionNo</c> gives it. The period
+    /// and entity are those of the date. The entity defaults to the context's entity.
+    /// </summary>
+    public static async Task<string> TransactionNumberAsync(AccountingDbContext db, TransactionType type, DateTime date,
+        Entity? entity = null, CancellationToken ct = default)
+    {
+        var owner = await db.RequireEntityAsync(db.ResolveEntityId(entity?.Id ?? 0), ct);
+        var period = await db.GetPeriodAsync(date, owner, ct);
+        return await NextTransactionNumberAsync(db, type, date, period, owner, ct);
+    }
+
+    /// <summary>
     /// The next transaction number of the type in the period: the type code, the two digit period count, a slash and a
     /// four digit sequence. The sequence counts soft deleted transactions too, as upstream does.
     /// </summary>
-    internal static async Task<string> TransactionNumberAsync(AccountingDbContext db, TransactionType type, DateTime date,
+    internal static async Task<string> NextTransactionNumberAsync(AccountingDbContext db, TransactionType type, DateTime date,
         ReportingPeriod period, Entity entity, CancellationToken ct)
     {
         var code = type.ToString();
@@ -677,14 +686,14 @@ internal static class AccountingPipeline
         var transactionCode = Rules.TypeLabel(db.AccountingOptions, transactionType);
         var clearedCode = Rules.TypeLabel(db.AccountingOptions, clearedType);
 
-        if (!Assignables.Contains(transactionType))
+        if (!Assignment.Assignables.Contains(transactionType))
         {
-            throw new UnassignableTransaction(transactionCode, string.Join(", ", Assignables.Select(t => Rules.TypeLabel(db.AccountingOptions, t))));
+            throw new UnassignableTransaction(transactionCode, string.Join(", ", Assignment.Assignables.Select(t => Rules.TypeLabel(db.AccountingOptions, t))));
         }
 
-        if (!Clearables.Contains(clearedType))
+        if (!Assignment.Clearables.Contains(clearedType))
         {
-            throw new UnclearableTransaction(clearedCode, string.Join(", ", Clearables.Select(t => Rules.TypeLabel(db.AccountingOptions, t))));
+            throw new UnclearableTransaction(clearedCode, string.Join(", ", Assignment.Clearables.Select(t => Rules.TypeLabel(db.AccountingOptions, t))));
         }
 
         if (assignment.Amount < 0)

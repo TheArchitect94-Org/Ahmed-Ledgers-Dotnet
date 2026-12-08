@@ -231,6 +231,18 @@ public class ReportingPeriodTests
     }
 
     [Fact]
+    public async Task PeriodStatusUsesTheConfiguredLabel()
+    {
+        await using var h = await Harness.CreateAsync();
+        var db = h.Db;
+        var forex = await h.AccountAsync(AccountType.Equity, context: db);
+        db.AccountingOptions.ReportingPeriodStatusNames[Accounting.PeriodStatus.Adjusting] = "Translating";
+
+        var ex = await Assert.ThrowsAsync<InvalidPeriodStatus>(() => db.PrepareBalancesTranslationAsync(h.Period, forex.Id));
+        Assert.Equal("Reporting Period must have Translating status to translate foreign balances", ex.Message);
+    }
+
+    [Fact]
     public async Task MissingClosingRate()
     {
         await using var h = await Harness.CreateAsync();

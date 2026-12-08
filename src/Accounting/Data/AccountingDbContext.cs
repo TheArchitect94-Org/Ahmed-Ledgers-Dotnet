@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Accounting.Models;
 
 namespace Accounting.Data;
@@ -47,6 +48,16 @@ public class AccountingDbContext : DbContext
 
     /// <summary>The library configuration.</summary>
     public AccountingOptions AccountingOptions { get; }
+
+    /// <summary>
+    /// Keys the cached model by the options it is built from, so contexts with different table prefixes or forex scales in
+    /// one process each get their own model. A derived context that overrides this method must call
+    /// <c>base.OnConfiguring</c>, or it loses that key and shares the first model built for its type.
+    /// </summary>
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+    {
+        optionsBuilder.ReplaceService<IModelCacheKeyFactory, AccountingModelCacheKeyFactory>();
+    }
 
     /// <summary>The entity records are scoped to, or null when unscoped.</summary>
     public long? CurrentEntityId => _user.EntityId;
@@ -113,6 +124,7 @@ public class AccountingDbContext : DbContext
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         await AccountingPipeline.PrepareAsync(this, cancellationToken).ConfigureAwait(false);
+        QueueAddedLedgers();
         var result = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken).ConfigureAwait(false);
 
         // New ledger rows have ids now, so they can be hashed. The hashes are saved in a second batch.
@@ -129,6 +141,7 @@ public class AccountingDbContext : DbContext
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         AccountingPipeline.PrepareAsync(this, default).GetAwaiter().GetResult();
+        QueueAddedLedgers();
         var result = base.SaveChanges(acceptAllChangesOnSuccess);
         if (PendingLedgerHashes.Count > 0)
         {
@@ -141,4 +154,20 @@ public class AccountingDbContext : DbContext
 
     /// <summary>Ledger rows added and waiting for their hash (hashed after the next save assigns their ids).</summary>
     internal List<Ledger> PendingLedgerHashes { get; } = [];
+
+    /// <summary>
+    /// Queues every ledger row being added for hashing, whether posting queued it or it was added directly, as upstream's
+    /// <c>Ledger::save</c> hashes every row it saves. A row is queued once.
+    /// </summary>
+    private void QueueAddedLedgers()
+    {
+        var queued = new HashSet<Ledger>(PendingLedgerHashes, ReferenceEqualityComparer.Instance);
+        foreach (var entry in ChangeTracker.Entries<Ledger>())
+        {
+            if (entry.State == EntityState.Added && queued.Add(entry.Entity))
+            {
+                PendingLedgerHashes.Add(entry.Entity);
+            }
+        }
+    }
 }

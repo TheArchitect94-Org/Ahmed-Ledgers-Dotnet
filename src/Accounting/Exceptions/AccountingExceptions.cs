@@ -62,8 +62,8 @@ public sealed class InvalidClearanceEntry(string? message = null) : AccountingEx
 public sealed class InvalidCurrency(string changeType, string accountName, string? message = null) : AccountingException(
     changeType + " Currency must be the same as the " + accountName + " Account Currency", message);
 
-public sealed class InvalidPeriodStatus(string? message = null) : AccountingException(
-    "Reporting Period must have Adjusting status to translate foreign balances", message);
+public sealed class InvalidPeriodStatus(string adjustingLabel, string? message = null) : AccountingException(
+    "Reporting Period must have " + adjustingLabel + " status to translate foreign balances", message);
 
 public sealed class InvalidTransaction(string? message = null) : AccountingException(
     "Compound Journal Entry Transactions can be neither Assigned nor Cleared", message);

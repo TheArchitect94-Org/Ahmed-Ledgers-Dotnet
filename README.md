@@ -7,19 +7,23 @@ The port follows the upstream behaviour. Its tests are ported from the upstream 
 
 ## Projects
 
-- `src/Accounting`: the library (`AccountingDbContext`, models, posting pipeline, ledgers, balances, statements).
-- `tests/Accounting.Tests`: xUnit tests on an in-memory SQLite database.
+- `src/Accounting`: the library (`AccountingDbContext`, models, posting pipeline, ledgers, balances, statements, migrations).
+- `src/Accounting.Cli`: the `accounting-cli` command-line tool (`audit-balances`, `repair-balances`).
+- `tests/Accounting.Tests`: xUnit tests on in-memory SQLite databases.
 
 ## Setup
 
-```csharp
-var options = new AccountingOptions { HashSeed = "a stable secret for this database" };
+Register the options and the context in the host's service collection:
 
-var db = new AccountingDbContext(
-    new DbContextOptionsBuilder().UseSqlite(connection).Options,
-    options,
-    userContext); // IAccountingUserContext: the signed in user's id and entity
+```csharp
+builder.Services.AddAccounting(builder.Configuration.GetSection("Accounting"));
+builder.Services.AddSingleton<IAccountingUserContext, CurrentUserContext>(); // your user and entity
+builder.Services.AddDbContext<AccountingDbContext>(o => o.UseSqlite(connectionString,
+    s => s.MigrationsAssembly(typeof(AccountingDbContext).Assembly.FullName)));
 ```
+
+`AddAccounting` registers `AccountingOptions` as a singleton, configured by an action or bound from a configuration section.
+The host registers its own context.
 
 - `AccountingOptions.HashSeed` seeds the ledger hash chain. It is the .NET counterpart of Laravel's `APP_KEY`. Set it before
   posting or verifying ledgers, and keep it the same once ledgers exist.
@@ -36,11 +40,64 @@ var balances = await db.ClosingBalanceAsync(receivable);          // by currency
 var statement = new BalanceSheet(db, entity);
 await statement.GetSectionsAsync();
 decimal netAssets = statement.Results["NET_ASSETS"];
+Console.Write(statement.ToText());                                // the statement as text
 ```
 
 Statements are `IncomeStatement`, `BalanceSheet`, `CashFlowStatement` and `TrialBalance`. Their maps are keyed the same
 way as upstream's constants: section names such as `ASSETS` or `NET_PROFIT`, and account types as upper snake names
-such as `NON_CURRENT_ASSET`.
+such as `NON_CURRENT_ASSET`. `ToText()` (and `ToText(TextWriter)`) lays out the three printable statements as upstream's
+`toString` does. The names come from `AccountingOptions.StatementNames` and `AccountNames`.
+
+Two accessors expose posting internals. `LedgerHashPayloadAsync` returns the text a ledger row's hash is computed from, and
+`PostForexAsync` posts the realised gain or loss of an assignment. A saved assignment already posts that gain or loss when
+its rates differ, so call `PostForexAsync` only for rows that are not yet posted.
+
+## Table prefix
+
+Tables are named with the prefix `accounting_` by default, for example `accounting_ledgers`. To use an existing database,
+set `TablePrefix` to the prefix your existing tables use, before the context is used. Each prefix gets its own model, so
+contexts with different prefixes can share a process. A derived context must call `base.OnConfiguring` if it overrides
+`OnConfiguring`, or it loses that behaviour.
+
+## Migrations
+
+The library includes one initial migration (`src/Accounting/Migrations`), generated for SQLite with the default prefix.
+It creates the tables of `AccountingDbContext` only. Apply it with the `MigrationsAssembly` option shown in Setup, then:
+
+```csharp
+using var scope = app.Services.CreateScope();
+scope.ServiceProvider.GetRequiredService<AccountingDbContext>().Database.Migrate();
+```
+
+Things the migration does not cover:
+
+- Other providers. Migrations are provider specific; generate your own for SQL Server, PostgreSQL and so on.
+- A custom table prefix. Generate a migration in your own project with the prefix set in its options, for example
+  `dotnet ef migrations add InitialAccounting --context AccountingDbContext` against a startup project that sets `TablePrefix`.
+- Users. The library does not own your user table, so an entity column on it is added by your own migration.
+- Derived contexts with extra entities. Their model differs from `AccountingDbContext`, so they need their own migrations.
+
+## Command-line tool
+
+```
+accounting-cli audit-balances --entity 1 --connection "Data Source=ledgers.db"
+accounting-cli repair-balances --entity 1 --connection "Data Source=ledgers.db" [--apply]
+```
+
+`--entity` and `--connection` are required. `--provider sqlite` is the default and the only provider supported now; any
+other value exits with code 2. `--table-prefix` names the prefix of the library's tables. Exit codes: 0 success, 1 failure
+(such as an unknown entity), 2 a command line that could not be understood.
+
+## Not applicable to a .NET port
+
+- **Users-table tests.** They test a schema the host owns, so the library does not run them.
+- **The service provider's register and boot mechanics.** `AddAccounting` replaces them.
+- **The user model, and the `user_model`, `load_migrations` and `load_factories` configuration keys.** The host supplies the
+  user through `IAccountingUserContext`.
+- **The `attributes()` serialization methods.** Statements expose their maps and `ToText()` instead.
+- **ORM-only relations.** Navigation properties and queries replace them.
+- **Factories.** The test harness creates the records the factories created upstream.
+- **The artisan commands.** `accounting-cli` replaces them, and supports the SQLite provider only.
 
 ## Deliberate deviations from upstream
 
@@ -53,9 +110,19 @@ such as `NON_CURRENT_ASSET`.
 - **Statements are idempotent.** `GetSectionsAsync` starts from empty maps, so calling it twice gives the same figures.
   Upstream's `getSections` accumulates the totals on each call.
 - **Line items take their transaction's entity** when they are not given one.
+- **Line-item checks.** `AddLineItemAsync` runs upstream's `addLineItem` checks at the call, as upstream does. The
+  synchronous `AddLineItem` only stages the line, and the same checks run on save.
+- **Report text uses `\n` line endings.** Upstream prints `PHP_EOL`.
+- **Zero amounts in report text print as `0`.** Upstream can print `-0` where it negates a float zero.
+- **Hashes match upstream byte for byte, but amounts are hashed at in-memory precision.** A database that stores amounts with
+  fewer decimal places than the in-memory value rounds them, so the hash of such a row does not verify. Keep the column
+  scale at the forex scale (4 by default), or accept that those rows fail verification.
+- **The command is `accounting-cli`, not `accounting`.** A program named `accounting` would overwrite the library's
+  `Accounting.dll` on a case-insensitive file system.
 
 ## Status
 
-Test status is recorded in the section below.
+Test run: 372 total, 372 passed, 0 failed, 0 skipped.
 
-<!-- STATUS -->
+All upstream test files are ported, except the users-table suite (`UsersTableTest`). The per-type transaction suites are
+ported together in `TransactionKindTests`.

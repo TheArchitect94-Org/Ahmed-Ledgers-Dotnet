@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Accounting/Accounting.csproj" />
+    <Project Path="src/Accounting.Cli/Accounting.Cli.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Accounting.Tests/Accounting.Tests.csproj" />

@@ -82,6 +82,37 @@ public sealed class BalanceSheet : FinancialStatement
         Results[Statements.TotalEquity] = (Totals[Statements.Equity] + netProfit) * -1;
     }
 
+    /// <summary>
+    /// The balance sheet as text, laid out as upstream's <c>toString</c> prints it. Liabilities and equity are negated for display.
+    /// Lines end with "\n", not the platform's line ending (upstream prints PHP_EOL). Call <see cref="GetSectionsAsync"/> first.
+    /// </summary>
+    public string ToText()
+    {
+        var printer = new StatementPrinter(Db.AccountingOptions);
+        printer.Title(Entity.Name, Statements.BalanceSheet, StartDate, EndDate);
+
+        printer.Section(Statements.Assets, Balances, 1);
+        printer.Total(Statements.Assets, Totals, 1, ResultIndents);
+
+        printer.Section(Statements.Liabilities, Balances, -1);
+        printer.Total(Statements.Liabilities, Totals, -1, ResultIndents);
+
+        printer.Section(Statements.Reconciliation, Balances, 1);
+        printer.Total(Statements.Reconciliation, Totals, 1, ResultIndents);
+
+        printer.Result(Statements.NetAssets, Results, ResultIndents);
+        printer.GrandTotalRule();
+
+        printer.Section(Statements.Equity, Balances, -1);
+        printer.Result(Statements.TotalEquity, Results, ResultIndents);
+        printer.GrandTotalRule();
+
+        return printer.Text;
+    }
+
+    /// <summary>Writes the text of <see cref="ToText()"/> to the writer.</summary>
+    public void ToText(TextWriter writer) => writer.Write(ToText());
+
     /// <summary>The account types of the balance sheet: the account types of its assets, liabilities, equity and reconciliation.</summary>
     public static IEnumerable<AccountType> AccountTypes(AccountingOptions options) => TypesOf(options, Sections);
 }

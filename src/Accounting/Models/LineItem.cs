@@ -1,13 +1,15 @@
 using System.ComponentModel.DataAnnotations.Schema;
 using Accounting.Exceptions;
 
+using Accounting.Interfaces;
+
 namespace Accounting.Models;
 
 /// <summary>
 /// One line of a transaction: an amount posted to an account, optionally with VAT. Line items are staged on a
 /// <see cref="Transaction"/> and validated and saved when the transaction is saved or posted.
 /// </summary>
-public class LineItem : SegregatedModel
+public class LineItem : SegregatedModel, IRecyclable
 {
     public long AccountId { get; set; }
     public Account? Account { get; set; }

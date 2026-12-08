@@ -104,7 +104,7 @@ public static class TransactionMath
     /// </summary>
     public static async Task<bool> IsAssignableAsync(this AccountingDbContext db, Transaction transaction, CancellationToken ct = default)
     {
-        if (!AccountingPipeline.Assignables.Contains(transaction.TransactionType))
+        if (!Assignment.Assignables.Contains(transaction.TransactionType))
         {
             return false;
         }
@@ -118,7 +118,7 @@ public static class TransactionMath
     /// </summary>
     public static async Task<bool> IsClearableAsync(this AccountingDbContext db, Transaction transaction, CancellationToken ct = default)
     {
-        if (!AccountingPipeline.Clearables.Contains(transaction.TransactionType))
+        if (!Assignment.Clearables.Contains(transaction.TransactionType))
         {
             return false;
         }

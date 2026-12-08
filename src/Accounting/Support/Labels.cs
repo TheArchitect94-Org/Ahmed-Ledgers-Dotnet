@@ -1,4 +1,5 @@
 using System.Globalization;
+using Accounting.Data;
 using Accounting.Models;
 
 namespace Accounting.Support;
@@ -36,6 +37,10 @@ public static class Labels
         var typeLabel = options.BalanceNames.TryGetValue(balanceType, out var label) ? label : balanceType.ToString();
         return $"{typeLabel} Balance: {description}";
     }
+
+    /// <summary>The configured label of a reporting period status (for example <c>Adjusting</c>).</summary>
+    public static string PeriodStatus(AccountingOptions options, PeriodStatus status) =>
+        options.ReportingPeriodStatusNames.TryGetValue(status, out var label) ? label : status.ToString();
 
     /// <summary>The category's name, or <c>Type Category: name</c> when <paramref name="withType"/> is set.</summary>
     public static string Category(AccountingOptions options, Category category, bool withType = false) =>
@@ -76,13 +81,57 @@ public static class Labels
     }
 
     /// <summary>
-    /// A line item's description: its account and amount, as <c>Account for 50</c>. With <paramref name="withType"/> it starts
-    /// with <c>LineItem: </c>. The account of the line must be loaded.
+    /// A line item's description: its account and net amount (amount times quantity), as <c>Account for 50</c>. The amount
+    /// is written as PHP writes a float. With <paramref name="withType"/> it starts with <c>LineItem: </c>. The account of the
+    /// line must be loaded.
     /// </summary>
     public static string LineItem(AccountingOptions options, LineItem lineItem, bool withType = false)
     {
-        var label = $"{Account(options, lineItem.Account!)} for {lineItem.Amount.ToString("0.##", CultureInfo.InvariantCulture)}";
+        var label = $"{Account(options, lineItem.Account!)} for {PhpFormat.Float(PhpFormat.ToDouble(lineItem.NetAmount))}";
         return withType ? $"LineItem: {label}" : label;
+    }
+
+    /// <summary>
+    /// An assignment's description: the number of the transaction it assigns and the assignment date, as
+    /// <c>Assigning IN01/0001 on 2026-12-08 00:00:00</c>. With <paramref name="withType"/> it starts with <c>Assignment: </c>.
+    /// The transaction must be loaded.
+    /// </summary>
+    public static string Assignment(Assignment assignment, bool withType = false)
+    {
+        var label = $"Assigning {assignment.Transaction!.TransactionNo} on {ModelConfiguration.FormatTimestamp(assignment.AssignmentDate)}";
+        return withType ? $"Assignment: {label}" : label;
+    }
+
+    /// <summary>
+    /// A closing rate's description: the calendar year of its reporting period, the currency code and the rate, as
+    /// <c>2026 USD at 1.5</c>. The rate is written as PHP writes a float. With <paramref name="withType"/> it starts with
+    /// <c>ClosingRate: </c>. The reporting period, exchange rate and its currency must be loaded.
+    /// </summary>
+    public static string ClosingRate(ClosingRate closingRate, bool withType = false)
+    {
+        var rate = closingRate.ExchangeRate!;
+        var label = $"{closingRate.ReportingPeriod!.CalendarYear} {rate.Currency!.CurrencyCode} at {PhpFormat.Float(PhpFormat.ToDouble(rate.Rate))}";
+        return withType ? $"ClosingRate: {label}" : label;
+    }
+
+    /// <summary>
+    /// A closing transaction's description: the calendar year, then the forex translation transaction's description, as
+    /// <c>2026 Forex Translation Transaction IN01/0001 for 100.00</c>. The amount is the transaction's amount, which the
+    /// caller reads with <c>GetAmountAsync</c>. With <paramref name="withType"/> it starts with <c>ClosingTransaction: </c>.
+    /// The reporting period and transaction must be loaded.
+    /// </summary>
+    public static string ClosingTransaction(AccountingOptions options, ClosingTransaction closingTransaction, decimal transactionAmount, bool withType = false)
+    {
+        var label = $"{closingTransaction.ReportingPeriod!.CalendarYear} Forex Translation Transaction "
+            + Transaction(options, closingTransaction.Transaction!, transactionAmount);
+        return withType ? $"ClosingTransaction: {label}" : label;
+    }
+
+    /// <summary>The calendar year of a reporting period, or <c>ReportingPeriod: 2026</c> when <paramref name="withType"/> is set.</summary>
+    public static string ReportingPeriod(ReportingPeriod period, bool withType = false)
+    {
+        var label = period.CalendarYear.ToString(CultureInfo.InvariantCulture);
+        return withType ? $"ReportingPeriod: {label}" : label;
     }
 
     /// <summary>The entity's name, or <c>Entity: name</c> when <paramref name="withType"/> is set.</summary>

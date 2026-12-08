@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations.Schema;
+using Accounting.Interfaces;
 
 namespace Accounting.Models;
 
@@ -46,6 +47,19 @@ public class Ledger : SegregatedModel
 /// </summary>
 public class Assignment : SegregatedModel
 {
+    /// <summary>
+    /// The transaction types that can be cleared by an assignment: client invoices, supplier bills and journal entries.
+    /// Upstream's <c>Assignment::CLEARABLES</c>.
+    /// </summary>
+    public static readonly IReadOnlyList<TransactionType> Clearables = [TransactionType.IN, TransactionType.BL, TransactionType.JN];
+
+    /// <summary>
+    /// The transaction types that can assign (clear) a receivable or payable: receipts, payments, credit and debit notes and
+    /// journal entries. Upstream's <c>Assignment::ASSIGNABLES</c>.
+    /// </summary>
+    public static readonly IReadOnlyList<TransactionType> Assignables =
+        [TransactionType.RC, TransactionType.PY, TransactionType.CN, TransactionType.DN, TransactionType.JN];
+
     public long TransactionId { get; set; }
     public Transaction? Transaction { get; set; }
 
@@ -65,7 +79,7 @@ public class Assignment : SegregatedModel
 }
 
 /// <summary>An opening balance of an account in a reporting period. Stored in the reporting currency.</summary>
-public class Balance : SegregatedModel
+public class Balance : SegregatedModel, IRecyclable, IClearable
 {
     public long AccountId { get; set; }
     public Account? Account { get; set; }
@@ -88,6 +102,14 @@ public class Balance : SegregatedModel
 
     public EntryType BalanceType { get; set; } = EntryType.Debit;
 
+    /// <summary>Whether this is a credit balance (upstream's <c>is_credited</c>).</summary>
+    [NotMapped]
+    public bool IsCredited => BalanceType == EntryType.Credit;
+
+    /// <summary>The record type a balance is cleared as: <see cref="ClearableType.Balance"/> (upstream's <c>cleared_type</c>).</summary>
+    [NotMapped]
+    public string ClearedType => ClearableType.Balance;
+
     /// <summary>
     /// The balance. Set it in <see cref="CurrencyId"/> before saving; it is converted to the reporting currency
     /// (multiplied by <see cref="ExchangeRate"/>) when saved, and stored in that form.
@@ -105,7 +127,7 @@ public class Balance : SegregatedModel
 }
 
 /// <summary>A reporting period (financial year) of an entity, labelled by the calendar year it starts in.</summary>
-public class ReportingPeriod : SegregatedModel
+public class ReportingPeriod : SegregatedModel, IRecyclable
 {
     public int PeriodCount { get; set; }
     public int CalendarYear { get; set; }
@@ -116,7 +138,7 @@ public class ReportingPeriod : SegregatedModel
 }
 
 /// <summary>The closing exchange rate of a currency in a reporting period (used for forex translation).</summary>
-public class ClosingRate : SegregatedModel
+public class ClosingRate : SegregatedModel, IRecyclable
 {
     public long ReportingPeriodId { get; set; }
     public ReportingPeriod? ReportingPeriod { get; set; }
@@ -126,7 +148,7 @@ public class ClosingRate : SegregatedModel
 }
 
 /// <summary>A forex translation transaction created for a reporting period.</summary>
-public class ClosingTransaction : SegregatedModel
+public class ClosingTransaction : SegregatedModel, IRecyclable
 {
     public long ReportingPeriodId { get; set; }
     public ReportingPeriod? ReportingPeriod { get; set; }

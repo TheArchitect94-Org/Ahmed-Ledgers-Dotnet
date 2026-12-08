@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
@@ -55,7 +54,7 @@ public static class ModelConfiguration
         ApplyColumnsAndTypes(modelBuilder, options);
         // Entity and Currency reference each other, and both navigations are singular, so EF would read them as one-to-one
         modelBuilder.Entity<Entity>().HasOne(e => e.Currency).WithMany().HasForeignKey(e => e.CurrencyId).IsRequired(false);
-        modelBuilder.Entity<Entity>().HasOne(e => e.Parent).WithMany().HasForeignKey(e => e.ParentId).IsRequired(false);
+        modelBuilder.Entity<Entity>().HasOne(e => e.Parent).WithMany(e => e.Daughters).HasForeignKey(e => e.ParentId).IsRequired(false);
         modelBuilder.Entity<Currency>().HasOne(c => c.Entity).WithMany().HasForeignKey(c => c.EntityId);
 
         RestrictDeletes(modelBuilder);
@@ -179,25 +178,6 @@ public static class ModelConfiguration
         }
     }
 
-    /// <summary>Formats a decimal with the four places that amounts are stored with.</summary>
-    internal static string FormatAmount(decimal value) => value.ToString("0.0000", CultureInfo.InvariantCulture);
-
-    /// <summary>Formats a timestamp to the second, the precision that is hashed, so that the hash survives a round trip through any database.</summary>
+    /// <summary>Formats a timestamp to the second, the precision that is hashed, as Carbon's string form does: <c>Y-m-d H:i:s</c>.</summary>
     internal static string FormatTimestamp(DateTime value) => value.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
-
-    internal static string Join(params string?[] parts)
-    {
-        var builder = new StringBuilder();
-        for (var i = 0; i < parts.Length; i++)
-        {
-            if (i > 0)
-            {
-                builder.Append('|');
-            }
-
-            builder.Append(parts[i] ?? "");
-        }
-
-        return builder.ToString();
-    }
 }

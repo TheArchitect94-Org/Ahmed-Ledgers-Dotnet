@@ -21,6 +21,9 @@ public abstract class FinancialStatement
 
     protected AccountingDbContext Db { get; }
 
+    /// <summary>The indent width, in indents, of a result or total line in the text of a statement (upstream's <c>result_indents</c>).</summary>
+    protected const int ResultIndents = 4;
+
     /// <summary>The entity the statement is for.</summary>
     public Entity Entity { get; }
 

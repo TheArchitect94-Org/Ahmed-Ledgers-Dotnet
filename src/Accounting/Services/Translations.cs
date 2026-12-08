@@ -77,7 +77,7 @@ public static class Translations
 
         if (period.Status != PeriodStatus.Adjusting)
         {
-            throw new InvalidPeriodStatus();
+            throw new InvalidPeriodStatus(Labels.PeriodStatus(db.AccountingOptions, PeriodStatus.Adjusting));
         }
 
         var entity = await db.RequireEntityAsync(period.EntityId, ct);

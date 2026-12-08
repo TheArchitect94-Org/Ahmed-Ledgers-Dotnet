@@ -127,6 +127,7 @@ public sealed class AccountingOptions
         [Statements.InvestmentCashFlow] = "Investment Cash Flow",
         [Statements.FinancingCashFlow] = "Financing Cash Flow",
         [Statements.NetCashFlow] = "Net Cash Flow",
+        [Statements.Profit] = "Net Profit",
         [Statements.StartCashBalance] = "Beginning Cash balance",
         [Statements.EndCashBalance] = "Ending Cash balance",
         [Statements.CashbookBalance] = "Cashbook balance",
