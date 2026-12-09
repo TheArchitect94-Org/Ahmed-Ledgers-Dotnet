@@ -12,6 +12,7 @@ workflow:
 stages:
   - build
   - test
+  - publish
 
 variables:
   DOTNET_CLI_TELEMETRY_OPTOUT: "1"
@@ -36,3 +37,43 @@ test:
   script:
     # Each job starts from a clean checkout, so the build job's output is not here: the tests build themselves.
     - dotnet test Ahmed.Dotnet.Ledgers.slnx --configuration Release --nologo
+
+# Publishes the package to nuget.org using Trusted Publishing: GitLab issues an OIDC token, nuget.org exchanges it for a
+# short-lived API key, and no long-lived key is stored. The job is manual and runs only on the default branch.
+# Requires a nuget.org trusted publishing policy for this project and the CI/CD variable NUGET_USERNAME (the nuget.org
+# profile name, kept out of this public file). Each version can be published once; nuget.org does not allow overwrites.
+publish_nuget:
+  stage: publish
+  needs: [test]
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+      allow_failure: false
+  id_tokens:
+    NUGET_ID_TOKEN:
+      aud: "https://www.nuget.org"
+  variables:
+    NUGET_TOKEN_ENDPOINT: "https://www.nuget.org/api/v2/token"
+    NUGET_SOURCE: "https://www.nuget.org/api/v2/package"
+  script:
+    - |
+      set -eu
+      : "${NUGET_USERNAME:?Set NUGET_USERNAME in the project's CI/CD variables}"
+      dotnet pack src/Accounting/Accounting.csproj --configuration Release --output artifacts
+      # Exchange the OIDC token for a temporary API key. The key is kept in a shell variable and never printed.
+      response=$(curl -s -w "\n%{http_code}" -X POST "$NUGET_TOKEN_ENDPOINT" \
+        -H "Content-Type: application/json" \
+        -H "Authorization: Bearer $NUGET_ID_TOKEN" \
+        -d "{\"username\": \"$NUGET_USERNAME\", \"tokenType\": \"ApiKey\"}")
+      status=$(printf '%s' "$response" | tail -n 1)
+      body=$(printf '%s' "$response" | sed '$d')
+      if [ "$status" != "200" ]; then
+        echo "Token exchange failed with HTTP $status" >&2
+        exit 1
+      fi
+      api_key=$(printf '%s' "$body" | jq -r '.apiKey')
+      dotnet nuget push "artifacts/*.nupkg" --source "$NUGET_SOURCE" --api-key "$api_key"
+  artifacts:
+    paths:
+      - artifacts/
+    expire_in: 1 week
