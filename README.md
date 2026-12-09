@@ -1,9 +1,8 @@
 # Accounting
 
 A double-entry accounting library for Entity Framework Core, targeting .NET 11. It is inspired by the MIT-licensed PHP
-double-entry accounting library by Edward Mungai.
-
-Its behaviour follows that library, and its tests check the same figures.
+double-entry accounting library by Edward Mungai. Its behaviour follows that library closely; the deliberate differences are
+listed below.
 
 ## Projects
 
@@ -43,10 +42,10 @@ decimal netAssets = statement.Results["NET_ASSETS"];
 Console.Write(statement.ToText());                                // the statement as text
 ```
 
-Statements are `IncomeStatement`, `BalanceSheet`, `CashFlowStatement` and `TrialBalance`. Their maps are keyed the same
-way as upstream's constants: section names such as `ASSETS` or `NET_PROFIT`, and account types as upper snake names
-such as `NON_CURRENT_ASSET`. `ToText()` (and `ToText(TextWriter)`) lays out the three printable statements as upstream's
-`toString` does. The names come from `AccountingOptions.StatementNames` and `AccountNames`.
+Statements are `IncomeStatement`, `BalanceSheet`, `CashFlowStatement` and `TrialBalance`. Their maps are keyed the same way as
+the reference library's constants: section names such as `ASSETS` or `NET_PROFIT`, and account types as upper snake names
+such as `NON_CURRENT_ASSET`. `ToText()` (and `ToText(TextWriter)`) lays out the three printable statements as the reference
+library's `toString` does. The names come from `AccountingOptions.StatementNames` and `AccountNames`.
 
 Two accessors expose posting internals. `LedgerHashPayloadAsync` returns the text a ledger row's hash is computed from, and
 `PostForexAsync` posts the realised gain or loss of an assignment. A saved assignment already posts that gain or loss when
@@ -88,7 +87,7 @@ accounting-cli repair-balances --entity 1 --connection "Data Source=ledgers.db" 
 other value exits with code 2. `--table-prefix` names the prefix of the library's tables. Exit codes: 0 success, 1 failure
 (such as an unknown entity), 2 a command line that could not be understood.
 
-## Not applicable to a .NET port
+## Not applicable to .NET
 
 - **Users-table tests.** They test a schema the host owns, so the library does not run them.
 - **The service provider's register and boot mechanics.** `AddAccounting` replaces them.
@@ -96,27 +95,27 @@ other value exits with code 2. `--table-prefix` names the prefix of the library'
   user through `IAccountingUserContext`.
 - **The `attributes()` serialization methods.** Statements expose their maps and `ToText()` instead.
 - **ORM-only relations.** Navigation properties and queries replace them.
-- **Factories.** The test harness creates the records the factories created upstream.
+- **Factories.** The test harness creates the records the reference library's factories created.
 - **The artisan commands.** `accounting-cli` replaces them, and supports the SQLite provider only.
 
-## Deliberate deviations from upstream
+## Deliberate deviations from the reference library
 
 - **Exception messages** have no trailing space when there is no detail.
-- **Opening balances for a period that does not exist** are zero. Upstream throws.
-- **Recycled objects** record the full CLR type name in `RecyclableType`, as the analogue of upstream's class name.
-- **No Auth facade.** The user is an explicit `IAccountingUserContext`. Reports take the entity as an argument. Upstream's
-  "logged out" tests are ported as the same tests with the entity given explicitly.
+- **Opening balances for a period that does not exist** are zero. The reference library throws.
+- **Recycled objects** record the full CLR type name in `RecyclableType`, as the .NET analogue of the PHP class name.
+- **No Auth facade.** The user is an explicit `IAccountingUserContext`. Reports take the entity as an argument. The reference
+  library's "logged out" tests are written as the same tests with the entity given explicitly.
 - **Async throughout**, and `decimal` in place of `float`.
 - **Statements are idempotent.** `GetSectionsAsync` starts from empty maps, so calling it twice gives the same figures.
-  Upstream's `getSections` accumulates the totals on each call.
+  The reference library's `getSections` accumulates the totals on each call.
 - **Line items take their transaction's entity** when they are not given one.
-- **Line-item checks.** `AddLineItemAsync` runs upstream's `addLineItem` checks at the call, as upstream does. The
-  synchronous `AddLineItem` only stages the line, and the same checks run on save.
-- **Report text uses `\n` line endings.** Upstream prints `PHP_EOL`.
-- **Zero amounts in report text print as `0`.** Upstream can print `-0` where it negates a float zero.
-- **Hashes match upstream byte for byte, but amounts are hashed at in-memory precision.** A database that stores amounts with
-  fewer decimal places than the in-memory value rounds them, so the hash of such a row does not verify. Keep the column
-  scale at the forex scale (4 by default), or accept that those rows fail verification.
+- **Line-item checks.** `AddLineItemAsync` runs the reference library's `addLineItem` checks at the call, as that library does.
+  The synchronous `AddLineItem` only stages the line, and the same checks run on save.
+- **Report text uses `\n` line endings.** The reference library prints `PHP_EOL`.
+- **Zero amounts in report text print as `0`.** The reference library can print `-0` where it negates a float zero.
+- **Hashes match the reference library byte for byte, but amounts are hashed at in-memory precision.** A database that stores
+  amounts with fewer decimal places than the in-memory value rounds them, so the hash of such a row does not verify. Keep the
+  column scale at the forex scale (4 by default), or accept that those rows fail verification.
 - **The command is `accounting-cli`, not `accounting`.** A program named `accounting` would overwrite the library's
   `Accounting.dll` on a case-insensitive file system.
 
@@ -124,5 +123,5 @@ other value exits with code 2. `--table-prefix` names the prefix of the library'
 
 Test run: 372 total, 372 passed, 0 failed, 0 skipped.
 
-All upstream test files are ported, except the users-table suite (`UsersTableTest`). The per-type transaction suites are
-ported together in `TransactionKindTests`.
+The tests are written against the reference library's test suite and check the same figures. The users-table suite
+(`UsersTableTest`) is not applicable. The reference suite's `DateKeyIsIgnored` test has no counterpart here yet.
