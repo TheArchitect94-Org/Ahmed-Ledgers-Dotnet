@@ -90,6 +90,7 @@ public static class MisattachedBalances
         var balances = await db.Unscoped<Balance>()
             .AsNoTracking()
             .Include(b => b.Currency)
+            .Include(b => b.ExchangeRate)
             .Where(b => b.EntityId == entity.Id)
             .OrderBy(b => b.Id)
             .ToListAsync(ct);

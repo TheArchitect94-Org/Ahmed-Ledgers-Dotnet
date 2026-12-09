@@ -87,6 +87,20 @@ public sealed class RepairBalancesTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task FindingsReadInAFreshContextCarryTheirAmount()
+    {
+        // The console command runs in its own context, where nothing is tracked: the finding's amount must still be readable.
+        var account = await AccountAsync();
+        await BalanceWrittenAtAsync(account, _year2025, March2025);
+
+        await using var fresh = _h.ContextFor(_entity.Id);
+        var findings = await MisattachedBalances.FindAsync(fresh, _entity);
+
+        var finding = Assert.Single(findings);
+        Assert.Equal(2000m, finding.Balance.Amount);
+    }
+
+    [Fact]
     public async Task RepairRestoresReports()
     {
         var account = await AccountAsync();
