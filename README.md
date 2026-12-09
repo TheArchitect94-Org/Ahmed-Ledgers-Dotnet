@@ -1,9 +1,9 @@
 # Accounting
 
-A .NET port of an MIT-licensed PHP double-entry accounting library by Edward Mungai.
-It runs on Entity Framework Core and targets .NET 11.
+A double-entry accounting library for Entity Framework Core, targeting .NET 11. It is inspired by the MIT-licensed PHP
+double-entry accounting library by Edward Mungai.
 
-The port follows the upstream behaviour. Its tests are ported from the upstream PHP suite and check the same figures.
+Its behaviour follows that library, and its tests check the same figures.
 
 ## Projects
 
