@@ -2,7 +2,7 @@ using Accounting.Support;
 
 namespace Accounting.Tests.Unit;
 
-public class PhpFormatTests
+public class FloatTextTests
 {
     [Theory]
     [InlineData(100.0, "100")]
@@ -20,16 +20,16 @@ public class PhpFormatTests
     [InlineData(0.0001, "0.0001")]
     [InlineData(0.00001, "1.0E-5")]
     [InlineData(2.5e-5, "2.5E-5")]
-    public void FloatMatchesPhpStringConversion(double value, string expected)
+    public void FloatMatchesExpectedText(double value, string expected)
     {
-        Assert.Equal(expected, PhpFormat.Float(value));
+        Assert.Equal(expected, FloatText.Float(value));
     }
 
     [Fact]
     public void DecimalConvertsToTheNearestDouble()
     {
-        Assert.Equal("12.5", PhpFormat.Float(PhpFormat.ToDouble(12.5000m)));
-        Assert.Equal("100", PhpFormat.Float(PhpFormat.ToDouble(100.0000m)));
-        Assert.Equal("0.33333333333333", PhpFormat.Float(PhpFormat.ToDouble(1m / 3m)));
+        Assert.Equal("12.5", FloatText.Float(FloatText.ToDouble(12.5000m)));
+        Assert.Equal("100", FloatText.Float(FloatText.ToDouble(100.0000m)));
+        Assert.Equal("0.33333333333333", FloatText.Float(FloatText.ToDouble(1m / 3m)));
     }
 }

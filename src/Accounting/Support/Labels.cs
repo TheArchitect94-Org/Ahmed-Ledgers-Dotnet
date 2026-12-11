@@ -103,7 +103,7 @@ public static class Labels
     /// <summary>A line item's description.</summary>
     public static string LineItem(AccountingOptions options, LineItem lineItem, bool withType = false)
     {
-        var label = $"{Account(options, lineItem.Account!)} for {PhpFormat.Float(PhpFormat.ToDouble(lineItem.NetAmount))}";
+        var label = $"{Account(options, lineItem.Account!)} for {FloatText.Float(FloatText.ToDouble(lineItem.NetAmount))}";
         return withType ? $"LineItem: {label}" : label;
     }
 
@@ -118,7 +118,7 @@ public static class Labels
     public static string ClosingRate(ClosingRate closingRate, bool withType = false)
     {
         var rate = closingRate.ExchangeRate!;
-        var label = $"{closingRate.ReportingPeriod!.CalendarYear} {rate.Currency!.CurrencyCode} at {PhpFormat.Float(PhpFormat.ToDouble(rate.Rate))}";
+        var label = $"{closingRate.ReportingPeriod!.CalendarYear} {rate.Currency!.CurrencyCode} at {FloatText.Float(FloatText.ToDouble(rate.Rate))}";
         return withType ? $"ClosingRate: {label}" : label;
     }
 

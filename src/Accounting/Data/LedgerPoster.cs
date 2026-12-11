@@ -213,7 +213,7 @@ internal static class LedgerPoster
             row.LineItemId?.ToString(CultureInfo.InvariantCulture),
             ModelConfiguration.FormatTimestamp(row.PostingDate),
             row.EntryType == EntryType.Debit ? "D" : "C",
-            PhpFormat.Float(PhpFormat.ToDouble(row.Amount)),
+            FloatText.Float(FloatText.ToDouble(row.Amount)),
             ModelConfiguration.FormatTimestamp(row.CreatedAt),
             previous);
         return Encoding.Latin1.GetString(Encoding.UTF8.GetBytes(payload));

@@ -98,7 +98,7 @@ internal sealed class StatementPrinter
     }
 
     private static string Amount(decimal amount, int factor) =>
-        amount == 0 ? "0" : PhpFormat.Float(PhpFormat.ToDouble(amount) * factor);
+        amount == 0 ? "0" : FloatText.Float(FloatText.ToDouble(amount) * factor);
 
     private static string Repeat(int count) => string.Concat(Enumerable.Repeat(Indent, count));
 }

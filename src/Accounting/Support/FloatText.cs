@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace Accounting.Support;
 
-internal static class PhpFormat
+internal static class FloatText
 {
     private const int Precision = 14;
 
