@@ -5,7 +5,7 @@ using Accounting.Exceptions;
 using Accounting.Models;
 using Accounting.Services;
 using Accounting.Support;
-using Accounting.Transactions;
+using Accounting.Entries;
 
 namespace Accounting.Tests.Feature;
 
@@ -21,10 +21,10 @@ public class AuditBalancesTests
             AccountId = account.Id,
             CurrencyId = currency.Id,
             ExchangeRateId = exchangeRate.Id,
-            ReportingPeriodId = h.Period.Id,
-            TransactionDate = new DateTime(DateTime.Now.Year, 1, 1),
+            PeriodId = h.Period.Id,
+            EntryDate = new DateTime(DateTime.Now.Year, 1, 1),
             Reference = "opening",
-            BalanceType = EntryType.Debit,
+            BalanceType = Side.Debit,
             BalanceValue = 10m,
         };
         db.Balances.Add(balance);
@@ -39,34 +39,34 @@ public class AuditBalancesTests
                 .SetProperty(b => b.CreatedAt, new DateTime(2025, 3, 10, 9, 0, 0))
                 .SetProperty(b => b.UpdatedAt, new DateTime(2025, 4, 10, 9, 0, 0)));
 
-    private static async Task<Transaction> ClearInvoiceAsync(Harness h, AccountingDbContext db, decimal overBy)
+    private static async Task<Entry> ClearInvoiceAsync(Harness h, AccountingDbContext db, decimal overBy)
     {
         var client = await h.AccountAsync(AccountType.Receivable, context: db);
-        var invoice = new ClientInvoice { AccountId = client.Id, TransactionDate = DateTime.Now, Narration = "invoice" };
-        invoice.AddLineItem(Harness.LineItem(await h.AccountAsync(AccountType.OperatingRevenue, context: db), 100m));
+        var invoice = new SalesInvoice { AccountId = client.Id, EntryDate = DateTime.Now, Narration = "invoice" };
+        invoice.AddLine(Harness.Line(await h.AccountAsync(AccountType.OperatingRevenue, context: db), 100m));
         await db.PostAsync(invoice);
 
-        var receipt = new ClientReceipt { AccountId = client.Id, TransactionDate = DateTime.Now, Narration = "receipt" };
-        receipt.AddLineItem(Harness.LineItem(await h.AccountAsync(AccountType.Bank, context: db), 200m));
+        var receipt = new SalesReceipt { AccountId = client.Id, EntryDate = DateTime.Now, Narration = "receipt" };
+        receipt.AddLine(Harness.Line(await h.AccountAsync(AccountType.Bank, context: db), 200m));
         await db.PostAsync(receipt);
 
-        var assignment = new Assignment
+        var settlement = new Settlement
         {
             EntityId = h.Entity.Id,
-            AssignmentDate = DateTime.Now,
-            TransactionId = receipt.Id,
-            ClearedId = invoice.Id,
-            ClearedType = ClearableType.Transaction,
+            SettlementDate = DateTime.Now,
+            EntryId = receipt.Id,
+            TargetId = invoice.Id,
+            TargetType = SettlementTarget.Entry,
             Amount = 100m,
         };
-        db.Assignments.Add(assignment);
+        db.Settlements.Add(settlement);
         await db.SaveChangesAsync();
 
-        await db.Unscoped<Assignment>()
-            .Where(a => a.Id == assignment.Id)
+        await db.Unscoped<Settlement>()
+            .Where(a => a.Id == settlement.Id)
             .ExecuteUpdateAsync(s => s.SetProperty(a => a.Amount, 100m + overBy));
 
-        return await db.Unscoped<Transaction>().FirstAsync(t => t.Id == invoice.Id);
+        return await db.Unscoped<Entry>().FirstAsync(t => t.Id == invoice.Id);
     }
 
     [Fact]
@@ -137,7 +137,7 @@ public class AuditBalancesTests
 
         var stored = await db.Unscoped<Balance>().AsNoTracking().FirstAsync(b => b.Id == balance.Id);
         Assert.Equal(1100m, stored.BalanceValue);
-        Assert.Equal(100.9m, await db.GetClearedAmountAsync(ClearableType.Transaction, invoice.Id));
+        Assert.Equal(100.9m, await db.GetClearedAmountAsync(SettlementTarget.Entry, invoice.Id));
     }
 
     [Fact]

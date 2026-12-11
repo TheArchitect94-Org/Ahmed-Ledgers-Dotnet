@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Accounting.Models;
-using Accounting.Transactions;
+using Accounting.Entries;
 
 namespace Accounting.Data;
 
@@ -20,31 +20,31 @@ public static class ModelConfiguration
         modelBuilder.Entity<ExchangeRate>().ToTable(prefix + "exchange_rates");
         modelBuilder.Entity<Category>().ToTable(prefix + "categories");
         modelBuilder.Entity<Account>().ToTable(prefix + "accounts");
-        modelBuilder.Entity<Vat>().ToTable(prefix + "vats");
-        modelBuilder.Entity<AppliedVat>().ToTable(prefix + "applied_vats");
-        modelBuilder.Entity<LineItem>().ToTable(prefix + "line_items");
-        modelBuilder.Entity<Ledger>().ToTable(prefix + "ledgers");
-        modelBuilder.Entity<Assignment>().ToTable(prefix + "assignments");
+        modelBuilder.Entity<Tax>().ToTable(prefix + "taxes");
+        modelBuilder.Entity<AppliedTax>().ToTable(prefix + "applied_taxes");
+        modelBuilder.Entity<EntryLine>().ToTable(prefix + "entry_lines");
+        modelBuilder.Entity<Posting>().ToTable(prefix + "postings");
+        modelBuilder.Entity<Settlement>().ToTable(prefix + "settlements");
         modelBuilder.Entity<Balance>().ToTable(prefix + "balances");
-        modelBuilder.Entity<ReportingPeriod>().ToTable(prefix + "reporting_periods");
-        modelBuilder.Entity<ClosingRate>().ToTable(prefix + "closing_rates");
-        modelBuilder.Entity<ClosingTransaction>().ToTable(prefix + "closing_transactions");
-        modelBuilder.Entity<RecycledObject>().ToTable(prefix + "recycled_objects");
+        modelBuilder.Entity<Period>().ToTable(prefix + "periods");
+        modelBuilder.Entity<PeriodRate>().ToTable(prefix + "period_rates");
+        modelBuilder.Entity<Translation>().ToTable(prefix + "translations");
+        modelBuilder.Entity<Tombstone>().ToTable(prefix + "tombstones");
 
-        // One table for every transaction type, discriminated by the type code.
-        var transactions = modelBuilder.Entity<Transaction>();
-        transactions.ToTable(prefix + "transactions");
-        transactions.HasDiscriminator<string>("transaction_type")
-            .HasValue(typeof(CashSale), TransactionType.CS.ToString())
-            .HasValue(typeof(ClientInvoice), TransactionType.IN.ToString())
-            .HasValue(typeof(CreditNote), TransactionType.CN.ToString())
-            .HasValue(typeof(ClientReceipt), TransactionType.RC.ToString())
-            .HasValue(typeof(CashPurchase), TransactionType.CP.ToString())
-            .HasValue(typeof(SupplierBill), TransactionType.BL.ToString())
-            .HasValue(typeof(DebitNote), TransactionType.DN.ToString())
-            .HasValue(typeof(SupplierPayment), TransactionType.PY.ToString())
-            .HasValue(typeof(ContraEntry), TransactionType.CE.ToString())
-            .HasValue(typeof(JournalEntry), TransactionType.JN.ToString());
+        // One table for every entry kind, discriminated by the kind code.
+        var entries = modelBuilder.Entity<Entry>();
+        entries.ToTable(prefix + "entries");
+        entries.HasDiscriminator<string>("entry_kind")
+            .HasValue(typeof(CashSale), EntryKinds.Code(EntryKind.CashSale))
+            .HasValue(typeof(SalesInvoice), EntryKinds.Code(EntryKind.Invoice))
+            .HasValue(typeof(CreditNote), EntryKinds.Code(EntryKind.CreditNote))
+            .HasValue(typeof(SalesReceipt), EntryKinds.Code(EntryKind.Receipt))
+            .HasValue(typeof(CashPurchase), EntryKinds.Code(EntryKind.CashPurchase))
+            .HasValue(typeof(PurchaseBill), EntryKinds.Code(EntryKind.Bill))
+            .HasValue(typeof(DebitNote), EntryKinds.Code(EntryKind.DebitNote))
+            .HasValue(typeof(PurchasePayment), EntryKinds.Code(EntryKind.Payment))
+            .HasValue(typeof(BankTransfer), EntryKinds.Code(EntryKind.Contra))
+            .HasValue(typeof(JournalEntry), EntryKinds.Code(EntryKind.Journal));
 
         ApplyColumnsAndTypes(modelBuilder, options);
         // Entity and Currency reference each other, and both navigations are singular, so EF would read them as one-to-one
@@ -73,7 +73,7 @@ public static class ModelConfiguration
 
                 if (clrType == typeof(decimal))
                 {
-                    if (property.Name == "Rate" && (entityType.ClrType == typeof(ExchangeRate) || entityType.ClrType == typeof(Ledger)))
+                    if (property.Name == "Rate" && (entityType.ClrType == typeof(ExchangeRate) || entityType.ClrType == typeof(Posting)))
                     {
                         property.SetPrecision(9 + options.ForexScale);
                         property.SetScale(options.ForexScale);
@@ -88,17 +88,17 @@ public static class ModelConfiguration
                 {
                     property.SetValueConverter(new EnumNameConverter<AccountType>(ToUpperSnake));
                 }
-                else if (clrType == typeof(EntryType))
+                else if (clrType == typeof(Side))
                 {
-                    property.SetValueConverter(new EntryTypeConverter());
+                    property.SetValueConverter(new SideConverter());
                 }
                 else if (clrType == typeof(PeriodStatus))
                 {
                     property.SetValueConverter(new EnumNameConverter<PeriodStatus>(ToUpperSnake));
                 }
-                else if (clrType == typeof(TransactionType))
+                else if (clrType == typeof(EntryKind))
                 {
-                    property.SetValueConverter(new EnumNameConverter<TransactionType>(name => name));
+                    property.SetValueConverter(new EntryKindConverter());
                 }
             }
         }
@@ -117,14 +117,14 @@ public static class ModelConfiguration
 
     private static void AddIndexes(ModelBuilder modelBuilder)
     {
-        modelBuilder.Entity<Ledger>().HasIndex(l => l.TransactionId);
-        modelBuilder.Entity<Ledger>().HasIndex(l => new { l.PostAccountId, l.PostingDate });
-        modelBuilder.Entity<Assignment>().HasIndex(a => a.TransactionId);
-        modelBuilder.Entity<Assignment>().HasIndex(a => new { a.ClearedType, a.ClearedId });
-        modelBuilder.Entity<Balance>().HasIndex(b => new { b.AccountId, b.ReportingPeriodId });
-        modelBuilder.Entity<Transaction>().HasIndex(t => new { t.EntityId, t.TransactionDate });
-        modelBuilder.Entity<LineItem>().HasIndex(l => l.TransactionId);
-        modelBuilder.Entity<ReportingPeriod>().HasIndex(p => new { p.EntityId, p.CalendarYear });
+        modelBuilder.Entity<Posting>().HasIndex(l => l.EntryId);
+        modelBuilder.Entity<Posting>().HasIndex(l => new { l.PostAccountId, l.PostingDate });
+        modelBuilder.Entity<Settlement>().HasIndex(a => a.EntryId);
+        modelBuilder.Entity<Settlement>().HasIndex(a => new { a.TargetType, a.TargetId });
+        modelBuilder.Entity<Balance>().HasIndex(b => new { b.AccountId, b.PeriodId });
+        modelBuilder.Entity<Entry>().HasIndex(t => new { t.EntityId, t.EntryDate });
+        modelBuilder.Entity<EntryLine>().HasIndex(l => l.EntryId);
+        modelBuilder.Entity<Period>().HasIndex(p => new { p.EntityId, p.CalendarYear });
     }
 
     public static string ToSnakeCase(string name)
@@ -159,12 +159,22 @@ public static class ModelConfiguration
         }
     }
 
-    private sealed class EntryTypeConverter : ValueConverter<EntryType, string>
+    private sealed class EntryKindConverter : ValueConverter<EntryKind, string>
     {
-        public EntryTypeConverter()
+        public EntryKindConverter()
             : base(
-                value => value == EntryType.Debit ? "D" : "C",
-                code => code == "D" ? EntryType.Debit : EntryType.Credit)
+                value => EntryKinds.Code(value),
+                code => EntryKinds.FromCode(code))
+        {
+        }
+    }
+
+    private sealed class SideConverter : ValueConverter<Side, string>
+    {
+        public SideConverter()
+            : base(
+                value => value == Side.Debit ? "D" : "C",
+                code => code == "D" ? Side.Debit : Side.Credit)
         {
         }
     }

@@ -57,17 +57,17 @@ public class AccountingDbContext : DbContext
     public DbSet<ExchangeRate> ExchangeRates => Set<ExchangeRate>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Account> Accounts => Set<Account>();
-    public DbSet<Vat> Vats => Set<Vat>();
-    public DbSet<AppliedVat> AppliedVats => Set<AppliedVat>();
-    public DbSet<LineItem> LineItems => Set<LineItem>();
-    public DbSet<Transaction> Transactions => Set<Transaction>();
-    public DbSet<Ledger> Ledgers => Set<Ledger>();
-    public DbSet<Assignment> Assignments => Set<Assignment>();
+    public DbSet<Tax> Taxes => Set<Tax>();
+    public DbSet<AppliedTax> AppliedTaxes => Set<AppliedTax>();
+    public DbSet<EntryLine> Lines => Set<EntryLine>();
+    public DbSet<Entry> Entries => Set<Entry>();
+    public DbSet<Posting> Postings => Set<Posting>();
+    public DbSet<Settlement> Settlements => Set<Settlement>();
     public DbSet<Balance> Balances => Set<Balance>();
-    public DbSet<ReportingPeriod> ReportingPeriods => Set<ReportingPeriod>();
-    public DbSet<ClosingRate> ClosingRates => Set<ClosingRate>();
-    public DbSet<ClosingTransaction> ClosingTransactions => Set<ClosingTransaction>();
-    public DbSet<RecycledObject> RecycledObjects => Set<RecycledObject>();
+    public DbSet<Period> Periods => Set<Period>();
+    public DbSet<PeriodRate> PeriodRates => Set<PeriodRate>();
+    public DbSet<Translation> Translations => Set<Translation>();
+    public DbSet<Tombstone> Tombstones => Set<Tombstone>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -80,16 +80,16 @@ public class AccountingDbContext : DbContext
         FilterEntityAndSoftDeletes<ExchangeRate>(modelBuilder);
         FilterEntityAndSoftDeletes<Category>(modelBuilder);
         FilterEntityAndSoftDeletes<Account>(modelBuilder);
-        FilterEntityAndSoftDeletes<Vat>(modelBuilder);
-        FilterEntityAndSoftDeletes<LineItem>(modelBuilder);
-        FilterEntityAndSoftDeletes<Transaction>(modelBuilder);
-        FilterEntityAndSoftDeletes<Ledger>(modelBuilder);
-        FilterEntityAndSoftDeletes<Assignment>(modelBuilder);
+        FilterEntityAndSoftDeletes<Tax>(modelBuilder);
+        FilterEntityAndSoftDeletes<EntryLine>(modelBuilder);
+        FilterEntityAndSoftDeletes<Entry>(modelBuilder);
+        FilterEntityAndSoftDeletes<Posting>(modelBuilder);
+        FilterEntityAndSoftDeletes<Settlement>(modelBuilder);
         FilterEntityAndSoftDeletes<Balance>(modelBuilder);
-        FilterEntityAndSoftDeletes<ReportingPeriod>(modelBuilder);
-        FilterEntityAndSoftDeletes<ClosingRate>(modelBuilder);
-        FilterEntityAndSoftDeletes<ClosingTransaction>(modelBuilder);
-        FilterEntityAndSoftDeletes<RecycledObject>(modelBuilder);
+        FilterEntityAndSoftDeletes<Period>(modelBuilder);
+        FilterEntityAndSoftDeletes<PeriodRate>(modelBuilder);
+        FilterEntityAndSoftDeletes<Translation>(modelBuilder);
+        FilterEntityAndSoftDeletes<Tombstone>(modelBuilder);
     }
 
     private void FilterSoftDeletes<T>(ModelBuilder modelBuilder) where T : class
@@ -104,17 +104,17 @@ public class AccountingDbContext : DbContext
         modelBuilder.Entity<T>().HasQueryFilter(SoftDeleteFilter, e => EF.Property<DateTime?>(e, "DeletedAt") == null);
     }
 
-    /// <summary>Runs the save pipeline (validation, defaults, numbering, staged line items and assignments, soft deletes and recycling) and then saves.</summary>
+    /// <summary>Runs the save pipeline (validation, defaults, numbering, staged lines and settlements, soft deletes and recycling) and then saves.</summary>
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         await AccountingPipeline.PrepareAsync(this, cancellationToken).ConfigureAwait(false);
-        QueueAddedLedgers();
+        QueueAddedPostings();
         var result = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken).ConfigureAwait(false);
 
-        // New ledger rows have ids now, so they can be hashed. The hashes are saved in a second batch.
-        if (PendingLedgerHashes.Count > 0)
+        // New posting rows have ids now, so they can be hashed. The hashes are saved in a second batch.
+        if (PendingPostingHashes.Count > 0)
         {
-            await LedgerPoster.HashPendingAsync(this, cancellationToken).ConfigureAwait(false);
+            await Poster.HashPendingAsync(this, cancellationToken).ConfigureAwait(false);
             result += await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken).ConfigureAwait(false);
         }
 
@@ -125,27 +125,27 @@ public class AccountingDbContext : DbContext
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         AccountingPipeline.PrepareAsync(this, default).GetAwaiter().GetResult();
-        QueueAddedLedgers();
+        QueueAddedPostings();
         var result = base.SaveChanges(acceptAllChangesOnSuccess);
-        if (PendingLedgerHashes.Count > 0)
+        if (PendingPostingHashes.Count > 0)
         {
-            LedgerPoster.HashPendingAsync(this, default).GetAwaiter().GetResult();
+            Poster.HashPendingAsync(this, default).GetAwaiter().GetResult();
             result += base.SaveChanges(acceptAllChangesOnSuccess);
         }
 
         return result;
     }
 
-    internal List<Ledger> PendingLedgerHashes { get; } = [];
+    internal List<Posting> PendingPostingHashes { get; } = [];
 
-    private void QueueAddedLedgers()
+    private void QueueAddedPostings()
     {
-        var queued = new HashSet<Ledger>(PendingLedgerHashes, ReferenceEqualityComparer.Instance);
-        foreach (var entry in ChangeTracker.Entries<Ledger>())
+        var queued = new HashSet<Posting>(PendingPostingHashes, ReferenceEqualityComparer.Instance);
+        foreach (var tracked in ChangeTracker.Entries<Posting>())
         {
-            if (entry.State == EntityState.Added && queued.Add(entry.Entity))
+            if (tracked.State == EntityState.Added && queued.Add(tracked.Entity))
             {
-                PendingLedgerHashes.Add(entry.Entity);
+                PendingPostingHashes.Add(tracked.Entity);
             }
         }
     }

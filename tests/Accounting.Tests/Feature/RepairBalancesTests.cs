@@ -16,8 +16,8 @@ public sealed class RepairBalancesTests : IAsyncLifetime
     private Harness _h = null!;
     private AccountingDbContext _db = null!;
     private Entity _entity = null!;
-    private ReportingPeriod _year2024 = null!;
-    private ReportingPeriod _year2025 = null!;
+    private Period _year2024 = null!;
+    private Period _year2025 = null!;
 
     public async Task InitializeAsync()
     {
@@ -28,9 +28,9 @@ public sealed class RepairBalancesTests : IAsyncLifetime
         _entity.YearStart = 7;
         await _db.SaveChangesAsync();
 
-        _year2024 = new ReportingPeriod { CalendarYear = 2024, PeriodCount = 1, EntityId = _entity.Id };
-        _year2025 = new ReportingPeriod { CalendarYear = 2025, PeriodCount = 1, EntityId = _entity.Id };
-        _db.ReportingPeriods.AddRange(_year2024, _year2025);
+        _year2024 = new Period { CalendarYear = 2024, PeriodCount = 1, EntityId = _entity.Id };
+        _year2025 = new Period { CalendarYear = 2025, PeriodCount = 1, EntityId = _entity.Id };
+        _db.Periods.AddRange(_year2024, _year2025);
         await _db.SaveChangesAsync();
     }
 
@@ -38,8 +38,8 @@ public sealed class RepairBalancesTests : IAsyncLifetime
 
     private async Task<Account> AccountAsync() => await _h.AccountAsync(AccountType.Receivable, context: _db);
 
-    private async Task<Balance> BalanceWrittenAtAsync(Account account, ReportingPeriod period, DateTime createdAt,
-        DateTime? transactionDate = null, string? transactionNo = null)
+    private async Task<Balance> BalanceWrittenAtAsync(Account account, Period period, DateTime createdAt,
+        DateTime? entryDate = null, string? number = null)
     {
         var rate = await _h.ExchangeRateAsync(1m, context: _db);
         var balance = new Balance
@@ -47,12 +47,12 @@ public sealed class RepairBalancesTests : IAsyncLifetime
             AccountId = account.Id,
             CurrencyId = account.CurrencyId,
             ExchangeRateId = rate.Id,
-            ReportingPeriodId = period.Id,
-            TransactionDate = transactionDate ?? new DateTime(2024, 7, 1),
+            PeriodId = period.Id,
+            EntryDate = entryDate ?? new DateTime(2024, 7, 1),
             Reference = "opening",
-            BalanceType = EntryType.Debit,
+            BalanceType = Side.Debit,
             BalanceValue = 2000m,
-            TransactionNo = transactionNo ?? "",
+            Number = number ?? "",
         };
         _db.Balances.Add(balance);
         await _db.SaveChangesAsync();
@@ -96,7 +96,7 @@ public sealed class RepairBalancesTests : IAsyncLifetime
         await AssertOpeningBalancesAsync(account, 0, 2000);
 
         var statement = new AccountStatement(_db, account, null, new DateTime(2024, 10, 1), new DateTime(2024, 10, 31));
-        await statement.GetTransactionsAsync();
+        await statement.GetEntriesAsync();
         Assert.Equal(0m, statement.OpeningBalance);
 
         Assert.Equal(1, await _db.RepairAsync(await _db.FindAsync()));
@@ -104,7 +104,7 @@ public sealed class RepairBalancesTests : IAsyncLifetime
         await AssertOpeningBalancesAsync(account, 2000, 0);
 
         statement = new AccountStatement(_db, account, null, new DateTime(2024, 10, 1), new DateTime(2024, 10, 31));
-        await statement.GetTransactionsAsync();
+        await statement.GetEntriesAsync();
         Assert.Equal(2000m, statement.OpeningBalance);
         Assert.Empty(await _db.FindAsync());
     }
@@ -142,17 +142,17 @@ public sealed class RepairBalancesTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task TransactionNumbers()
+    public async Task EntryNumbers()
     {
         var account = await AccountAsync();
         var defaultNo = $"{account.Id}{_h.Currency.CurrencyCode}";
-        var generated = await BalanceWrittenAtAsync(account, _year2025, March2025, transactionNo: defaultNo + "2025");
-        var manual = await BalanceWrittenAtAsync(account, _year2025, March2025, transactionNo: "OB-17");
+        var autoNumbered = await BalanceWrittenAtAsync(account, _year2025, March2025, number: defaultNo + "2025");
+        var manual = await BalanceWrittenAtAsync(account, _year2025, March2025, number: "OB-17");
 
         await _db.RepairAsync(await _db.FindAsync());
 
-        Assert.Equal(defaultNo + "2024", (await Fresh(generated)).TransactionNo);
-        Assert.Equal("OB-17", (await Fresh(manual)).TransactionNo);
+        Assert.Equal(defaultNo + "2024", (await Fresh(autoNumbered)).Number);
+        Assert.Equal("OB-17", (await Fresh(manual)).Number);
     }
 
     [Fact]
@@ -173,12 +173,12 @@ public sealed class RepairBalancesTests : IAsyncLifetime
     [Fact]
     public async Task MissingPeriodIsBlocked()
     {
-        var period = new ReportingPeriod { CalendarYear = 2022, PeriodCount = 1, EntityId = _entity.Id };
-        _db.ReportingPeriods.Add(period);
+        var period = new Period { CalendarYear = 2022, PeriodCount = 1, EntityId = _entity.Id };
+        _db.Periods.Add(period);
         await _db.SaveChangesAsync();
 
         await BalanceWrittenAtAsync(await AccountAsync(), period, new DateTime(2022, 3, 10, 9, 0, 0),
-            transactionDate: new DateTime(2022, 7, 1));
+            entryDate: new DateTime(2022, 7, 1));
 
         var findings = await _db.FindAsync();
         Assert.Single(findings);
@@ -222,13 +222,13 @@ public sealed class RepairBalancesTests : IAsyncLifetime
         {
             AccountId = account.Id,
             CurrencyId = account.CurrencyId,
-            TransactionDate = _entity.PeriodStartFor(DateTime.Now),
+            EntryDate = _entity.PeriodStartFor(DateTime.Now),
             BalanceValue = 2000m,
         };
         _db.Balances.Add(balance);
         await _db.SaveChangesAsync();
 
-        var period = await _db.ReportingPeriods.FirstAsync(p => p.Id == balance.ReportingPeriodId);
+        var period = await _db.Periods.FirstAsync(p => p.Id == balance.PeriodId);
         Assert.Equal(year, period.CalendarYear);
     }
 }

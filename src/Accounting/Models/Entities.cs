@@ -1,9 +1,8 @@
-using Accounting.Interfaces;
 
 namespace Accounting.Models;
 
-/// <summary>A reporting entity: the tenant that owns accounts, transactions and ledgers.</summary>
-public class Entity : SoftDeletableModel, IRecyclable
+/// <summary>A reporting entity: the tenant that owns accounts, entries and postings.</summary>
+public class Entity : SoftDeletableModel
 {
     public string Name { get; set; } = "";
     public long? CurrencyId { get; set; }
@@ -17,7 +16,7 @@ public class Entity : SoftDeletableModel, IRecyclable
 
     public bool MultiCurrency { get; set; }
 
-    /// <summary>Whether balances may be dated after the start of their reporting period.</summary>
+    /// <summary>Whether balances may be dated after the start of their period.</summary>
     public bool MidYearBalances { get; set; }
 
     /// <summary>Locale of the entity.</summary>
@@ -25,7 +24,7 @@ public class Entity : SoftDeletableModel, IRecyclable
 }
 
 /// <summary>A currency known to an entity.</summary>
-public class Currency : SegregatedModel, IRecyclable
+public class Currency : SegregatedModel
 {
     public string Name { get; set; } = "";
 
@@ -36,7 +35,7 @@ public class Currency : SegregatedModel, IRecyclable
 }
 
 /// <summary>An exchange rate of a currency against the entity's reporting currency, valid from a date.</summary>
-public class ExchangeRate : SegregatedModel, IRecyclable
+public class ExchangeRate : SegregatedModel
 {
     public long CurrencyId { get; set; }
     public Currency? Currency { get; set; }
@@ -48,7 +47,7 @@ public class ExchangeRate : SegregatedModel, IRecyclable
 }
 
 /// <summary>A grouping of accounts of one account type, for statement presentation.</summary>
-public class Category : SegregatedModel, IRecyclable
+public class Category : SegregatedModel
 {
     public string Name { get; set; } = "";
     public Accounting.AccountType CategoryType { get; set; }
@@ -56,9 +55,9 @@ public class Category : SegregatedModel, IRecyclable
 }
 
 /// <summary>A general ledger account.</summary>
-public class Account : SegregatedModel, IRecyclable
+public class Account : SegregatedModel
 {
-    /// <summary>The account types that a buying transaction.</summary>
+    /// <summary>The account types a purchase entry accepts for its lines.</summary>
     public static readonly IReadOnlyList<Accounting.AccountType> Purchasables =
     [
         Accounting.AccountType.OperatingExpense,
@@ -84,8 +83,8 @@ public class Account : SegregatedModel, IRecyclable
     public ICollection<Balance> Balances { get; set; } = [];
 }
 
-/// <summary>A tax (VAT) rate.</summary>
-public class Vat : SegregatedModel, IRecyclable
+/// <summary>A tax rate.</summary>
+public class Tax : SegregatedModel
 {
     public string Name { get; set; } = "";
 
@@ -98,24 +97,24 @@ public class Vat : SegregatedModel, IRecyclable
     public Account? Account { get; set; }
 }
 
-/// <summary>The VAT amount applied to a line item, one row per VAT charged.</summary>
-public class AppliedVat : AccountingModel
+/// <summary>The tax amount applied to a line, one row per tax charged.</summary>
+public class AppliedTax : AccountingModel
 {
-    public long VatId { get; set; }
-    public Vat? Vat { get; set; }
-    public long LineItemId { get; set; }
-    public LineItem? LineItem { get; set; }
+    public long TaxId { get; set; }
+    public Tax? Tax { get; set; }
+    public long LineId { get; set; }
+    public EntryLine? Line { get; set; }
     public decimal Amount { get; set; }
 }
 
 /// <summary>A record of a soft deleted model, so that it can be restored by its last recycler.</summary>
-public class RecycledObject : SegregatedModel
+public class Tombstone : SegregatedModel
 {
     /// <summary>The user that recycled the record.</summary>
     public string? UserId { get; set; }
 
-    public long RecyclableId { get; set; }
+    public long SubjectId { get; set; }
 
     /// <summary>The CLR name of the recycled model, e.g.</summary>
-    public string RecyclableType { get; set; } = "";
+    public string SubjectType { get; set; } = "";
 }

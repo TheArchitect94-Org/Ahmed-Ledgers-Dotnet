@@ -6,8 +6,8 @@ using Accounting.Support;
 
 namespace Accounting.Reports;
 
-/// <summary>One transaction of an account statement.</summary>
-public sealed record StatementLine(Transaction Transaction, string TransactionType, decimal Debit, decimal Credit, decimal Balance);
+/// <summary>One entry of an account statement.</summary>
+public sealed record StatementLine(Entry Entry, string EntryKind, decimal Debit, decimal Credit, decimal Balance);
 
 /// <summary>The statement of an account for a period.</summary>
 public sealed class AccountStatement
@@ -41,16 +41,16 @@ public sealed class AccountStatement
     /// <summary>The balance at the start of the statement.</summary>
     public decimal OpeningBalance { get; private set; }
 
-    /// <summary>The balance at the end of the statement: the opening balance and every transaction's contribution.</summary>
+    /// <summary>The balance at the end of the statement: the opening balance and every entry's contribution.</summary>
     public decimal ClosingBalance { get; private set; }
 
-    /// <summary>The transactions of the statement, in date order.</summary>
-    public List<StatementLine> Transactions { get; } = [];
+    /// <summary>The entries of the statement, in date order.</summary>
+    public List<StatementLine> Entries { get; } = [];
 
-    /// <summary>Loads the opening balance, the transactions and the closing balance.</summary>
-    public async Task GetTransactionsAsync(CancellationToken ct = default)
+    /// <summary>Loads the opening balance, the entries and the closing balance.</summary>
+    public async Task GetEntriesAsync(CancellationToken ct = default)
     {
-        Transactions.Clear();
+        Entries.Clear();
 
         var entity = await Db.RequireEntityAsync(Account.EntityId, ct);
         StartDate = _startDate ?? entity.PeriodStartFor(EndDate);
@@ -58,23 +58,23 @@ public sealed class AccountStatement
         var currency = CurrencyId ?? reportingCurrency;
 
         var periodStart = entity.PeriodStartFor(StartDate);
-        var year = Periods.Year(StartDate, entity.YearStart);
+        var year = PeriodMath.Year(StartDate, entity.YearStart);
         var opening = (await Db.OpeningBalanceAsync(Account, year, CurrencyId, ct))[currency]
                       + (await Db.CurrentBalanceAsync(Account, periodStart, StartDate.AddDays(-1), CurrencyId, ct))[currency];
         OpeningBalance = opening;
 
         var closing = opening;
         var balance = opening;
-        var transactions = await Db.GetTransactionsAsync(Account, StartDate, EndDate, CurrencyId, ct);
-        foreach (var line in transactions.Transactions)
+        var entries = await Db.GetEntriesAsync(Account, StartDate, EndDate, CurrencyId, ct);
+        foreach (var line in entries.Entries)
         {
-            var transaction = line.Transaction;
-            var contribution = await Db.ContributionAsync(Account, transaction.Id, CurrencyId, ct);
+            var entry = line.Entry;
+            var contribution = await Db.ContributionAsync(Account, entry.Id, CurrencyId, ct);
             closing += contribution;
             balance += contribution;
-            Transactions.Add(new StatementLine(
-                transaction,
-                Labels.TransactionType(Db.AccountingOptions, transaction.TransactionType),
+            Entries.Add(new StatementLine(
+                entry,
+                Labels.EntryKind(Db.AccountingOptions, entry.EntryKind),
                 contribution > 0 ? contribution : 0m,
                 contribution > 0 ? 0m : -contribution,
                 balance));

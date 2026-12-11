@@ -11,8 +11,8 @@ namespace Accounting.Reports;
 public sealed record ScheduleLine(
     long Id,
     bool IsBalance,
-    string TransactionType,
-    DateTime TransactionDate,
+    string EntryKind,
+    DateTime EntryDate,
     decimal OriginalAmount,
     decimal AmountCleared,
     decimal UnclearedAmount,
@@ -49,8 +49,8 @@ public sealed class AccountSchedule
     /// <summary>The end date the schedule is as at.</summary>
     public DateTime EndDate => _endDate;
 
-    /// <summary>The uncleared opening balances and transactions, balances first.</summary>
-    public List<ScheduleLine> Transactions { get; } = [];
+    /// <summary>The uncleared opening balances and entries, balances first.</summary>
+    public List<ScheduleLine> Entries { get; } = [];
 
     /// <summary>The sum of the original amounts of the lines.</summary>
     public decimal OriginalAmount { get; private set; }
@@ -68,9 +68,9 @@ public sealed class AccountSchedule
     public decimal AverageAge { get; private set; }
 
     /// <summary>Loads the schedule.</summary>
-    public async Task GetTransactionsAsync(CancellationToken ct = default)
+    public async Task GetEntriesAsync(CancellationToken ct = default)
     {
-        Transactions.Clear();
+        Entries.Clear();
         OriginalAmount = 0m;
         AmountCleared = 0m;
         UnclearedAmount = 0m;
@@ -81,59 +81,59 @@ public sealed class AccountSchedule
         var start = entity.PeriodStartFor(_endDate);
 
         // Opening balances of the period the end date is in
-        var label = Periods.Year(_endDate, entity.YearStart);
-        var period = await Db.Unscoped<ReportingPeriod>()
+        var label = PeriodMath.Year(_endDate, entity.YearStart);
+        var period = await Db.Unscoped<Period>()
             .FirstOrDefaultAsync(p => p.EntityId == entity.Id && p.CalendarYear == label, ct);
         if (period is not null)
         {
             var balances = await Db.Unscoped<Balance>()
                 .Include(b => b.ExchangeRate)
                 .Where(b => b.AccountId == Account.Id
-                            && b.ReportingPeriodId == period.Id
+                            && b.PeriodId == period.Id
                             && (CurrencyId == null || b.CurrencyId == CurrencyId))
                 .OrderBy(b => b.Id)
                 .ToListAsync(ct);
             foreach (var balance in balances)
             {
                 var rate = CurrencyId is null ? balance.ExchangeRate!.Rate : 1m;
-                var cleared = await Db.GetClearedAmountAsync(ClearableType.Balance, balance.Id, _endDate, ct);
-                AddLine(balance.Id, true, balance.TransactionType, balance.TransactionDate, balance.Amount * rate, cleared * rate);
+                var cleared = await Db.GetClearedAmountAsync(SettlementTarget.Balance, balance.Id, _endDate, ct);
+                AddLine(balance.Id, true, balance.EntryKind, balance.EntryDate, balance.Amount * rate, cleared * rate);
             }
         }
 
-        // Transactions that can be cleared, in the statement's period
-        var transactions = await Db.GetTransactionsAsync(Account, start, _endDate, CurrencyId, ct);
-        foreach (var line in transactions.Transactions)
+        // Entries that can be cleared, in the statement's period
+        var entries = await Db.GetEntriesAsync(Account, start, _endDate, CurrencyId, ct);
+        foreach (var line in entries.Entries)
         {
-            var transaction = line.Transaction;
-            if (transaction.TransactionType is not (TransactionType.IN or TransactionType.BL or TransactionType.JN))
+            var entry = line.Entry;
+            if (entry.EntryKind is not (EntryKind.Invoice or EntryKind.Bill or EntryKind.Journal))
             {
                 continue;
             }
 
             // A journal that increases what is owed (or decreases what is owed) is not part of the schedule
-            if (transaction.TransactionType == TransactionType.JN
-                && ((Account.AccountType == AccountType.Receivable && transaction.Credited)
-                    || (Account.AccountType == AccountType.Payable && !transaction.Credited)))
+            if (entry.EntryKind == EntryKind.Journal
+                && ((Account.AccountType == AccountType.Receivable && entry.Credited)
+                    || (Account.AccountType == AccountType.Payable && !entry.Credited)))
             {
                 continue;
             }
 
             var rate = CurrencyId is null
-                ? (await Db.Unscoped<ExchangeRate>().FirstAsync(r => r.Id == transaction.ExchangeRateId, ct)).Rate
+                ? (await Db.Unscoped<ExchangeRate>().FirstAsync(r => r.Id == entry.ExchangeRateId, ct)).Rate
                 : 1m;
-            var amount = await Db.GetAmountAsync(transaction, ct);
-            var cleared = await Db.GetClearedAmountAsync(ClearableType.Transaction, transaction.Id, _endDate, ct);
-            AddLine(transaction.Id, false, transaction.TransactionType, transaction.TransactionDate, amount * rate, cleared * rate);
+            var amount = await Db.GetAmountAsync(entry, ct);
+            var cleared = await Db.GetClearedAmountAsync(SettlementTarget.Entry, entry.Id, _endDate, ct);
+            AddLine(entry.Id, false, entry.EntryKind, entry.EntryDate, amount * rate, cleared * rate);
         }
 
-        if (Transactions.Count > 0)
+        if (Entries.Count > 0)
         {
-            AverageAge = Math.Round((decimal)TotalAge / Transactions.Count, 0, MidpointRounding.AwayFromZero);
+            AverageAge = Math.Round((decimal)TotalAge / Entries.Count, 0, MidpointRounding.AwayFromZero);
         }
     }
 
-    private void AddLine(long id, bool isBalance, TransactionType type, DateTime date, decimal original, decimal cleared)
+    private void AddLine(long id, bool isBalance, EntryKind type, DateTime date, decimal original, decimal cleared)
     {
         var uncleared = original - cleared;
         if (uncleared <= 0)
@@ -142,7 +142,7 @@ public sealed class AccountSchedule
         }
 
         var age = (int)Math.Abs((_endDate - date).TotalDays);
-        Transactions.Add(new ScheduleLine(id, isBalance, Labels.TransactionType(Db.AccountingOptions, type), date, original, cleared, uncleared, age));
+        Entries.Add(new ScheduleLine(id, isBalance, Labels.EntryKind(Db.AccountingOptions, type), date, original, cleared, uncleared, age));
 
         OriginalAmount += original;
         AmountCleared += cleared;

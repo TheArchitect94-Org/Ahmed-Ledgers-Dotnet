@@ -4,7 +4,7 @@ using Accounting.Data;
 using Accounting.Models;
 using Accounting.Services;
 using Accounting.Support;
-using Accounting.Transactions;
+using Accounting.Entries;
 
 namespace Accounting.Tests.Unit;
 
@@ -35,16 +35,16 @@ public class CategoryTests
         return category;
     }
 
-    private static async Task BalanceAsync(Harness h, Account account, EntryType type, decimal value, DateTime date)
+    private static async Task BalanceAsync(Harness h, Account account, Side type, decimal value, DateTime date)
     {
         h.Db.Balances.Add(new Balance
         {
             AccountId = account.Id,
             BalanceType = type,
             ExchangeRateId = (await h.ExchangeRateAsync(1m)).Id,
-            ReportingPeriodId = h.Period.Id,
+            PeriodId = h.Period.Id,
             CurrencyId = h.Currency.Id,
-            TransactionDate = date,
+            EntryDate = date,
             BalanceValue = value,
         });
         await h.Db.SaveChangesAsync();
@@ -102,12 +102,12 @@ public class CategoryTests
         db.Remove(category);
         await db.SaveChangesAsync();
 
-        var recycled = await db.RecycledObjects.SingleAsync();
-        Assert.Equal(category.Id, recycled.RecyclableId);
-        Assert.Equal(typeof(Category).FullName, recycled.RecyclableType);
+        var recycled = await db.Tombstones.SingleAsync();
+        Assert.Equal(category.Id, recycled.SubjectId);
+        Assert.Equal(typeof(Category).FullName, recycled.SubjectType);
 
         Assert.True(await db.RestoreAsync(category));
-        Assert.Empty(await db.RecycledObjects.ToListAsync());
+        Assert.Empty(await db.Tombstones.ToListAsync());
         Assert.Null(category.DeletedAt);
 
         // Force delete: the category is destroyed, and cannot be restored
@@ -136,17 +136,17 @@ public class CategoryTests
         var opening = new DateTime(DateTime.Now.Year, 1, 1);
         for (var i = 0; i < 3; i++)
         {
-            await BalanceAsync(h, account1, EntryType.Debit, 50m, opening);
+            await BalanceAsync(h, account1, Side.Debit, 50m, opening);
         }
 
         for (var i = 0; i < 2; i++)
         {
-            await BalanceAsync(h, account1, EntryType.Credit, 40m, opening);
+            await BalanceAsync(h, account1, Side.Credit, 40m, opening);
         }
 
         // A client invoice of 100 on the revenue account, to the client account 3
-        var invoice = new ClientInvoice { AccountId = account3.Id, TransactionDate = DateTime.Now, Narration = "invoice", CurrencyId = h.Currency.Id };
-        invoice.AddLineItem(Harness.LineItem(account2, 100m));
+        var invoice = new SalesInvoice { AccountId = account3.Id, EntryDate = DateTime.Now, Narration = "invoice", CurrencyId = h.Currency.Id };
+        invoice.AddLine(Harness.Line(account2, 100m));
         await h.Db.PostAsync(invoice);
 
         var start = h.Entity.PeriodStartFor(DateTime.Now);

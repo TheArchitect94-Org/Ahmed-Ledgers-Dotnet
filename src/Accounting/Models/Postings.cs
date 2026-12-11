@@ -1,32 +1,31 @@
 using System.ComponentModel.DataAnnotations.Schema;
-using Accounting.Interfaces;
 
 namespace Accounting.Models;
 
-/// <summary>One ledger row: an amount on <see cref="PostAccountId"/>.</summary>
-public class Ledger : SegregatedModel
+/// <summary>One posting row: an amount on <see cref="PostAccountId"/>.</summary>
+public class Posting : SegregatedModel
 {
-    public long TransactionId { get; set; }
-    public Transaction? Transaction { get; set; }
+    public long EntryId { get; set; }
+    public Entry? Entry { get; set; }
 
     public long CurrencyId { get; set; }
     public Currency? Currency { get; set; }
 
     public DateTime PostingDate { get; set; }
 
-    public long? LineItemId { get; set; }
-    public LineItem? LineItem { get; set; }
+    public long? LineId { get; set; }
+    public EntryLine? Line { get; set; }
 
-    public long? VatId { get; set; }
-    public Vat? Vat { get; set; }
+    public long? TaxId { get; set; }
+    public Tax? Tax { get; set; }
 
     public long PostAccountId { get; set; }
     public Account? PostAccount { get; set; }
 
-    public long FolioAccountId { get; set; }
-    public Account? FolioAccount { get; set; }
+    public long CounterAccountId { get; set; }
+    public Account? CounterAccount { get; set; }
 
-    public EntryType EntryType { get; set; }
+    public Side Side { get; set; }
 
     /// <summary>Amount in the reporting currency: the foreign amount times <see cref="Rate"/>.</summary>
     public decimal Amount { get; set; }
@@ -38,26 +37,26 @@ public class Ledger : SegregatedModel
     public string? Hash { get; set; }
 }
 
-/// <summary>An assignment: part of a receivable or payable.</summary>
-public class Assignment : SegregatedModel
+/// <summary>A settlement: part of a receivable or payable.</summary>
+public class Settlement : SegregatedModel
 {
-    /// <summary>The transaction types that can be cleared by an assignment.</summary>
-    public static readonly IReadOnlyList<TransactionType> Clearables = [TransactionType.IN, TransactionType.BL, TransactionType.JN];
+    /// <summary>The entry kinds that can be cleared by a settlement.</summary>
+    public static readonly IReadOnlyList<EntryKind> Clearables = [EntryKind.Invoice, EntryKind.Bill, EntryKind.Journal];
 
-    /// <summary>The transaction types that can assign (clear) a receivable or payable.</summary>
-    public static readonly IReadOnlyList<TransactionType> Assignables =
-        [TransactionType.RC, TransactionType.PY, TransactionType.CN, TransactionType.DN, TransactionType.JN];
+    /// <summary>The entry kinds that can assign (clear) a receivable or payable.</summary>
+    public static readonly IReadOnlyList<EntryKind> Assignables =
+        [EntryKind.Receipt, EntryKind.Payment, EntryKind.CreditNote, EntryKind.DebitNote, EntryKind.Journal];
 
-    public long TransactionId { get; set; }
-    public Transaction? Transaction { get; set; }
+    public long EntryId { get; set; }
+    public Entry? Entry { get; set; }
 
-    /// <summary>Id of the cleared <see cref="Transaction"/> or <see cref="Balance"/>.</summary>
-    public long ClearedId { get; set; }
+    /// <summary>Id of the cleared <see cref="Entry"/> or <see cref="Balance"/>.</summary>
+    public long TargetId { get; set; }
 
-    /// <summary><see cref="ClearableType.Transaction"/> or <see cref="ClearableType.Balance"/>.</summary>
-    public string ClearedType { get; set; } = ClearableType.Transaction;
+    /// <summary><see cref="SettlementTarget.Entry"/> or <see cref="SettlementTarget.Balance"/>.</summary>
+    public string TargetType { get; set; } = SettlementTarget.Entry;
 
-    public DateTime AssignmentDate { get; set; }
+    public DateTime SettlementDate { get; set; }
 
     /// <summary>Account for exchange rate differences, required when the two rates differ.</summary>
     public long? ForexAccountId { get; set; }
@@ -66,8 +65,8 @@ public class Assignment : SegregatedModel
     public decimal Amount { get; set; }
 }
 
-/// <summary>An opening balance of an account in a reporting period.</summary>
-public class Balance : SegregatedModel, IRecyclable, IClearable
+/// <summary>An opening balance of an account in a period.</summary>
+public class Balance : SegregatedModel
 {
     public long AccountId { get; set; }
     public Account? Account { get; set; }
@@ -78,23 +77,23 @@ public class Balance : SegregatedModel, IRecyclable, IClearable
     public long ExchangeRateId { get; set; }
     public ExchangeRate? ExchangeRate { get; set; }
 
-    public long ReportingPeriodId { get; set; }
-    public ReportingPeriod? ReportingPeriod { get; set; }
+    public long PeriodId { get; set; }
+    public Period? Period { get; set; }
 
-    public string TransactionNo { get; set; } = "";
+    public string Number { get; set; } = "";
     public string? Reference { get; set; }
-    public DateTime TransactionDate { get; set; } = DateTime.Now;
+    public DateTime EntryDate { get; set; } = DateTime.Now;
 
     /// <summary>Balances are posted as journal entries (JN) by default.</summary>
-    public TransactionType TransactionType { get; set; } = TransactionType.JN;
+    public EntryKind EntryKind { get; set; } = EntryKind.Journal;
 
-    public EntryType BalanceType { get; set; } = EntryType.Debit;
-
-    [NotMapped]
-    public bool IsCredited => BalanceType == EntryType.Credit;
+    public Side BalanceType { get; set; } = Side.Debit;
 
     [NotMapped]
-    public string ClearedType => ClearableType.Balance;
+    public bool IsCredited => BalanceType == Side.Credit;
+
+    [NotMapped]
+    public string TargetType => SettlementTarget.Balance;
 
     /// <summary>The balance.</summary>
     public decimal BalanceValue { get; set; }
@@ -106,35 +105,35 @@ public class Balance : SegregatedModel, IRecyclable, IClearable
         : throw new InvalidOperationException("The ExchangeRate of the Balance must be loaded to read its Amount.");
 }
 
-/// <summary>A reporting period (financial year) of an entity, labelled by the calendar year it starts in.</summary>
-public class ReportingPeriod : SegregatedModel, IRecyclable
+/// <summary>A period (financial year) of an entity, labelled by the calendar year it starts in.</summary>
+public class Period : SegregatedModel
 {
     public int PeriodCount { get; set; }
     public int CalendarYear { get; set; }
     public PeriodStatus Status { get; set; } = PeriodStatus.Open;
 
-    public ICollection<ClosingRate> ClosingRates { get; set; } = [];
-    public ICollection<ClosingTransaction> ClosingTransactions { get; set; } = [];
+    public ICollection<PeriodRate> PeriodRates { get; set; } = [];
+    public ICollection<Translation> Translations { get; set; } = [];
 }
 
-/// <summary>The closing exchange rate of a currency in a reporting period (used for forex translation).</summary>
-public class ClosingRate : SegregatedModel, IRecyclable
+/// <summary>The closing exchange rate of a currency in a period (used for forex translation).</summary>
+public class PeriodRate : SegregatedModel
 {
-    public long ReportingPeriodId { get; set; }
-    public ReportingPeriod? ReportingPeriod { get; set; }
+    public long PeriodId { get; set; }
+    public Period? Period { get; set; }
 
     public long ExchangeRateId { get; set; }
     public ExchangeRate? ExchangeRate { get; set; }
 }
 
-/// <summary>A forex translation transaction created for a reporting period.</summary>
-public class ClosingTransaction : SegregatedModel, IRecyclable
+/// <summary>A forex translation entry created for a period.</summary>
+public class Translation : SegregatedModel
 {
-    public long ReportingPeriodId { get; set; }
-    public ReportingPeriod? ReportingPeriod { get; set; }
+    public long PeriodId { get; set; }
+    public Period? Period { get; set; }
 
-    public long TransactionId { get; set; }
-    public Transaction? Transaction { get; set; }
+    public long EntryId { get; set; }
+    public Entry? Entry { get; set; }
 
     public long CurrencyId { get; set; }
     public Currency? Currency { get; set; }

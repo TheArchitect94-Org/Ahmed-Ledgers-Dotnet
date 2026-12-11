@@ -4,13 +4,13 @@ using Accounting.Exceptions;
 using Accounting.Models;
 using Accounting.Services;
 using Accounting.Support;
-using Accounting.Transactions;
+using Accounting.Entries;
 
 namespace Accounting.Data;
 
 /// <summary>The save pipeline.</summary>
 public static class AccountingPipeline
-{    private static readonly TransactionType[] BalanceTypes = [TransactionType.IN, TransactionType.BL, TransactionType.JN];
+{    private static readonly EntryKind[] BalanceTypes = [EntryKind.Invoice, EntryKind.Bill, EntryKind.Journal];
 
     internal static async Task PrepareAsync(AccountingDbContext db, CancellationToken ct)
     {
@@ -20,7 +20,7 @@ public static class AccountingPipeline
             db.ChangeTracker.DetectChanges();
             var pending = db.ChangeTracker.Entries()
                 .Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted
-                            || (e.State == EntityState.Unchanged && e.Entity is Transaction { StagedLineItems.Count: > 0 }))
+                            || (e.State == EntityState.Unchanged && e.Entity is Entry { StagedLines.Count: > 0 }))
                 .Where(e => !handled.Contains(e.Entity))
                 .OrderBy(e => Rank(e.Entity))
                 .ToList();
@@ -30,10 +30,10 @@ public static class AccountingPipeline
                 return;
             }
 
-            foreach (var entry in pending)
+            foreach (var tracked in pending)
             {
-                handled.Add(entry.Entity);
-                await ProcessAsync(db, entry, ct);
+                handled.Add(tracked.Entity);
+                await ProcessAsync(db, tracked, ct);
             }
 
             if (pass > 1000)
@@ -50,27 +50,27 @@ public static class AccountingPipeline
         ExchangeRate => 2,
         Category => 3,
         Account => 4,
-        Vat => 5,
-        ReportingPeriod => 6,
-        ClosingRate => 7,
+        Tax => 5,
+        Period => 6,
+        PeriodRate => 7,
         Balance => 8,
-        Transaction => 9,
-        LineItem => 10,
-        AppliedVat => 11,
-        Assignment => 12,
-        Ledger => 13,
-        ClosingTransaction => 14,
-        RecycledObject => 15,
+        Entry => 9,
+        EntryLine => 10,
+        AppliedTax => 11,
+        Settlement => 12,
+        Posting => 13,
+        Translation => 14,
+        Tombstone => 15,
         _ => 16,
     };
 
-    private static async Task ProcessAsync(AccountingDbContext db, EntityEntry entry, CancellationToken ct)
+    private static async Task ProcessAsync(AccountingDbContext db, EntityEntry tracked, CancellationToken ct)
     {
-        var now = Periods.ToSecond(DateTime.Now);
+        var now = PeriodMath.ToSecond(DateTime.Now);
 
-        if (entry.State == EntityState.Deleted)
+        if (tracked.State == EntityState.Deleted)
         {
-            if (!await HandleDeleteAsync(db, entry, now, ct))
+            if (!await HandleDeleteAsync(db, tracked, now, ct))
             {
                 return; // A hard delete (not a soft deletable record).
             }
@@ -79,25 +79,25 @@ public static class AccountingPipeline
             return;
         }
 
-        if (entry.State == EntityState.Added)
+        if (tracked.State == EntityState.Added)
         {
-            if (entry.Entity is AccountingModel added)
+            if (tracked.Entity is AccountingModel added)
             {
                 added.CreatedAt = now;
                 added.UpdatedAt = now;
             }
 
-            if (entry.Entity is SegregatedModel segregated && segregated.EntityId == 0)
+            if (tracked.Entity is SegregatedModel segregated && segregated.EntityId == 0)
             {
                 segregated.EntityId = db.ResolveEntityId(0);
             }
         }
-        else if (entry.Entity is AccountingModel modified)
+        else if (tracked.Entity is AccountingModel modified)
         {
             modified.UpdatedAt = now;
         }
 
-        switch (entry.Entity)
+        switch (tracked.Entity)
         {
             case Entity entity:
                 ValidateEntity(db, entity);
@@ -106,49 +106,49 @@ public static class AccountingPipeline
                 rate.Rate = Math.Abs(rate.Rate);
                 break;
             case Account account:
-                await ProcessAccountAsync(db, entry, account, ct);
+                await ProcessAccountAsync(db, tracked, account, ct);
                 break;
-            case Vat vat:
-                await ProcessVatAsync(db, vat, ct);
+            case Tax tax:
+                await ProcessTaxAsync(db, tax, ct);
                 break;
-            case LineItem lineItem:
-                await ProcessLineItemAsync(db, entry, lineItem, ct);
+            case EntryLine entryLine:
+                await ProcessLineAsync(db, tracked, entryLine, ct);
                 break;
-            case Transaction transaction:
-                await ProcessTransactionAsync(db, entry, transaction, ct);
+            case Entry entry:
+                await ProcessEntryAsync(db, tracked, entry, ct);
                 break;
             case Balance balance:
-                await ProcessBalanceAsync(db, entry, balance, ct);
+                await ProcessBalanceAsync(db, tracked, balance, ct);
                 break;
-            case ClosingRate closingRate:
-                await ProcessClosingRateAsync(db, closingRate, ct);
+            case PeriodRate periodRate:
+                await ProcessPeriodRateAsync(db, periodRate, ct);
                 break;
-            case Assignment assignment:
-                await ProcessAssignmentAsync(db, entry, assignment, ct);
+            case Settlement settlement:
+                await ProcessSettlementAsync(db, tracked, settlement, ct);
                 break;
         }
     }
 
     // ---- Soft deletes and recycling -------------------------------------------------------------
 
-    private static async Task<bool> HandleDeleteAsync(AccountingDbContext db, EntityEntry entry, DateTime now, CancellationToken ct)
+    private static async Task<bool> HandleDeleteAsync(AccountingDbContext db, EntityEntry tracked, DateTime now, CancellationToken ct)
     {
-        if (entry.Entity is not SoftDeletableModel softDeletable)
+        if (tracked.Entity is not SoftDeletableModel softDeletable)
         {
             return false;
         }
 
-        switch (entry.Entity)
+        switch (tracked.Entity)
         {
-            case Transaction transaction:
-                await CheckTransactionDeleteAsync(db, transaction, now, ct);
+            case Entry entry:
+                await CheckEntryDeleteAsync(db, entry, now, ct);
                 break;
             case Account account:
                 var closing = await AccountBalances.ClosingBalanceAsync(db, account, null, null, ct);
                 var entityCurrency = (await db.RequireEntityAsync(account.EntityId, ct)).CurrencyId ?? 0;
                 if (closing.GetValueOrDefault(entityCurrency) != 0)
                 {
-                    throw new HangingTransactions();
+                    throw new HangingEntries();
                 }
 
                 break;
@@ -156,24 +156,24 @@ public static class AccountingPipeline
 
         softDeletable.DeletedAt = now;
         softDeletable.UpdatedAt = now;
-        entry.State = EntityState.Modified;
+        tracked.State = EntityState.Modified;
 
         // An entity has no entity of its own, so its recycle record is kept by the entity of the user who deleted it
-        var recycledBy = entry.Entity switch
+        var recycledBy = tracked.Entity switch
         {
             Entity self => db.CurrentEntityId ?? self.Id,
             SegregatedModel segregated => segregated.EntityId,
             _ => (long?)null,
         };
         // Recycling only functions when a user is signed in
-        if (softDeletable.DestroyedAt is null && db.CurrentUserId is not null && recycledBy is { } recyclerEntityId && IsRecyclable(entry.Entity))
+        if (softDeletable.DestroyedAt is null && db.CurrentUserId is not null && recycledBy is { } recyclerEntityId && IsRecyclable(tracked.Entity))
         {
-            db.RecycledObjects.Add(new RecycledObject
+            db.Tombstones.Add(new Tombstone
             {
                 EntityId = recyclerEntityId,
                 UserId = db.CurrentUserId,
-                RecyclableId = softDeletable.Id,
-                RecyclableType = entry.Entity.GetType().FullName ?? entry.Entity.GetType().Name,
+                SubjectId = softDeletable.Id,
+                SubjectType = tracked.Entity.GetType().FullName ?? tracked.Entity.GetType().Name,
                 CreatedAt = now,
                 UpdatedAt = now,
             });
@@ -182,24 +182,24 @@ public static class AccountingPipeline
         return true;
     }
 
-    private static async Task CheckTransactionDeleteAsync(AccountingDbContext db, Transaction transaction, DateTime now, CancellationToken ct)
+    private static async Task CheckEntryDeleteAsync(AccountingDbContext db, Entry entry, DateTime now, CancellationToken ct)
     {
-        if (await db.Assignments.AnyAsync(a => a.TransactionId == transaction.Id, ct))
+        if (await db.Settlements.AnyAsync(a => a.EntryId == entry.Id, ct))
         {
             throw new HangingClearances();
         }
 
-        if (await db.IsPostedAsync(transaction.Id, ct))
+        if (await db.IsPostedAsync(entry.Id, ct))
         {
-            throw new PostedTransaction("delete");
+            throw new PostedEntry("delete");
         }
 
-        await db.Unscoped<Assignment>()
-            .Where(a => a.ClearedId == transaction.Id && a.ClearedType == ClearableType.Transaction && a.DeletedAt == null)
+        await db.Unscoped<Settlement>()
+            .Where(a => a.TargetId == entry.Id && a.TargetType == SettlementTarget.Entry && a.DeletedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(a => a.DeletedAt, now), ct);
     }
 
-    private static bool IsRecyclable(object entity) => entity is not (Ledger or Assignment or AppliedVat or RecycledObject);
+    private static bool IsRecyclable(object entity) => entity is not (Posting or Settlement or AppliedTax or Tombstone);
 
     // ---- Entities, currencies, accounts ----------------------------------------------------------
 
@@ -216,7 +216,7 @@ public static class AccountingPipeline
         }
     }
 
-    private static async Task ProcessAccountAsync(AccountingDbContext db, EntityEntry entry, Account account, CancellationToken ct)
+    private static async Task ProcessAccountAsync(AccountingDbContext db, EntityEntry tracked, Account account, CancellationToken ct)
     {
         var options = db.AccountingOptions;
         var entity = await db.RequireEntityAsync(account.EntityId, ct);
@@ -231,8 +231,8 @@ public static class AccountingPipeline
             throw new MissingAccountType();
         }
 
-        var typeChanged = entry.State == EntityState.Modified
-            && entry.OriginalValues.GetValue<AccountType>(nameof(Account.AccountType)) != account.AccountType;
+        var typeChanged = tracked.State == EntityState.Modified
+            && tracked.OriginalValues.GetValue<AccountType>(nameof(Account.AccountType)) != account.AccountType;
         if (account.Code == 0 || typeChanged)
         {
             var count = await db.Accounts.IgnoreQueryFilters()
@@ -253,26 +253,26 @@ public static class AccountingPipeline
         account.Name = UpperFirst(account.Name);
     }
 
-    private static async Task ProcessVatAsync(AccountingDbContext db, Vat vat, CancellationToken ct)
+    private static async Task ProcessTaxAsync(AccountingDbContext db, Tax tax, CancellationToken ct)
     {
-        vat.Rate = Math.Abs(vat.Rate);
-        if (vat.Rate == 0)
+        tax.Rate = Math.Abs(tax.Rate);
+        if (tax.Rate == 0)
         {
-            vat.AccountId = null;
-            vat.Account = null;
+            tax.AccountId = null;
+            tax.Account = null;
             return;
         }
 
-        if (vat.AccountId is null)
+        if (tax.AccountId is null)
         {
-            throw new MissingVatAccount(vat.Rate);
+            throw new MissingTaxAccount(tax.Rate);
         }
 
-        var account = await db.Unscoped<Account>().FirstOrDefaultAsync(a => a.Id == vat.AccountId, ct)
-            ?? throw new MissingAccount("Vat");
+        var account = await db.Unscoped<Account>().FirstOrDefaultAsync(a => a.Id == tax.AccountId, ct)
+            ?? throw new MissingAccount("Tax");
         if (account.AccountType != AccountType.Control)
         {
-            throw new InvalidAccountType("Vat", Label(db.AccountingOptions, AccountType.Control));
+            throw new InvalidAccountType("Tax", Label(db.AccountingOptions, AccountType.Control));
         }
     }
 
@@ -282,77 +282,77 @@ public static class AccountingPipeline
     private static string Label(AccountingOptions options, AccountType type) =>
         options.AccountNames.TryGetValue(type, out var label) ? label : type.ToString();
 
-    // ---- Line items and VAT ---------------------------------------------------------------------
+    // ---- Lines and tax ---------------------------------------------------------------------
 
-    private static async Task ProcessLineItemAsync(AccountingDbContext db, EntityEntry entry, LineItem lineItem, CancellationToken ct)
+    private static async Task ProcessLineAsync(AccountingDbContext db, EntityEntry tracked, EntryLine entryLine, CancellationToken ct)
     {
-        if (lineItem.Amount < 0)
+        if (entryLine.Amount < 0)
         {
-            throw new NegativeAmount("LineItem");
+            throw new NegativeAmount("EntryLine");
         }
 
-        if (lineItem.Quantity < 0)
+        if (entryLine.Quantity < 0)
         {
             throw new NegativeQuantity();
         }
 
-        if (entry.State == EntityState.Modified && lineItem.TransactionId is { } transactionId
-            && HasChangedValues(entry) && await db.IsPostedAsync(transactionId, ct))
+        if (tracked.State == EntityState.Modified && entryLine.EntryId is { } entryId
+            && HasChangedValues(tracked) && await db.IsPostedAsync(entryId, ct))
         {
-            throw new PostedTransaction("change a LineItem of");
+            throw new PostedEntry("change an EntryLine of");
         }
 
-        if (lineItem.HasStagedVatChanges && lineItem.Id != 0 && await db.Ledgers.AnyAsync(l => l.LineItemId == lineItem.Id, ct))
+        if (entryLine.HasStagedTaxChanges && entryLine.Id != 0 && await db.Postings.AnyAsync(l => l.LineId == entryLine.Id, ct))
         {
-            throw new PostedTransaction(lineItem.StagedAdditions.Count > 0 ? "add Vat to" : "remove Vat from");
+            throw new PostedEntry(entryLine.StagedAdditions.Count > 0 ? "add Tax to" : "remove Tax from");
         }
 
-        await SyncVatsAsync(db, lineItem, ct);
+        await SyncTaxesAsync(db, entryLine, ct);
     }
 
-    private static bool HasChangedValues(EntityEntry entry) =>
-        entry.Properties.Any(p => p.IsModified && p.Metadata.Name is not ("UpdatedAt" or "CreatedAt"));
+    private static bool HasChangedValues(EntityEntry tracked) =>
+        tracked.Properties.Any(p => p.IsModified && p.Metadata.Name is not ("UpdatedAt" or "CreatedAt"));
 
-    internal static async Task SyncVatsAsync(AccountingDbContext db, LineItem lineItem, CancellationToken ct)
+    internal static async Task SyncTaxesAsync(AccountingDbContext db, EntryLine entryLine, CancellationToken ct)
     {
-        if (lineItem.Id != 0 && db.Entry(lineItem).State != EntityState.Detached
-            && !db.Entry(lineItem).Collection(l => l.AppliedVats).IsLoaded)
+        if (entryLine.Id != 0 && db.Entry(entryLine).State != EntityState.Detached
+            && !db.Entry(entryLine).Collection(l => l.AppliedTaxes).IsLoaded)
         {
-            await db.AppliedVats.Include(a => a.Vat).Where(a => a.LineItemId == lineItem.Id).ToListAsync(ct);
+            await db.AppliedTaxes.Include(a => a.Tax).Where(a => a.LineId == entryLine.Id).ToListAsync(ct);
         }
 
-        var existing = lineItem.AppliedVats.ToList();
-        foreach (var applied in existing.Where(a => a.Vat is null))
+        var existing = entryLine.AppliedTaxes.ToList();
+        foreach (var applied in existing.Where(a => a.Tax is null))
         {
-            applied.Vat = await db.Unscoped<Vat>().FirstAsync(v => v.Id == applied.VatId, ct);
+            applied.Tax = await db.Unscoped<Tax>().FirstAsync(v => v.Id == applied.TaxId, ct);
         }
 
-        var removed = lineItem.StagedRemovals;
-        foreach (var applied in existing.Where(a => removed.Contains(a.VatId)))
+        var removed = entryLine.StagedRemovals;
+        foreach (var applied in existing.Where(a => removed.Contains(a.TaxId)))
         {
-            lineItem.AppliedVats.Remove(applied);
-            db.AppliedVats.Remove(applied);
+            entryLine.AppliedTaxes.Remove(applied);
+            db.AppliedTaxes.Remove(applied);
         }
 
-        var vats = existing
-            .Where(a => a.Vat is not null && !removed.Contains(a.VatId))
+        var taxes = existing
+            .Where(a => a.Tax is not null && !removed.Contains(a.TaxId))
             .OrderBy(a => a.Id)
-            .Select(a => a.Vat!)
+            .Select(a => a.Tax!)
             .ToList();
-        foreach (var added in lineItem.StagedAdditions)
+        foreach (var added in entryLine.StagedAdditions)
         {
-            if (vats.All(v => v.Id != added.Id))
+            if (taxes.All(v => v.Id != added.Id))
             {
-                vats.Add(added);
+                taxes.Add(added);
             }
         }
 
-        foreach (var (vat, amount) in VatCalculator.Compute(lineItem, vats))
+        foreach (var (tax, amount) in TaxCalculator.Compute(entryLine, taxes))
         {
-            var row = lineItem.AppliedVats.FirstOrDefault(a => a.VatId == vat.Id);
+            var row = entryLine.AppliedTaxes.FirstOrDefault(a => a.TaxId == tax.Id);
             if (row is null)
             {
-                lineItem.AppliedVats.Add(new AppliedVat { VatId = vat.Id, Vat = vat, Amount = amount });
+                entryLine.AppliedTaxes.Add(new AppliedTax { TaxId = tax.Id, Tax = tax, Amount = amount });
             }
             else
             {
@@ -360,172 +360,172 @@ public static class AccountingPipeline
             }
         }
 
-        lineItem.ClearStagedVats();
+        entryLine.ClearStagedTaxes();
     }
 
-    // ---- Transactions ----------------------------------------------------------------------------
+    // ---- Entries ----------------------------------------------------------------------------
 
-    private static async Task ProcessTransactionAsync(AccountingDbContext db, EntityEntry entry, Transaction transaction, CancellationToken ct)
+    private static async Task ProcessEntryAsync(AccountingDbContext db, EntityEntry tracked, Entry entry, CancellationToken ct)
     {
         var options = db.AccountingOptions;
-        var entity = await db.RequireEntityAsync(transaction.EntityId, ct);
+        var entity = await db.RequireEntityAsync(entry.EntityId, ct);
 
-        var account = transaction.AccountId == 0
+        var account = entry.AccountId == 0
             ? null
-            : transaction.Account is { } loadedAccount && loadedAccount.Id == transaction.AccountId
+            : entry.Account is { } loadedAccount && loadedAccount.Id == entry.AccountId
                 ? loadedAccount
-                : await db.Unscoped<Account>().FirstOrDefaultAsync(a => a.Id == transaction.AccountId, ct);
-        transaction.ValidateMainAccount(account!, options);
+                : await db.Unscoped<Account>().FirstOrDefaultAsync(a => a.Id == entry.AccountId, ct);
+        entry.ValidateMainAccount(account!, options);
         if (account is null)
         {
-            throw new MissingAccount(Rules.TypeLabel(db.AccountingOptions, transaction.TransactionType));
+            throw new MissingAccount(Rules.TypeLabel(db.AccountingOptions, entry.EntryKind));
         }
 
-        transaction.Account = account;
+        entry.Account = account;
 
         // Exchange rate and currency.
-        if (transaction.ExchangeRateId == 0 && transaction.ExchangeRate is null)
+        if (entry.ExchangeRateId == 0 && entry.ExchangeRate is null)
         {
-            transaction.ExchangeRate = await db.FindOrAddDefaultRateAsync(entity, ct);
+            entry.ExchangeRate = await db.FindOrAddDefaultRateAsync(entity, ct);
         }
-        else if (transaction.ExchangeRate is null)
+        else if (entry.ExchangeRate is null)
         {
-            transaction.ExchangeRate = await db.Unscoped<ExchangeRate>().FirstAsync(r => r.Id == transaction.ExchangeRateId, ct);
-        }
-
-        if (transaction.CurrencyId == 0)
-        {
-            transaction.CurrencyId = transaction.ExchangeRate!.CurrencyId;
+            entry.ExchangeRate = await db.Unscoped<ExchangeRate>().FirstAsync(r => r.Id == entry.ExchangeRateId, ct);
         }
 
-        // Date and reporting period.
-        transaction.TransactionDate = Periods.ToSecond(transaction.TransactionDate);
-        var period = await db.GetPeriodAsync(transaction.TransactionDate, entity, ct);
-        if (entity.PeriodStartFor(transaction.TransactionDate) == transaction.TransactionDate)
+        if (entry.CurrencyId == 0)
         {
-            throw new InvalidTransactionDate();
+            entry.CurrencyId = entry.ExchangeRate!.CurrencyId;
+        }
+
+        // Date and period.
+        entry.EntryDate = PeriodMath.ToSecond(entry.EntryDate);
+        var period = await db.GetPeriodAsync(entry.EntryDate, entity, ct);
+        if (entity.PeriodStartFor(entry.EntryDate) == entry.EntryDate)
+        {
+            throw new InvalidEntryDate();
         }
 
         if (period.Status == PeriodStatus.Closed)
         {
-            throw new ClosedReportingPeriod(period.CalendarYear);
+            throw new ClosedPeriod(period.CalendarYear);
         }
 
-        if (period.Status == PeriodStatus.Adjusting && transaction.TransactionType != TransactionType.JN)
+        if (period.Status == PeriodStatus.Adjusting && entry.EntryKind != EntryKind.Journal)
         {
-            throw new AdjustingReportingPeriod(Rules.TypeLabel(db.AccountingOptions, TransactionType.JN));
+            throw new AdjustingPeriod(Rules.TypeLabel(db.AccountingOptions, EntryKind.Journal));
         }
 
         var reportingCurrency = entity.CurrencyId ?? 0;
         if (options.SingleCurrency.Contains(account.AccountType)
-            && account.CurrencyId != transaction.CurrencyId
-            && transaction.CurrencyId != reportingCurrency)
+            && account.CurrencyId != entry.CurrencyId
+            && entry.CurrencyId != reportingCurrency)
         {
-            throw new InvalidCurrency("Transaction", Labels.Account(options, account, true));
+            throw new InvalidCurrency("Entry", Labels.Account(options, account, true));
         }
 
-        if (transaction.CurrencyId == 0)
+        if (entry.CurrencyId == 0)
         {
-            transaction.CurrencyId = account.CurrencyId;
+            entry.CurrencyId = account.CurrencyId;
         }
 
-        if (string.IsNullOrEmpty(transaction.TransactionNo))
+        if (string.IsNullOrEmpty(entry.Number))
         {
-            transaction.TransactionNo = await NextTransactionNumberAsync(db, transaction.TransactionType, transaction.TransactionDate, period, entity, ct);
+            entry.Number = await NextEntryNumberAsync(db, entry.EntryKind, entry.EntryDate, period, entity, ct);
         }
 
-        transaction.ValidateBeforeSave(options);
+        entry.ValidateBeforeSave(options);
 
-        await FlushLineItemsAsync(db, transaction, ct);
+        await FlushLinesAsync(db, entry, ct);
     }
 
-    public static async Task<string> TransactionNumberAsync(AccountingDbContext db, TransactionType type, DateTime date,
+    public static async Task<string> EntryNumberAsync(AccountingDbContext db, EntryKind type, DateTime date,
         Entity? entity = null, CancellationToken ct = default)
     {
         var owner = await db.RequireEntityAsync(db.ResolveEntityId(entity?.Id ?? 0), ct);
         var period = await db.GetPeriodAsync(date, owner, ct);
-        return await NextTransactionNumberAsync(db, type, date, period, owner, ct);
+        return await NextEntryNumberAsync(db, type, date, period, owner, ct);
     }
 
-    internal static async Task<string> NextTransactionNumberAsync(AccountingDbContext db, TransactionType type, DateTime date,
-        ReportingPeriod period, Entity entity, CancellationToken ct)
+    internal static async Task<string> NextEntryNumberAsync(AccountingDbContext db, EntryKind type, DateTime date,
+        Period period, Entity entity, CancellationToken ct)
     {
-        var code = type.ToString();
+        var code = EntryKinds.Code(type);
         var start = entity.PeriodStartFor(date);
-        var end = Periods.EndOfDay(entity.PeriodEndFor(date));
-        var count = await db.Transactions.IgnoreQueryFilters()
+        var end = PeriodMath.EndOfDay(entity.PeriodEndFor(date));
+        var count = await db.Entries.IgnoreQueryFilters()
             .Where(t => t.EntityId == entity.Id
-                        && EF.Property<string>(t, "transaction_type") == code
-                        && t.TransactionDate >= start
-                        && t.TransactionDate <= end)
+                        && EF.Property<string>(t, "entry_kind") == code
+                        && t.EntryDate >= start
+                        && t.EntryDate <= end)
             .CountAsync(ct);
         return $"{code}{period.PeriodCount:00}/{count + 1:0000}";
     }
 
-    private static async Task FlushLineItemsAsync(AccountingDbContext db, Transaction transaction, CancellationToken ct)
+    private static async Task FlushLinesAsync(AccountingDbContext db, Entry entry, CancellationToken ct)
     {
-        if (transaction.StagedLineItems.Count == 0)
+        if (entry.StagedLines.Count == 0)
         {
             return;
         }
 
         var options = db.AccountingOptions;
-        var posted = transaction.Id != 0 && await db.IsPostedAsync(transaction.Id, ct);
+        var posted = entry.Id != 0 && await db.IsPostedAsync(entry.Id, ct);
 
-        foreach (var item in transaction.StagedLineItems.ToList())
+        foreach (var item in entry.StagedLines.ToList())
         {
             var lineAccount = item.Account is { } loaded && loaded.Id == item.AccountId
                 ? loaded
                 : await db.Unscoped<Account>().FirstOrDefaultAsync(a => a.Id == item.AccountId, ct)
-                  ?? throw new MissingAccount(Rules.TypeLabel(db.AccountingOptions, transaction.TransactionType) + " LineItem");
+                  ?? throw new MissingAccount(Rules.TypeLabel(db.AccountingOptions, entry.EntryKind) + " Line");
 
-            if (options.SingleCurrency.Contains(lineAccount.AccountType) && lineAccount.CurrencyId != transaction.CurrencyId)
+            if (options.SingleCurrency.Contains(lineAccount.AccountType) && lineAccount.CurrencyId != entry.CurrencyId)
             {
-                throw new InvalidCurrency("Transaction", Labels.Account(db.AccountingOptions, lineAccount, true));
+                throw new InvalidCurrency("Entry", Labels.Account(db.AccountingOptions, lineAccount, true));
             }
 
             if (posted)
             {
-                throw new PostedTransaction("add LineItem to");
+                throw new PostedEntry("add EntryLine to");
             }
 
-            if (item.AccountId == transaction.AccountId)
+            if (item.AccountId == entry.AccountId)
             {
-                throw new RedundantTransaction();
+                throw new RedundantEntry();
             }
 
-            transaction.ValidateLineItemAccount(lineAccount, options);
+            entry.ValidateLineAccount(lineAccount, options);
             item.Account = lineAccount;
             item.AccountId = lineAccount.Id;
 
-            // A line item belongs to its transaction's entity, as the transaction does
+            // A line belongs to its entry's entity, as the entry does
             if (item.EntityId == 0)
             {
-                item.EntityId = transaction.EntityId != 0 ? transaction.EntityId : db.ResolveEntityId(0);
+                item.EntityId = entry.EntityId != 0 ? entry.EntityId : db.ResolveEntityId(0);
             }
 
-            await SyncVatsAsync(db, item, ct);
-            transaction.ValidateLineItem(item, options);
+            await SyncTaxesAsync(db, item, ct);
+            entry.ValidateLine(item, options);
 
             if (db.Entry(item).State == EntityState.Detached)
             {
                 if (item.Id == 0)
                 {
-                    db.LineItems.Add(item);
+                    db.Lines.Add(item);
                 }
                 else
                 {
-                    db.LineItems.Update(item);
+                    db.Lines.Update(item);
                 }
             }
         }
 
-        transaction.MoveStagedLineItemsToNavigation();
+        entry.MoveStagedLinesToNavigation();
     }
 
     // ---- Balances --------------------------------------------------------------------------------
 
-    private static async Task ProcessBalanceAsync(AccountingDbContext db, EntityEntry entry, Balance balance, CancellationToken ct)
+    private static async Task ProcessBalanceAsync(AccountingDbContext db, EntityEntry tracked, Balance balance, CancellationToken ct)
     {
         var options = db.AccountingOptions;
         var entity = await db.RequireEntityAsync(balance.EntityId, ct);
@@ -539,9 +539,9 @@ public static class AccountingPipeline
             balance.ExchangeRate = await db.Unscoped<ExchangeRate>().FirstAsync(r => r.Id == balance.ExchangeRateId, ct);
         }
 
-        if (balance.ReportingPeriodId == 0 && balance.ReportingPeriod is null)
+        if (balance.PeriodId == 0 && balance.Period is null)
         {
-            balance.ReportingPeriod = await db.FindOrAddPeriodAsync(DateTime.Now, entity, ct);
+            balance.Period = await db.FindOrAddPeriodAsync(DateTime.Now, entity, ct);
         }
 
         if (balance.BalanceValue < 0)
@@ -549,9 +549,9 @@ public static class AccountingPipeline
             throw new NegativeAmount("Balance");
         }
 
-        if (!BalanceTypes.Contains(balance.TransactionType))
+        if (!BalanceTypes.Contains(balance.EntryKind))
         {
-            throw new InvalidBalanceTransaction(string.Join(", ", BalanceTypes.Select(t => db.AccountingOptions.TransactionNames[t])));
+            throw new InvalidBalanceEntry(string.Join(", ", BalanceTypes.Select(t => db.AccountingOptions.EntryNames[t])));
         }
 
         if (!Enum.IsDefined(balance.BalanceType))
@@ -577,28 +577,28 @@ public static class AccountingPipeline
             throw new InvalidCurrency("Balance", Labels.Account(db.AccountingOptions, account, true));
         }
 
-        balance.TransactionDate = Periods.ToSecond(balance.TransactionDate);
-        var period = balance.ReportingPeriod ?? await db.Unscoped<ReportingPeriod>().FirstAsync(p => p.Id == balance.ReportingPeriodId, ct);
+        balance.EntryDate = PeriodMath.ToSecond(balance.EntryDate);
+        var period = balance.Period ?? await db.Unscoped<Period>().FirstAsync(p => p.Id == balance.PeriodId, ct);
 
-        var dateChanged = entry.State == EntityState.Added
-            || entry.Property(nameof(Balance.TransactionDate)).IsModified
-            || entry.Property(nameof(Balance.ReportingPeriodId)).IsModified;
-        if (dateChanged && Periods.YearStart(period.CalendarYear, entity.YearStart) < balance.TransactionDate && !entity.MidYearBalances)
+        var dateChanged = tracked.State == EntityState.Added
+            || tracked.Property(nameof(Balance.EntryDate)).IsModified
+            || tracked.Property(nameof(Balance.PeriodId)).IsModified;
+        if (dateChanged && PeriodMath.YearStart(period.CalendarYear, entity.YearStart) < balance.EntryDate && !entity.MidYearBalances)
         {
             throw new InvalidBalanceDate();
         }
 
-        var valueChanged = entry.State == EntityState.Added || entry.Property(nameof(Balance.BalanceValue)).IsModified;
+        var valueChanged = tracked.State == EntityState.Added || tracked.Property(nameof(Balance.BalanceValue)).IsModified;
         if (period.Status == PeriodStatus.Closed
-            && (entry.State == EntityState.Added || valueChanged || entry.Property(nameof(Balance.ReportingPeriodId)).IsModified))
+            && (tracked.State == EntityState.Added || valueChanged || tracked.Property(nameof(Balance.PeriodId)).IsModified))
         {
-            throw new ClosedReportingPeriod(period.CalendarYear);
+            throw new ClosedPeriod(period.CalendarYear);
         }
 
-        if (string.IsNullOrEmpty(balance.TransactionNo))
+        if (string.IsNullOrEmpty(balance.Number))
         {
             var currency = await db.Unscoped<Currency>().FirstAsync(c => c.Id == balance.CurrencyId, ct);
-            balance.TransactionNo = $"{balance.AccountId}{currency.CurrencyCode}{period.CalendarYear}";
+            balance.Number = $"{balance.AccountId}{currency.CurrencyCode}{period.CalendarYear}";
         }
 
         // The balance is entered in its own currency and stored in the reporting currency.
@@ -612,134 +612,134 @@ public static class AccountingPipeline
         type is AccountType.OperatingRevenue or AccountType.NonOperatingRevenue or AccountType.OperatingExpense
             or AccountType.DirectExpense or AccountType.OverheadExpense or AccountType.OtherExpense;
 
-    // ---- Closing rates -----------------------------------------------------------------------------
+    // ---- Period rates -----------------------------------------------------------------------------
 
-    private static async Task ProcessClosingRateAsync(AccountingDbContext db, ClosingRate closingRate, CancellationToken ct)
+    private static async Task ProcessPeriodRateAsync(AccountingDbContext db, PeriodRate periodRate, CancellationToken ct)
     {
-        var rate = closingRate.ExchangeRate ?? await db.Unscoped<ExchangeRate>().FirstAsync(r => r.Id == closingRate.ExchangeRateId, ct);
-        var period = closingRate.ReportingPeriod ?? await db.Unscoped<ReportingPeriod>().FirstAsync(p => p.Id == closingRate.ReportingPeriodId, ct);
+        var rate = periodRate.ExchangeRate ?? await db.Unscoped<ExchangeRate>().FirstAsync(r => r.Id == periodRate.ExchangeRateId, ct);
+        var period = periodRate.Period ?? await db.Unscoped<Period>().FirstAsync(p => p.Id == periodRate.PeriodId, ct);
 
-        var duplicate = await db.Unscoped<ClosingRate>().AnyAsync(c =>
-            c.ReportingPeriodId == period.Id && c.Id != closingRate.Id && c.ExchangeRate!.CurrencyId == rate.CurrencyId, ct);
+        var duplicate = await db.Unscoped<PeriodRate>().AnyAsync(c =>
+            c.PeriodId == period.Id && c.Id != periodRate.Id && c.ExchangeRate!.CurrencyId == rate.CurrencyId, ct);
         if (duplicate)
         {
             var currency = await db.Unscoped<Currency>().FirstAsync(c => c.Id == rate.CurrencyId, ct);
-            throw new DuplicateClosingRate(currency.CurrencyCode, period.CalendarYear);
+            throw new DuplicatePeriodRate(currency.CurrencyCode, period.CalendarYear);
         }
     }
 
-    // ---- Assignments ---------------------------------------------------------------------------------
+    // ---- Settlements ---------------------------------------------------------------------------------
 
     private sealed record Clearable(string Type, long Id, long AccountId, long CurrencyId, bool IsCredited, bool IsPosted,
-        decimal Amount, decimal Rate, TransactionType TransactionType, bool Compound);
+        decimal Amount, decimal Rate, EntryKind EntryKind, bool Compound);
 
-    private static async Task ProcessAssignmentAsync(AccountingDbContext db, EntityEntry entry, Assignment assignment, CancellationToken ct)
+    private static async Task ProcessSettlementAsync(AccountingDbContext db, EntityEntry tracked, Settlement settlement, CancellationToken ct)
     {
-        if (entry.State != EntityState.Added)
+        if (tracked.State != EntityState.Added)
         {
             return;
         }
 
-        if (assignment.AssignmentDate == default)
+        if (settlement.SettlementDate == default)
         {
-            assignment.AssignmentDate = Periods.ToSecond(DateTime.Now);
+            settlement.SettlementDate = PeriodMath.ToSecond(DateTime.Now);
         }
 
-        var transaction = assignment.Transaction is { } loaded && loaded.Id == assignment.TransactionId
+        var entry = settlement.Entry is { } loaded && loaded.Id == settlement.EntryId
             ? loaded
-            : await db.Unscoped<Transaction>().FirstAsync(t => t.Id == assignment.TransactionId, ct);
-        var transactionRate = (await db.Unscoped<ExchangeRate>().FirstAsync(r => r.Id == transaction.ExchangeRateId, ct)).Rate;
-        var transactionType = transaction.TransactionType;
+            : await db.Unscoped<Entry>().FirstAsync(t => t.Id == settlement.EntryId, ct);
+        var entryRate = (await db.Unscoped<ExchangeRate>().FirstAsync(r => r.Id == entry.ExchangeRateId, ct)).Rate;
+        var entryKind = entry.EntryKind;
 
-        var cleared = await LoadClearableAsync(db, assignment.ClearedType, assignment.ClearedId, ct);
+        var cleared = await LoadClearableAsync(db, settlement.TargetType, settlement.TargetId, ct);
         var clearedRate = cleared.Rate;
-        var clearedType = cleared.TransactionType;
+        var clearedType = cleared.EntryKind;
 
-        var transactionCode = Rules.TypeLabel(db.AccountingOptions, transactionType);
+        var entryCode = Rules.TypeLabel(db.AccountingOptions, entryKind);
         var clearedCode = Rules.TypeLabel(db.AccountingOptions, clearedType);
 
-        if (!Assignment.Assignables.Contains(transactionType))
+        if (!Settlement.Assignables.Contains(entryKind))
         {
-            throw new UnassignableTransaction(transactionCode, string.Join(", ", Assignment.Assignables.Select(t => Rules.TypeLabel(db.AccountingOptions, t))));
+            throw new UnassignableEntry(entryCode, string.Join(", ", Settlement.Assignables.Select(t => Rules.TypeLabel(db.AccountingOptions, t))));
         }
 
-        if (!Assignment.Clearables.Contains(clearedType))
+        if (!Settlement.Clearables.Contains(clearedType))
         {
-            throw new UnclearableTransaction(clearedCode, string.Join(", ", Assignment.Clearables.Select(t => Rules.TypeLabel(db.AccountingOptions, t))));
+            throw new UnclearableEntry(clearedCode, string.Join(", ", Settlement.Clearables.Select(t => Rules.TypeLabel(db.AccountingOptions, t))));
         }
 
-        if (assignment.Amount < 0)
+        if (settlement.Amount < 0)
         {
-            throw new NegativeAmount("Assignment");
+            throw new NegativeAmount("Settlement");
         }
 
-        if (assignment.ClearedId == assignment.TransactionId && assignment.ClearedType == ClearableType.Transaction)
+        if (settlement.TargetId == settlement.EntryId && settlement.TargetType == SettlementTarget.Entry)
         {
             throw new SelfClearance();
         }
 
-        var transactionPosted = await db.IsPostedAsync(transaction.Id, ct);
-        if (!transactionPosted || !cleared.IsPosted)
+        var entryPosted = await db.IsPostedAsync(entry.Id, ct);
+        if (!entryPosted || !cleared.IsPosted)
         {
-            throw new UnpostedAssignment();
+            throw new UnpostedSettlement();
         }
 
-        if (cleared.AccountId != transaction.AccountId)
+        if (cleared.AccountId != entry.AccountId)
         {
             throw new InvalidClearanceAccount();
         }
 
-        if (cleared.CurrencyId != transaction.CurrencyId)
+        if (cleared.CurrencyId != entry.CurrencyId)
         {
             throw new InvalidClearanceCurrency();
         }
 
-        if (cleared.IsCredited == transaction.Credited)
+        if (cleared.IsCredited == entry.Credited)
         {
             throw new InvalidClearanceEntry();
         }
 
-        var transactionBalance = await db.GetBalanceAsync(transaction, ct);
-        if (Round4(transactionBalance) < Round4(assignment.Amount))
+        var entryBalance = await db.GetBalanceAsync(entry, ct);
+        if (Round4(entryBalance) < Round4(settlement.Amount))
         {
-            throw new InsufficientBalance(transactionCode, assignment.Amount, clearedCode);
+            throw new InsufficientBalance(entryCode, settlement.Amount, clearedCode);
         }
 
-        var clearedAmount = await db.GetClearedAmountAsync(assignment.ClearedType, assignment.ClearedId, null, ct);
-        if (Round4(cleared.Amount - clearedAmount) < Round4(assignment.Amount))
+        var clearedAmount = await db.GetClearedAmountAsync(settlement.TargetType, settlement.TargetId, null, ct);
+        if (Round4(cleared.Amount - clearedAmount) < Round4(settlement.Amount))
         {
-            throw new OverClearance(clearedCode, assignment.Amount);
+            throw new OverClearance(clearedCode, settlement.Amount);
         }
 
         var scale = db.AccountingOptions.ForexScale;
-        var ratesMatch = Math.Round(transactionRate, scale, MidpointRounding.AwayFromZero)
+        var ratesMatch = Math.Round(entryRate, scale, MidpointRounding.AwayFromZero)
                          == Math.Round(clearedRate, scale, MidpointRounding.AwayFromZero);
-        if (!ratesMatch && assignment.ForexAccountId is null)
+        if (!ratesMatch && settlement.ForexAccountId is null)
         {
             throw new MissingForexAccount(Label(db.AccountingOptions, AccountType.NonOperatingRevenue));
         }
 
-        if (assignment.ClearedType != ClearableType.Balance
-            && await db.Assignments.AnyAsync(a => a.TransactionId == assignment.ClearedId, ct))
+        if (settlement.TargetType != SettlementTarget.Balance
+            && await db.Settlements.AnyAsync(a => a.EntryId == settlement.TargetId, ct))
         {
-            throw new MixedAssignment("Assigned", "Cleared");
+            throw new MixedSettlement("Settled", "Cleared");
         }
 
-        if (await db.Assignments.AnyAsync(a => a.ClearedId == assignment.TransactionId && a.ClearedType == ClearableType.Transaction, ct))
+        if (await db.Settlements.AnyAsync(a => a.TargetId == settlement.EntryId && a.TargetType == SettlementTarget.Entry, ct))
         {
-            throw new MixedAssignment("Cleared", "Assigned");
+            throw new MixedSettlement("Cleared", "Settled");
         }
 
-        if (transaction.Compound || cleared.Compound)
+        if (entry.Compound || cleared.Compound)
         {
-            throw new InvalidTransaction();
+            throw new InvalidEntry();
         }
 
         if (!ratesMatch)
         {
-            var entity = await db.RequireEntityAsync(transaction.EntityId, ct);
+            var entity = await db.RequireEntityAsync(entry.EntityId, ct);
             var reportingCurrency = await db.ReportingCurrencyIdAsync(entity, ct);
-            LedgerPoster.AddForexRows(db, assignment, transaction, entity, reportingCurrency, transactionRate, clearedRate);
+            Poster.AddForexRows(db, settlement, entry, entity, reportingCurrency, entryRate, clearedRate);
         }
     }
 
@@ -747,20 +747,20 @@ public static class AccountingPipeline
 
     private static async Task<Clearable> LoadClearableAsync(AccountingDbContext db, string type, long id, CancellationToken ct)
     {
-        if (type == ClearableType.Balance)
+        if (type == SettlementTarget.Balance)
         {
             var balance = await db.Unscoped<Balance>().Include(b => b.ExchangeRate).FirstOrDefaultAsync(b => b.Id == id, ct)
-                ?? throw new MissingAccount("Assignment cleared balance");
+                ?? throw new MissingAccount("Settlement cleared balance");
             var rate = await db.Unscoped<ExchangeRate>().FirstAsync(r => r.Id == balance.ExchangeRateId, ct);
-            return new Clearable(type, balance.Id, balance.AccountId, balance.CurrencyId, balance.BalanceType == EntryType.Credit, true,
-                balance.Amount, rate.Rate, balance.TransactionType, false);
+            return new Clearable(type, balance.Id, balance.AccountId, balance.CurrencyId, balance.BalanceType == Side.Credit, true,
+                balance.Amount, rate.Rate, balance.EntryKind, false);
         }
 
-        var transaction = await db.Unscoped<Transaction>().FirstOrDefaultAsync(t => t.Id == id, ct)
-            ?? throw new MissingAccount("Assignment cleared transaction");
-        var transactionRate = await db.Unscoped<ExchangeRate>().FirstAsync(r => r.Id == transaction.ExchangeRateId, ct);
-        return new Clearable(type, transaction.Id, transaction.AccountId, transaction.CurrencyId, transaction.Credited,
-            await db.IsPostedAsync(transaction.Id, ct), await db.GetAmountAsync(transaction, ct), transactionRate.Rate,
-            transaction.TransactionType, transaction.Compound);
+        var entry = await db.Unscoped<Entry>().FirstOrDefaultAsync(t => t.Id == id, ct)
+            ?? throw new MissingAccount("Settlement cleared entry");
+        var entryRate = await db.Unscoped<ExchangeRate>().FirstAsync(r => r.Id == entry.ExchangeRateId, ct);
+        return new Clearable(type, entry.Id, entry.AccountId, entry.CurrencyId, entry.Credited,
+            await db.IsPostedAsync(entry.Id, ct), await db.GetAmountAsync(entry, ct), entryRate.Rate,
+            entry.EntryKind, entry.Compound);
     }
 }

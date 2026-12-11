@@ -40,7 +40,7 @@ public static class AccountingCommands
 
         Commands:
           audit-balances       List Balances and clearances whose amounts do not add up, without changing anything.
-          repair-balances      List, and with --apply move, Balances attached to the wrong Reporting Period.
+          repair-balances      List, and with --apply move, Balances attached to the wrong Period.
 
         """;
 
@@ -239,11 +239,11 @@ public static class AccountingCommands
 
         if (overCleared.Count > 0)
         {
-            output.WriteLine("Transactions and Balances cleared by more than their amount.");
+            output.WriteLine("Entries and Balances cleared by more than their amount.");
             WriteTable(output, ["Type", "Id", "Amount", "Cleared"],
                 overCleared.Select(finding => new[]
                 {
-                    finding.ClearedType,
+                    finding.TargetType,
                     Text(finding.Id),
                     Number(finding.Amount),
                     Number(finding.Cleared),

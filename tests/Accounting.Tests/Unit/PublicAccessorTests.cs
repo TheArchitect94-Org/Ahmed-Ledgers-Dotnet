@@ -4,7 +4,7 @@ using Accounting;
 using Accounting.Data;
 using Accounting.Models;
 using Accounting.Services;
-using Accounting.Transactions;
+using Accounting.Entries;
 using Microsoft.EntityFrameworkCore;
 
 namespace Accounting.Tests.Unit;
@@ -12,7 +12,7 @@ namespace Accounting.Tests.Unit;
 public class PublicAccessorTests
 {
     [Fact]
-    public async Task LedgerHashPayloadHashesToTheStoredHash()
+    public async Task PostingHashPayloadHashesToTheStoredHash()
     {
         await using var h = await Harness.CreateAsync();
         var bank = await h.AccountAsync(AccountType.Bank);
@@ -21,24 +21,24 @@ public class PublicAccessorTests
         var journal = new JournalEntry
         {
             AccountId = bank.Id,
-            TransactionDate = DateTime.Now,
+            EntryDate = DateTime.Now,
             Narration = "journal",
             Credited = true,
             CurrencyId = h.Currency.Id,
             ExchangeRateId = (await h.ExchangeRateAsync(1m)).Id,
         };
-        journal.AddLineItem(Harness.LineItem(expense, 200));
+        journal.AddLine(Harness.Line(expense, 200));
         await h.Db.PostAsync(journal);
 
-        var rows = await h.Db.Ledgers.AsNoTracking()
-            .Where(l => l.TransactionId == journal.Id)
+        var rows = await h.Db.Postings.AsNoTracking()
+            .Where(l => l.EntryId == journal.Id)
             .OrderBy(l => l.Id)
             .ToListAsync();
         Assert.NotEmpty(rows);
 
         foreach (var row in rows)
         {
-            var payload = await h.Db.LedgerHashPayloadAsync(row);
+            var payload = await h.Db.PostingHashPayloadAsync(row);
             var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(payload))).ToLowerInvariant();
 
             Assert.Equal(row.Hash, hash);
@@ -53,65 +53,65 @@ public class PublicAccessorTests
         var currency = await h.CurrencyAsync();
         var bank = await h.AccountAsync(AccountType.Bank, "Bank", currency);
 
-        // A receipt at 110 and an invoice at 100, so the rate difference is 10 per unit of the assignment
-        var receipt = new ClientReceipt
+        // A receipt at 110 and an invoice at 100, so the rate difference is 10 per unit of the settlement
+        var receipt = new SalesReceipt
         {
             AccountId = account.Id,
-            TransactionDate = DateTime.Now,
+            EntryDate = DateTime.Now,
             Narration = "receipt",
             ExchangeRateId = (await h.ExchangeRateAsync(110m)).Id,
             CurrencyId = currency.Id,
         };
-        receipt.AddLineItem(Harness.LineItem(bank, 100));
+        receipt.AddLine(Harness.Line(bank, 100));
         await h.Db.PostAsync(receipt);
 
-        var invoice = new ClientInvoice
+        var invoice = new SalesInvoice
         {
             AccountId = account.Id,
-            TransactionDate = DateTime.Now,
+            EntryDate = DateTime.Now,
             Narration = "invoice",
             ExchangeRateId = (await h.ExchangeRateAsync(100m)).Id,
             CurrencyId = currency.Id,
         };
-        invoice.AddLineItem(Harness.LineItem(await h.AccountAsync(AccountType.OperatingRevenue), 100));
+        invoice.AddLine(Harness.Line(await h.AccountAsync(AccountType.OperatingRevenue), 100));
         await h.Db.PostAsync(invoice);
 
         var forex = await h.AccountAsync(AccountType.NonOperatingRevenue, "Forex");
-        var assignment = new Assignment
+        var settlement = new Settlement
         {
             EntityId = h.Entity.Id,
-            AssignmentDate = DateTime.Now,
-            TransactionId = receipt.Id,
-            ClearedId = invoice.Id,
-            ClearedType = ClearableType.Transaction,
+            SettlementDate = DateTime.Now,
+            EntryId = receipt.Id,
+            TargetId = invoice.Id,
+            TargetType = SettlementTarget.Entry,
             ForexAccountId = forex.Id,
             Amount = 100,
         };
-        h.Db.Assignments.Add(assignment);
+        h.Db.Settlements.Add(settlement);
         await h.Db.SaveChangesAsync();
 
-        // Saving the assignment posted the difference once: 10 times 100
+        // Saving the settlement posted the difference once: 10 times 100
         Asserts.Balances(new Dictionary<long, decimal> { [h.ReportingCurrencyId] = -1000m }, await h.Db.ClosingBalanceAsync(forex));
         var rowsBefore = await ForexRowsAsync(h, forex.Id);
 
-        await h.Db.PostForexAsync(assignment);
+        await h.Db.PostForexAsync(settlement);
 
         var rowsAfter = await ForexRowsAsync(h, forex.Id);
         Assert.Equal(rowsBefore.Count + 2, rowsAfter.Count);
 
         var added = rowsAfter.Skip(rowsBefore.Count).ToList();
         Assert.All(added, row => Assert.Equal(1000m, row.Amount));
-        Assert.Equal(added[0].EntryType == EntryType.Debit ? EntryType.Credit : EntryType.Debit, added[1].EntryType);
+        Assert.Equal(added[0].Side == Side.Debit ? Side.Credit : Side.Debit, added[1].Side);
         Assert.Equal(receipt.AccountId, added[0].PostAccountId);
-        Assert.Equal(forex.Id, added[0].FolioAccountId);
+        Assert.Equal(forex.Id, added[0].CounterAccountId);
         Assert.Equal(forex.Id, added[1].PostAccountId);
 
         Asserts.Balances(new Dictionary<long, decimal> { [h.ReportingCurrencyId] = -2000m }, await h.Db.ClosingBalanceAsync(forex));
     }
 
-    private static async Task<List<Ledger>> ForexRowsAsync(Harness h, long forexAccountId) =>
-        await h.Db.Ledgers.AsNoTracking()
-            .Where(l => l.PostAccountId == forexAccountId || l.FolioAccountId == forexAccountId)
+    private static async Task<List<Posting>> ForexRowsAsync(Harness h, long forexAccountId) =>
+        await h.Db.Postings.AsNoTracking()
+            .Where(l => l.PostAccountId == forexAccountId || l.CounterAccountId == forexAccountId)
             .OrderBy(l => l.Id)
             .ToListAsync();
 }

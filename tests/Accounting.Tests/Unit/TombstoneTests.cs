@@ -6,10 +6,10 @@ using Accounting.Services;
 
 namespace Accounting.Tests.Unit;
 
-public class RecycledObjectTests
+public class TombstoneTests
 {
     [Fact]
-    public async Task RecycledObjectRelationships()
+    public async Task TombstoneRelationships()
     {
         await using var h = await Harness.CreateAsync();
         var db = h.Db;
@@ -18,18 +18,18 @@ public class RecycledObjectTests
         db.Remove(currency);
         await db.SaveChangesAsync();
 
-        var recycled = await db.RecycledObjects.SingleAsync();
-        Assert.Equal(currency.Id, recycled.RecyclableId);
-        Assert.Equal(typeof(Currency).FullName, recycled.RecyclableType);
+        var recycled = await db.Tombstones.SingleAsync();
+        Assert.Equal(currency.Id, recycled.SubjectId);
+        Assert.Equal(typeof(Currency).FullName, recycled.SubjectType);
         Assert.Equal("test-user", recycled.UserId);
 
         // The recyclable is soft deleted, so only a query that ignores the soft delete filter finds it
-        var recyclable = await db.Currencies.IgnoreQueryFilters().SingleAsync(c => c.Id == recycled.RecyclableId);
+        var recyclable = await db.Currencies.IgnoreQueryFilters().SingleAsync(c => c.Id == recycled.SubjectId);
         Assert.Equal(currency.Id, recyclable.Id);
     }
 
     [Fact]
-    public async Task RecycledObjectEntityScope()
+    public async Task TombstoneEntityScope()
     {
         await using var h = await Harness.CreateAsync();
         var other = new Entity { Name = "Other entity" };
@@ -41,21 +41,21 @@ public class RecycledObjectTests
 
             for (var i = 1; i <= 3; i++)
             {
-                anonymous.RecycledObjects.Add(new RecycledObject
+                anonymous.Tombstones.Add(new Tombstone
                 {
                     EntityId = other.Id,
-                    RecyclableId = i,
-                    RecyclableType = typeof(Account).FullName ?? "",
+                    SubjectId = i,
+                    SubjectType = typeof(Account).FullName ?? "",
                 });
             }
 
             await anonymous.SaveChangesAsync();
         }
 
-        Assert.Equal(0, await h.Db.RecycledObjects.CountAsync());
+        Assert.Equal(0, await h.Db.Tombstones.CountAsync());
 
         await using var otherDb = h.ContextFor(other.Id);
-        Assert.Equal(3, await otherDb.RecycledObjects.CountAsync());
+        Assert.Equal(3, await otherDb.Tombstones.CountAsync());
     }
 
     [Fact]
@@ -69,12 +69,12 @@ public class RecycledObjectTests
         db.Remove(account);
         await db.SaveChangesAsync();
 
-        var recycled = await db.RecycledObjects.SingleAsync();
-        Assert.Equal(account.Id, recycled.RecyclableId);
-        Assert.Equal(typeof(Account).FullName, recycled.RecyclableType);
+        var recycled = await db.Tombstones.SingleAsync();
+        Assert.Equal(account.Id, recycled.SubjectId);
+        Assert.Equal(typeof(Account).FullName, recycled.SubjectType);
 
         Assert.True(await db.RestoreAsync(account));
-        Assert.Empty(await db.RecycledObjects.ToListAsync());
+        Assert.Empty(await db.Tombstones.ToListAsync());
         Assert.Null(account.DeletedAt);
 
         // Force delete: the record is destroyed, and is not recycled
@@ -84,7 +84,7 @@ public class RecycledObjectTests
         Assert.Equal(1, await db.Accounts.IgnoreQueryFilters().CountAsync());
         Assert.NotNull(account.DeletedAt);
         Assert.NotNull(account.DestroyedAt);
-        Assert.Empty(await db.RecycledObjects.ToListAsync());
+        Assert.Empty(await db.Tombstones.ToListAsync());
 
         // A destroyed record cannot be restored
         Assert.False(await db.RestoreAsync(account));

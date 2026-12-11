@@ -23,13 +23,13 @@ public sealed class DebitCredit
     public decimal Credit { get; set; }
 }
 
-/// <summary>The trial balance of a reporting period.</summary>
+/// <summary>The trial balance of a period.</summary>
 public sealed class TrialBalance : FinancialStatement
 {
     /// <summary>Creates the trial balance for a year.</summary>
     public TrialBalance(AccountingDbContext db, Entity entity, int? year = null) : base(db, entity)
     {
-        StartDate = year is { } label ? Periods.YearStart(label, entity.YearStart) : entity.PeriodStartFor(DateTime.Now);
+        StartDate = year is { } label ? PeriodMath.YearStart(label, entity.YearStart) : entity.PeriodStartFor(DateTime.Now);
         EndDate = entity.PeriodEndFor(StartDate);
 
         Results[Statements.IncomeStatement] = new DebitCredit();
@@ -38,10 +38,10 @@ public sealed class TrialBalance : FinancialStatement
         Accounts[Statements.BalanceSheet] = [];
     }
 
-    /// <summary>The first day of the reporting period.</summary>
+    /// <summary>The first day of the period.</summary>
     public DateTime StartDate { get; }
 
-    /// <summary>The last day of the reporting period, the date balances are taken at.</summary>
+    /// <summary>The last day of the period, the date balances are taken at.</summary>
     public DateTime EndDate { get; }
 
     /// <summary>The accounts of each account type under each of the two statements.</summary>
@@ -53,7 +53,7 @@ public sealed class TrialBalance : FinancialStatement
     /// <summary>Loads the closing balance of every account of the entity and sorts it under the income statement or the balance sheet.</summary>
     public async Task GetSectionsAsync(CancellationToken ct = default)
     {
-        await LoadReportingPeriodAsync(EndDate, ct);
+        await LoadPeriodAsync(EndDate, ct);
         Debit = 0m;
         Credit = 0m;
         foreach (var group in Accounts.Values)

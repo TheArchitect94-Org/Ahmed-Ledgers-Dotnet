@@ -2,11 +2,11 @@ using Microsoft.EntityFrameworkCore;
 using Accounting;
 using Accounting.Data;
 using Accounting.Models;
-using Accounting.Transactions;
+using Accounting.Entries;
 
 namespace Accounting.Tests.Unit;
 
-public class ClosingTransactionTests
+public class TranslationTests
 {
     private static async Task<JournalEntry> JournalAsync(AccountingDbContext db, long entityId, long currencyId)
     {
@@ -23,7 +23,7 @@ public class ClosingTransactionTests
         var journal = new JournalEntry
         {
             AccountId = account.Id,
-            TransactionDate = DateTime.Now,
+            EntryDate = DateTime.Now,
             Narration = "journal",
             EntityId = entityId,
         };
@@ -33,34 +33,34 @@ public class ClosingTransactionTests
     }
 
     [Fact]
-    public async Task ClosingTransactionRelationships()
+    public async Task TranslationRelationships()
     {
         await using var h = await Harness.CreateAsync();
         var db = h.Db;
         var currency = await h.CurrencyAsync(context: db);
         var journal = await JournalAsync(db, h.Entity.Id, h.Currency.Id);
-        var period = new ReportingPeriod { CalendarYear = 2025, PeriodCount = 1, EntityId = h.Entity.Id };
-        db.ReportingPeriods.Add(period);
+        var period = new Period { CalendarYear = 2025, PeriodCount = 1, EntityId = h.Entity.Id };
+        db.Periods.Add(period);
         await db.SaveChangesAsync();
 
-        var closing = new ClosingTransaction { TransactionId = journal.Id, ReportingPeriodId = period.Id, CurrencyId = currency.Id, EntityId = h.Entity.Id };
-        db.ClosingTransactions.Add(closing);
+        var closing = new Translation { EntryId = journal.Id, PeriodId = period.Id, CurrencyId = currency.Id, EntityId = h.Entity.Id };
+        db.Translations.Add(closing);
         await db.SaveChangesAsync();
 
-        var loaded = await db.ClosingTransactions
-            .Include(c => c.Transaction)
-            .Include(c => c.ReportingPeriod)
+        var loaded = await db.Translations
+            .Include(c => c.Entry)
+            .Include(c => c.Period)
             .Include(c => c.Currency)
             .SingleAsync(c => c.Id == closing.Id);
 
-        Assert.Equal(journal.Id, loaded.Transaction!.Id);
-        Assert.Equal(journal.AccountId, loaded.Transaction.AccountId);
-        Assert.Equal(period.CalendarYear, loaded.ReportingPeriod!.CalendarYear);
+        Assert.Equal(journal.Id, loaded.Entry!.Id);
+        Assert.Equal(journal.AccountId, loaded.Entry.AccountId);
+        Assert.Equal(period.CalendarYear, loaded.Period!.CalendarYear);
         Assert.Equal(currency.CurrencyCode, loaded.Currency!.CurrencyCode);
     }
 
     [Fact]
-    public async Task ClosingTransactionEntityScope()
+    public async Task TranslationEntityScope()
     {
         await using var h = await Harness.CreateAsync();
         var newEntity = new Entity { Name = "Other entity" };
@@ -76,44 +76,44 @@ public class ClosingTransactionTests
         (await otherDb.Entities.FirstAsync(e => e.Id == newEntity.Id)).CurrencyId = currency.Id;
         await otherDb.SaveChangesAsync();
 
-        var period = new ReportingPeriod { CalendarYear = DateTime.Now.Year, PeriodCount = 1, EntityId = newEntity.Id };
-        otherDb.ReportingPeriods.Add(period);
+        var period = new Period { CalendarYear = DateTime.Now.Year, PeriodCount = 1, EntityId = newEntity.Id };
+        otherDb.Periods.Add(period);
         await otherDb.SaveChangesAsync();
         var journal = await JournalAsync(otherDb, newEntity.Id, currency.Id);
 
-        otherDb.ClosingTransactions.Add(new ClosingTransaction
+        otherDb.Translations.Add(new Translation
         {
-            TransactionId = journal.Id,
-            ReportingPeriodId = period.Id,
+            EntryId = journal.Id,
+            PeriodId = period.Id,
             CurrencyId = currency.Id,
             EntityId = newEntity.Id,
         });
         await otherDb.SaveChangesAsync();
 
-        Assert.Equal(1, await otherDb.ClosingTransactions.CountAsync());
-        Assert.Equal(0, await h.Db.ClosingTransactions.CountAsync());
+        Assert.Equal(1, await otherDb.Translations.CountAsync());
+        Assert.Equal(0, await h.Db.Translations.CountAsync());
     }
 
     [Fact]
-    public async Task ClosingTransactionRecycling()
+    public async Task TranslationRecycling()
     {
         await using var h = await Harness.CreateAsync();
         var db = h.Db;
         var currency = await h.CurrencyAsync(context: db);
         var journal = await JournalAsync(db, h.Entity.Id, h.Currency.Id);
-        var period = new ReportingPeriod { CalendarYear = 2025, PeriodCount = 1, EntityId = h.Entity.Id };
-        db.ReportingPeriods.Add(period);
+        var period = new Period { CalendarYear = 2025, PeriodCount = 1, EntityId = h.Entity.Id };
+        db.Periods.Add(period);
         await db.SaveChangesAsync();
 
-        var closing = new ClosingTransaction { TransactionId = journal.Id, ReportingPeriodId = period.Id, CurrencyId = currency.Id, EntityId = h.Entity.Id };
-        db.ClosingTransactions.Add(closing);
+        var closing = new Translation { EntryId = journal.Id, PeriodId = period.Id, CurrencyId = currency.Id, EntityId = h.Entity.Id };
+        db.Translations.Add(closing);
         await db.SaveChangesAsync();
 
         db.Remove(closing);
         await db.SaveChangesAsync();
 
-        var recycled = await db.RecycledObjects.SingleAsync();
-        Assert.Equal(closing.Id, recycled.RecyclableId);
-        Assert.Equal(typeof(ClosingTransaction).FullName, recycled.RecyclableType);
+        var recycled = await db.Tombstones.SingleAsync();
+        Assert.Equal(closing.Id, recycled.SubjectId);
+        Assert.Equal(typeof(Translation).FullName, recycled.SubjectType);
     }
 }

@@ -5,7 +5,7 @@ using Accounting.Exceptions;
 using Accounting.Models;
 using Accounting.Reports;
 using Accounting.Services;
-using Accounting.Transactions;
+using Accounting.Entries;
 
 namespace Accounting.Tests.Feature;
 
@@ -26,24 +26,24 @@ public class RemainingFixesTests
         return account;
     }
 
-    private static async Task<ReportingPeriod> PeriodAsync(Harness h, int year, int periodCount)
+    private static async Task<Period> PeriodAsync(Harness h, int year, int periodCount)
     {
-        var period = new ReportingPeriod { CalendarYear = year, PeriodCount = periodCount, EntityId = h.Entity.Id };
-        h.Db.ReportingPeriods.Add(period);
+        var period = new Period { CalendarYear = year, PeriodCount = periodCount, EntityId = h.Entity.Id };
+        h.Db.Periods.Add(period);
         await h.Db.SaveChangesAsync();
         return period;
     }
 
-    private static async Task<Balance> BalanceAsync(Harness h, Account account, ReportingPeriod period, DateTime date)
+    private static async Task<Balance> BalanceAsync(Harness h, Account account, Period period, DateTime date)
     {
         var balance = new Balance
         {
             AccountId = account.Id,
-            BalanceType = EntryType.Debit,
+            BalanceType = Side.Debit,
             ExchangeRateId = (await h.ExchangeRateAsync(1m)).Id,
-            ReportingPeriodId = period.Id,
+            PeriodId = period.Id,
             CurrencyId = account.CurrencyId,
-            TransactionDate = date,
+            EntryDate = date,
             BalanceValue = 100m,
         };
         h.Db.Balances.Add(balance);
@@ -51,43 +51,43 @@ public class RemainingFixesTests
         return balance;
     }
 
-    private static async Task<ClientInvoice> InvoiceAsync(Harness h, Account client, DateTime date, decimal amount)
+    private static async Task<SalesInvoice> InvoiceAsync(Harness h, Account client, DateTime date, decimal amount)
     {
-        var invoice = new ClientInvoice
+        var invoice = new SalesInvoice
         {
             AccountId = client.Id,
-            TransactionDate = date,
+            EntryDate = date,
             Narration = "invoice",
             CurrencyId = client.CurrencyId,
         };
-        invoice.AddLineItem(Harness.LineItem(await AccountAsync(h, AccountType.OperatingRevenue), amount));
+        invoice.AddLine(Harness.Line(await AccountAsync(h, AccountType.OperatingRevenue), amount));
         await h.Db.PostAsync(invoice);
         return invoice;
     }
 
-    private static async Task<ClientReceipt> ReceiptAsync(Harness h, Account client, DateTime date, decimal amount)
+    private static async Task<SalesReceipt> ReceiptAsync(Harness h, Account client, DateTime date, decimal amount)
     {
-        var receipt = new ClientReceipt
+        var receipt = new SalesReceipt
         {
             AccountId = client.Id,
-            TransactionDate = date,
+            EntryDate = date,
             Narration = "receipt",
             CurrencyId = client.CurrencyId,
         };
-        receipt.AddLineItem(Harness.LineItem(await AccountAsync(h, AccountType.Bank), amount));
+        receipt.AddLine(Harness.Line(await AccountAsync(h, AccountType.Bank), amount));
         await h.Db.PostAsync(receipt);
         return receipt;
     }
 
-    private static async Task ClearAsync(Harness h, ClientReceipt receipt, long clearedId, string clearedType, decimal amount)
+    private static async Task ClearAsync(Harness h, SalesReceipt receipt, long targetId, string clearedType, decimal amount)
     {
-        h.Db.Assignments.Add(new Assignment
+        h.Db.Settlements.Add(new Settlement
         {
             EntityId = h.Entity.Id,
-            AssignmentDate = DateTime.Now,
-            TransactionId = receipt.Id,
-            ClearedId = clearedId,
-            ClearedType = clearedType,
+            SettlementDate = DateTime.Now,
+            EntryId = receipt.Id,
+            TargetId = targetId,
+            TargetType = clearedType,
             Amount = amount,
         });
         await h.Db.SaveChangesAsync();
@@ -100,12 +100,12 @@ public class RemainingFixesTests
         var client = await AccountAsync(h, AccountType.Receivable);
         var invoice = await InvoiceAsync(h, client, DateTime.Now.AddMinutes(-5), 100m);
         var receipt = await ReceiptAsync(h, client, DateTime.Now, 100m);
-        await ClearAsync(h, receipt, invoice.Id, ClearableType.Transaction, 40m);
+        await ClearAsync(h, receipt, invoice.Id, SettlementTarget.Entry, 40m);
 
         // The subclass and the base type see the same clearances
-        var loaded = await h.Db.Transactions.OfType<ClientInvoice>().SingleAsync(t => t.Id == invoice.Id);
-        Assert.Equal(40m, await h.Db.GetClearedAmountAsync(ClearableType.Transaction, loaded.Id));
-        Assert.Equal(40m, await h.Db.GetClearedAmountAsync(ClearableType.Transaction, invoice.Id));
+        var loaded = await h.Db.Entries.OfType<SalesInvoice>().SingleAsync(t => t.Id == invoice.Id);
+        Assert.Equal(40m, await h.Db.GetClearedAmountAsync(SettlementTarget.Entry, loaded.Id));
+        Assert.Equal(40m, await h.Db.GetClearedAmountAsync(SettlementTarget.Entry, invoice.Id));
     }
 
     [Fact]
@@ -117,10 +117,10 @@ public class RemainingFixesTests
         var receipt = await ReceiptAsync(h, client, DateTime.Now, 100m);
         var balance = await BalanceAsync(h, client, h.Period, new DateTime(DateTime.Now.Year, 1, 1));
 
-        await ClearAsync(h, receipt, balance.Id, ClearableType.Balance, 40m);
+        await ClearAsync(h, receipt, balance.Id, SettlementTarget.Balance, 40m);
 
-        Assert.Equal(40m, await h.Db.GetClearedAmountAsync(ClearableType.Balance, balance.Id));
-        Assert.Equal(0m, await h.Db.GetClearedAmountAsync(ClearableType.Transaction, invoice.Id));
+        Assert.Equal(40m, await h.Db.GetClearedAmountAsync(SettlementTarget.Balance, balance.Id));
+        Assert.Equal(0m, await h.Db.GetClearedAmountAsync(SettlementTarget.Entry, invoice.Id));
     }
 
     [Fact]
@@ -162,7 +162,7 @@ public class RemainingFixesTests
 
         await BalanceAsync(h, await AccountAsync(h, AccountType.Receivable), period, new DateTime(2024, 9, 1));
 
-        Assert.Equal(2, await h.Db.Balances.CountAsync(b => b.ReportingPeriodId == period.Id));
+        Assert.Equal(2, await h.Db.Balances.CountAsync(b => b.PeriodId == period.Id));
     }
 
     [Fact]
@@ -175,7 +175,7 @@ public class RemainingFixesTests
         // The stored date is moved past the start of the period without the model being told
         await h.Db.Balances.IgnoreQueryFilters()
             .Where(b => b.Id == balance.Id)
-            .ExecuteUpdateAsync(s => s.SetProperty(b => b.TransactionDate, new DateTime(2024, 9, 1)));
+            .ExecuteUpdateAsync(s => s.SetProperty(b => b.EntryDate, new DateTime(2024, 9, 1)));
         await h.Db.Entry(balance).ReloadAsync();
 
         balance.Reference = "Edited";
@@ -189,7 +189,7 @@ public class RemainingFixesTests
         Assert.Equal("Edited", fresh.Reference);
 
         // Moving the date again is checked
-        balance.TransactionDate = new DateTime(2024, 10, 1);
+        balance.EntryDate = new DateTime(2024, 10, 1);
         await Assert.ThrowsAsync<InvalidBalanceDate>(() => h.Db.SaveChangesAsync());
     }
 
@@ -202,7 +202,7 @@ public class RemainingFixesTests
         await h.Db.SaveChangesAsync();
         var client = await AccountAsync(h, AccountType.Receivable);
 
-        await Assert.ThrowsAsync<ClosedReportingPeriod>(() => BalanceAsync(h, client, period, new DateTime(2024, 1, 1)));
+        await Assert.ThrowsAsync<ClosedPeriod>(() => BalanceAsync(h, client, period, new DateTime(2024, 1, 1)));
     }
 
     [Fact]
@@ -221,7 +221,7 @@ public class RemainingFixesTests
         Assert.Equal("Edited", (await h.Db.Balances.AsNoTracking().SingleAsync(b => b.Id == balance.Id)).Reference);
 
         balance.BalanceValue = 200m;
-        await Assert.ThrowsAsync<ClosedReportingPeriod>(() => h.Db.SaveChangesAsync());
+        await Assert.ThrowsAsync<ClosedPeriod>(() => h.Db.SaveChangesAsync());
     }
 
     [Fact]
@@ -237,11 +237,11 @@ public class RemainingFixesTests
 
         await h.Db.BulkAssignAsync(receipt);
 
-        Assert.Equal(new[] { 100m }, await h.Db.Assignments.Where(a => a.TransactionId == receipt.Id).Select(a => a.Amount).ToListAsync());
+        Assert.Equal(new[] { 100m }, await h.Db.Settlements.Where(a => a.EntryId == receipt.Id).Select(a => a.Amount).ToListAsync());
     }
 
     [Fact]
-    public async Task TransactionNumberIgnoresLaterPeriods()
+    public async Task EntryNumberIgnoresLaterPeriods()
     {
         await using var h = await Harness.CreateAsync();
         await PeriodAsync(h, 2024, 2);
@@ -254,7 +254,7 @@ public class RemainingFixesTests
         }
 
         var invoice = await InvoiceAsync(h, client, new DateTime(2024, 5, 1), 10m);
-        Assert.EndsWith("/0001", invoice.TransactionNo);
+        Assert.EndsWith("/0001", invoice.Number);
     }
 
     [Fact]

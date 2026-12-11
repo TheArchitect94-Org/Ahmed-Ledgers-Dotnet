@@ -42,7 +42,7 @@ public sealed class BalanceSheet : FinancialStatement
     /// <summary>Loads the closing balances of the sections and works out the results.</summary>
     public async Task GetSectionsAsync(CancellationToken ct = default)
     {
-        await LoadReportingPeriodAsync(EndDate, ct);
+        await LoadPeriodAsync(EndDate, ct);
         Debit = 0m;
         Credit = 0m;
         Balances.Clear();

@@ -62,7 +62,7 @@ public class MigrationTests
         await using var _keeper = keeper;
         await using var _db = db;
 
-        // A table shared by a hierarchy (transactions) has the columns of every type mapped to it
+        // A table shared by a hierarchy (entries) has the columns of every type mapped to it
         var modelColumns = db.Model.GetEntityTypes()
             .GroupBy(type => type.GetTableName()!, StringComparer.Ordinal)
             .ToDictionary(

@@ -11,8 +11,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Accounting.Migrations;
 
 [DbContext(typeof(AccountingDbContext))]
-[Migration("20261208125616_InitialCreate")]
-partial class _20261208125616_InitialCreate
+[Migration("20261211232851_InitialCreate")]
+partial class _20261211232851_InitialCreate
 {
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
     {
@@ -83,7 +83,7 @@ partial class _20261208125616_InitialCreate
                 b.ToTable("accounting_accounts");
             });
 
-        modelBuilder.Entity("Accounting.Models.AppliedVat", b =>
+        modelBuilder.Entity("Accounting.Models.AppliedTax", b =>
             {
                 b.Property<long>("Id")
                     .ValueGeneratedOnAdd()
@@ -99,75 +99,13 @@ partial class _20261208125616_InitialCreate
                     .HasColumnType("TEXT")
                     .HasColumnName("created_at");
 
-                b.Property<long>("LineItemId")
+                b.Property<long>("LineId")
                     .HasColumnType("INTEGER")
-                    .HasColumnName("line_item_id");
+                    .HasColumnName("line_id");
 
-                b.Property<DateTime>("UpdatedAt")
-                    .HasColumnType("TEXT")
-                    .HasColumnName("updated_at");
-
-                b.Property<long>("VatId")
+                b.Property<long>("TaxId")
                     .HasColumnType("INTEGER")
-                    .HasColumnName("vat_id");
-
-                b.HasKey("Id");
-
-                b.HasIndex("LineItemId");
-
-                b.HasIndex("VatId");
-
-                b.ToTable("accounting_applied_vats");
-            });
-
-        modelBuilder.Entity("Accounting.Models.Assignment", b =>
-            {
-                b.Property<long>("Id")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("INTEGER")
-                    .HasColumnName("id");
-
-                b.Property<decimal>("Amount")
-                    .HasPrecision(13, 4)
-                    .HasColumnType("TEXT")
-                    .HasColumnName("amount");
-
-                b.Property<DateTime>("AssignmentDate")
-                    .HasColumnType("TEXT")
-                    .HasColumnName("assignment_date");
-
-                b.Property<long>("ClearedId")
-                    .HasColumnType("INTEGER")
-                    .HasColumnName("cleared_id");
-
-                b.Property<string>("ClearedType")
-                    .IsRequired()
-                    .HasColumnType("TEXT")
-                    .HasColumnName("cleared_type");
-
-                b.Property<DateTime>("CreatedAt")
-                    .HasColumnType("TEXT")
-                    .HasColumnName("created_at");
-
-                b.Property<DateTime?>("DeletedAt")
-                    .HasColumnType("TEXT")
-                    .HasColumnName("deleted_at");
-
-                b.Property<DateTime?>("DestroyedAt")
-                    .HasColumnType("TEXT")
-                    .HasColumnName("destroyed_at");
-
-                b.Property<long>("EntityId")
-                    .HasColumnType("INTEGER")
-                    .HasColumnName("entity_id");
-
-                b.Property<long?>("ForexAccountId")
-                    .HasColumnType("INTEGER")
-                    .HasColumnName("forex_account_id");
-
-                b.Property<long>("TransactionId")
-                    .HasColumnType("INTEGER")
-                    .HasColumnName("transaction_id");
+                    .HasColumnName("tax_id");
 
                 b.Property<DateTime>("UpdatedAt")
                     .HasColumnType("TEXT")
@@ -175,15 +113,11 @@ partial class _20261208125616_InitialCreate
 
                 b.HasKey("Id");
 
-                b.HasIndex("EntityId");
+                b.HasIndex("LineId");
 
-                b.HasIndex("ForexAccountId");
+                b.HasIndex("TaxId");
 
-                b.HasIndex("TransactionId");
-
-                b.HasIndex("ClearedType", "ClearedId");
-
-                b.ToTable("accounting_assignments");
+                b.ToTable("accounting_applied_taxes");
             });
 
         modelBuilder.Entity("Accounting.Models.Balance", b =>
@@ -227,31 +161,31 @@ partial class _20261208125616_InitialCreate
                     .HasColumnType("INTEGER")
                     .HasColumnName("entity_id");
 
+                b.Property<DateTime>("EntryDate")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("entry_date");
+
+                b.Property<string>("EntryKind")
+                    .IsRequired()
+                    .HasColumnType("TEXT")
+                    .HasColumnName("entry_kind");
+
                 b.Property<long>("ExchangeRateId")
                     .HasColumnType("INTEGER")
                     .HasColumnName("exchange_rate_id");
 
+                b.Property<string>("Number")
+                    .IsRequired()
+                    .HasColumnType("TEXT")
+                    .HasColumnName("number");
+
+                b.Property<long>("PeriodId")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("period_id");
+
                 b.Property<string>("Reference")
                     .HasColumnType("TEXT")
                     .HasColumnName("reference");
-
-                b.Property<long>("ReportingPeriodId")
-                    .HasColumnType("INTEGER")
-                    .HasColumnName("reporting_period_id");
-
-                b.Property<DateTime>("TransactionDate")
-                    .HasColumnType("TEXT")
-                    .HasColumnName("transaction_date");
-
-                b.Property<string>("TransactionNo")
-                    .IsRequired()
-                    .HasColumnType("TEXT")
-                    .HasColumnName("transaction_no");
-
-                b.Property<string>("TransactionType")
-                    .IsRequired()
-                    .HasColumnType("TEXT")
-                    .HasColumnName("transaction_type");
 
                 b.Property<DateTime>("UpdatedAt")
                     .HasColumnType("TEXT")
@@ -265,9 +199,9 @@ partial class _20261208125616_InitialCreate
 
                 b.HasIndex("ExchangeRateId");
 
-                b.HasIndex("ReportingPeriodId");
+                b.HasIndex("PeriodId");
 
-                b.HasIndex("AccountId", "ReportingPeriodId");
+                b.HasIndex("AccountId", "PeriodId");
 
                 b.ToTable("accounting_balances");
             });
@@ -314,104 +248,6 @@ partial class _20261208125616_InitialCreate
                 b.HasIndex("EntityId");
 
                 b.ToTable("accounting_categories");
-            });
-
-        modelBuilder.Entity("Accounting.Models.ClosingRate", b =>
-            {
-                b.Property<long>("Id")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("INTEGER")
-                    .HasColumnName("id");
-
-                b.Property<DateTime>("CreatedAt")
-                    .HasColumnType("TEXT")
-                    .HasColumnName("created_at");
-
-                b.Property<DateTime?>("DeletedAt")
-                    .HasColumnType("TEXT")
-                    .HasColumnName("deleted_at");
-
-                b.Property<DateTime?>("DestroyedAt")
-                    .HasColumnType("TEXT")
-                    .HasColumnName("destroyed_at");
-
-                b.Property<long>("EntityId")
-                    .HasColumnType("INTEGER")
-                    .HasColumnName("entity_id");
-
-                b.Property<long>("ExchangeRateId")
-                    .HasColumnType("INTEGER")
-                    .HasColumnName("exchange_rate_id");
-
-                b.Property<long>("ReportingPeriodId")
-                    .HasColumnType("INTEGER")
-                    .HasColumnName("reporting_period_id");
-
-                b.Property<DateTime>("UpdatedAt")
-                    .HasColumnType("TEXT")
-                    .HasColumnName("updated_at");
-
-                b.HasKey("Id");
-
-                b.HasIndex("EntityId");
-
-                b.HasIndex("ExchangeRateId");
-
-                b.HasIndex("ReportingPeriodId");
-
-                b.ToTable("accounting_closing_rates");
-            });
-
-        modelBuilder.Entity("Accounting.Models.ClosingTransaction", b =>
-            {
-                b.Property<long>("Id")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("INTEGER")
-                    .HasColumnName("id");
-
-                b.Property<DateTime>("CreatedAt")
-                    .HasColumnType("TEXT")
-                    .HasColumnName("created_at");
-
-                b.Property<long>("CurrencyId")
-                    .HasColumnType("INTEGER")
-                    .HasColumnName("currency_id");
-
-                b.Property<DateTime?>("DeletedAt")
-                    .HasColumnType("TEXT")
-                    .HasColumnName("deleted_at");
-
-                b.Property<DateTime?>("DestroyedAt")
-                    .HasColumnType("TEXT")
-                    .HasColumnName("destroyed_at");
-
-                b.Property<long>("EntityId")
-                    .HasColumnType("INTEGER")
-                    .HasColumnName("entity_id");
-
-                b.Property<long>("ReportingPeriodId")
-                    .HasColumnType("INTEGER")
-                    .HasColumnName("reporting_period_id");
-
-                b.Property<long>("TransactionId")
-                    .HasColumnType("INTEGER")
-                    .HasColumnName("transaction_id");
-
-                b.Property<DateTime>("UpdatedAt")
-                    .HasColumnType("TEXT")
-                    .HasColumnName("updated_at");
-
-                b.HasKey("Id");
-
-                b.HasIndex("CurrencyId");
-
-                b.HasIndex("EntityId");
-
-                b.HasIndex("ReportingPeriodId");
-
-                b.HasIndex("TransactionId");
-
-                b.ToTable("accounting_closing_transactions");
             });
 
         modelBuilder.Entity("Accounting.Models.Currency", b =>
@@ -520,6 +356,178 @@ partial class _20261208125616_InitialCreate
                 b.ToTable("accounting_entities");
             });
 
+        modelBuilder.Entity("Accounting.Models.Entry", b =>
+            {
+                b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("id");
+
+                b.Property<long>("AccountId")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("account_id");
+
+                b.Property<long?>("AttachmentId")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("attachment_id");
+
+                b.Property<string>("AttachmentType")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("attachment_type");
+
+                b.Property<bool>("Compound")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("compound");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("created_at");
+
+                b.Property<bool>("Credited")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("credited");
+
+                b.Property<long>("CurrencyId")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("currency_id");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("deleted_at");
+
+                b.Property<DateTime?>("DestroyedAt")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("destroyed_at");
+
+                b.Property<long>("EntityId")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("entity_id");
+
+                b.Property<DateTime>("EntryDate")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("entry_date");
+
+                b.Property<long>("ExchangeRateId")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("exchange_rate_id");
+
+                b.Property<decimal>("MainAccountAmount")
+                    .HasPrecision(13, 4)
+                    .HasColumnType("TEXT")
+                    .HasColumnName("main_account_amount");
+
+                b.Property<string>("Narration")
+                    .IsRequired()
+                    .HasColumnType("TEXT")
+                    .HasColumnName("narration");
+
+                b.Property<string>("Number")
+                    .IsRequired()
+                    .HasColumnType("TEXT")
+                    .HasColumnName("number");
+
+                b.Property<string>("Reference")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("reference");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("updated_at");
+
+                b.Property<string>("entry_kind")
+                    .IsRequired()
+                    .HasMaxLength(5)
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("AccountId");
+
+                b.HasIndex("CurrencyId");
+
+                b.HasIndex("ExchangeRateId");
+
+                b.HasIndex("EntityId", "EntryDate");
+
+                b.ToTable("accounting_entries");
+
+                b.HasDiscriminator<string>("entry_kind").HasValue("Entry");
+
+                b.UseTphMappingStrategy();
+            });
+
+        modelBuilder.Entity("Accounting.Models.EntryLine", b =>
+            {
+                b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("id");
+
+                b.Property<long>("AccountId")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("account_id");
+
+                b.Property<decimal>("Amount")
+                    .HasPrecision(13, 4)
+                    .HasColumnType("TEXT")
+                    .HasColumnName("amount");
+
+                b.Property<bool>("CompoundTax")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("compound_tax");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("created_at");
+
+                b.Property<bool>("Credited")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("credited");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("deleted_at");
+
+                b.Property<DateTime?>("DestroyedAt")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("destroyed_at");
+
+                b.Property<long>("EntityId")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("entity_id");
+
+                b.Property<long?>("EntryId")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("entry_id");
+
+                b.Property<string>("Narration")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("narration");
+
+                b.Property<decimal>("Quantity")
+                    .HasPrecision(13, 4)
+                    .HasColumnType("TEXT")
+                    .HasColumnName("quantity");
+
+                b.Property<bool>("TaxInclusive")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("tax_inclusive");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("Id");
+
+                b.HasIndex("AccountId");
+
+                b.HasIndex("EntityId");
+
+                b.HasIndex("EntryId");
+
+                b.ToTable("accounting_entry_lines");
+            });
+
         modelBuilder.Entity("Accounting.Models.ExchangeRate", b =>
             {
                 b.Property<long>("Id")
@@ -573,219 +581,7 @@ partial class _20261208125616_InitialCreate
                 b.ToTable("accounting_exchange_rates");
             });
 
-        modelBuilder.Entity("Accounting.Models.Ledger", b =>
-            {
-                b.Property<long>("Id")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("INTEGER")
-                    .HasColumnName("id");
-
-                b.Property<decimal>("Amount")
-                    .HasPrecision(13, 4)
-                    .HasColumnType("TEXT")
-                    .HasColumnName("amount");
-
-                b.Property<DateTime>("CreatedAt")
-                    .HasColumnType("TEXT")
-                    .HasColumnName("created_at");
-
-                b.Property<long>("CurrencyId")
-                    .HasColumnType("INTEGER")
-                    .HasColumnName("currency_id");
-
-                b.Property<DateTime?>("DeletedAt")
-                    .HasColumnType("TEXT")
-                    .HasColumnName("deleted_at");
-
-                b.Property<DateTime?>("DestroyedAt")
-                    .HasColumnType("TEXT")
-                    .HasColumnName("destroyed_at");
-
-                b.Property<long>("EntityId")
-                    .HasColumnType("INTEGER")
-                    .HasColumnName("entity_id");
-
-                b.Property<string>("EntryType")
-                    .IsRequired()
-                    .HasColumnType("TEXT")
-                    .HasColumnName("entry_type");
-
-                b.Property<long>("FolioAccountId")
-                    .HasColumnType("INTEGER")
-                    .HasColumnName("folio_account_id");
-
-                b.Property<string>("Hash")
-                    .HasColumnType("TEXT")
-                    .HasColumnName("hash");
-
-                b.Property<long?>("LineItemId")
-                    .HasColumnType("INTEGER")
-                    .HasColumnName("line_item_id");
-
-                b.Property<long>("PostAccountId")
-                    .HasColumnType("INTEGER")
-                    .HasColumnName("post_account_id");
-
-                b.Property<DateTime>("PostingDate")
-                    .HasColumnType("TEXT")
-                    .HasColumnName("posting_date");
-
-                b.Property<decimal>("Rate")
-                    .HasPrecision(13, 4)
-                    .HasColumnType("TEXT")
-                    .HasColumnName("rate");
-
-                b.Property<long>("TransactionId")
-                    .HasColumnType("INTEGER")
-                    .HasColumnName("transaction_id");
-
-                b.Property<DateTime>("UpdatedAt")
-                    .HasColumnType("TEXT")
-                    .HasColumnName("updated_at");
-
-                b.Property<long?>("VatId")
-                    .HasColumnType("INTEGER")
-                    .HasColumnName("vat_id");
-
-                b.HasKey("Id");
-
-                b.HasIndex("CurrencyId");
-
-                b.HasIndex("EntityId");
-
-                b.HasIndex("FolioAccountId");
-
-                b.HasIndex("LineItemId");
-
-                b.HasIndex("TransactionId");
-
-                b.HasIndex("VatId");
-
-                b.HasIndex("PostAccountId", "PostingDate");
-
-                b.ToTable("accounting_ledgers");
-            });
-
-        modelBuilder.Entity("Accounting.Models.LineItem", b =>
-            {
-                b.Property<long>("Id")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("INTEGER")
-                    .HasColumnName("id");
-
-                b.Property<long>("AccountId")
-                    .HasColumnType("INTEGER")
-                    .HasColumnName("account_id");
-
-                b.Property<decimal>("Amount")
-                    .HasPrecision(13, 4)
-                    .HasColumnType("TEXT")
-                    .HasColumnName("amount");
-
-                b.Property<bool>("CompoundVat")
-                    .HasColumnType("INTEGER")
-                    .HasColumnName("compound_vat");
-
-                b.Property<DateTime>("CreatedAt")
-                    .HasColumnType("TEXT")
-                    .HasColumnName("created_at");
-
-                b.Property<bool>("Credited")
-                    .HasColumnType("INTEGER")
-                    .HasColumnName("credited");
-
-                b.Property<DateTime?>("DeletedAt")
-                    .HasColumnType("TEXT")
-                    .HasColumnName("deleted_at");
-
-                b.Property<DateTime?>("DestroyedAt")
-                    .HasColumnType("TEXT")
-                    .HasColumnName("destroyed_at");
-
-                b.Property<long>("EntityId")
-                    .HasColumnType("INTEGER")
-                    .HasColumnName("entity_id");
-
-                b.Property<string>("Narration")
-                    .HasColumnType("TEXT")
-                    .HasColumnName("narration");
-
-                b.Property<decimal>("Quantity")
-                    .HasPrecision(13, 4)
-                    .HasColumnType("TEXT")
-                    .HasColumnName("quantity");
-
-                b.Property<long?>("TransactionId")
-                    .HasColumnType("INTEGER")
-                    .HasColumnName("transaction_id");
-
-                b.Property<DateTime>("UpdatedAt")
-                    .HasColumnType("TEXT")
-                    .HasColumnName("updated_at");
-
-                b.Property<bool>("VatInclusive")
-                    .HasColumnType("INTEGER")
-                    .HasColumnName("vat_inclusive");
-
-                b.HasKey("Id");
-
-                b.HasIndex("AccountId");
-
-                b.HasIndex("EntityId");
-
-                b.HasIndex("TransactionId");
-
-                b.ToTable("accounting_line_items");
-            });
-
-        modelBuilder.Entity("Accounting.Models.RecycledObject", b =>
-            {
-                b.Property<long>("Id")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("INTEGER")
-                    .HasColumnName("id");
-
-                b.Property<DateTime>("CreatedAt")
-                    .HasColumnType("TEXT")
-                    .HasColumnName("created_at");
-
-                b.Property<DateTime?>("DeletedAt")
-                    .HasColumnType("TEXT")
-                    .HasColumnName("deleted_at");
-
-                b.Property<DateTime?>("DestroyedAt")
-                    .HasColumnType("TEXT")
-                    .HasColumnName("destroyed_at");
-
-                b.Property<long>("EntityId")
-                    .HasColumnType("INTEGER")
-                    .HasColumnName("entity_id");
-
-                b.Property<long>("RecyclableId")
-                    .HasColumnType("INTEGER")
-                    .HasColumnName("recyclable_id");
-
-                b.Property<string>("RecyclableType")
-                    .IsRequired()
-                    .HasColumnType("TEXT")
-                    .HasColumnName("recyclable_type");
-
-                b.Property<DateTime>("UpdatedAt")
-                    .HasColumnType("TEXT")
-                    .HasColumnName("updated_at");
-
-                b.Property<string>("UserId")
-                    .HasColumnType("TEXT")
-                    .HasColumnName("user_id");
-
-                b.HasKey("Id");
-
-                b.HasIndex("EntityId");
-
-                b.ToTable("accounting_recycled_objects");
-            });
-
-        modelBuilder.Entity("Accounting.Models.ReportingPeriod", b =>
+        modelBuilder.Entity("Accounting.Models.Period", b =>
             {
                 b.Property<long>("Id")
                     .ValueGeneratedOnAdd()
@@ -829,43 +625,19 @@ partial class _20261208125616_InitialCreate
 
                 b.HasIndex("EntityId", "CalendarYear");
 
-                b.ToTable("accounting_reporting_periods");
+                b.ToTable("accounting_periods");
             });
 
-        modelBuilder.Entity("Accounting.Models.Transaction", b =>
+        modelBuilder.Entity("Accounting.Models.PeriodRate", b =>
             {
                 b.Property<long>("Id")
                     .ValueGeneratedOnAdd()
                     .HasColumnType("INTEGER")
                     .HasColumnName("id");
 
-                b.Property<long>("AccountId")
-                    .HasColumnType("INTEGER")
-                    .HasColumnName("account_id");
-
-                b.Property<long?>("AttachmentId")
-                    .HasColumnType("INTEGER")
-                    .HasColumnName("attachment_id");
-
-                b.Property<string>("AttachmentType")
-                    .HasColumnType("TEXT")
-                    .HasColumnName("attachment_type");
-
-                b.Property<bool>("Compound")
-                    .HasColumnType("INTEGER")
-                    .HasColumnName("compound");
-
                 b.Property<DateTime>("CreatedAt")
                     .HasColumnType("TEXT")
                     .HasColumnName("created_at");
-
-                b.Property<bool>("Credited")
-                    .HasColumnType("INTEGER")
-                    .HasColumnName("credited");
-
-                b.Property<long>("CurrencyId")
-                    .HasColumnType("INTEGER")
-                    .HasColumnName("currency_id");
 
                 b.Property<DateTime?>("DeletedAt")
                     .HasColumnType("TEXT")
@@ -883,56 +655,185 @@ partial class _20261208125616_InitialCreate
                     .HasColumnType("INTEGER")
                     .HasColumnName("exchange_rate_id");
 
-                b.Property<decimal>("MainAccountAmount")
-                    .HasPrecision(13, 4)
-                    .HasColumnType("TEXT")
-                    .HasColumnName("main_account_amount");
-
-                b.Property<string>("Narration")
-                    .IsRequired()
-                    .HasColumnType("TEXT")
-                    .HasColumnName("narration");
-
-                b.Property<string>("Reference")
-                    .HasColumnType("TEXT")
-                    .HasColumnName("reference");
-
-                b.Property<DateTime>("TransactionDate")
-                    .HasColumnType("TEXT")
-                    .HasColumnName("transaction_date");
-
-                b.Property<string>("TransactionNo")
-                    .IsRequired()
-                    .HasColumnType("TEXT")
-                    .HasColumnName("transaction_no");
+                b.Property<long>("PeriodId")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("period_id");
 
                 b.Property<DateTime>("UpdatedAt")
                     .HasColumnType("TEXT")
                     .HasColumnName("updated_at");
 
-                b.Property<string>("transaction_type")
-                    .IsRequired()
-                    .HasMaxLength(13)
-                    .HasColumnType("TEXT");
-
                 b.HasKey("Id");
 
-                b.HasIndex("AccountId");
-
-                b.HasIndex("CurrencyId");
+                b.HasIndex("EntityId");
 
                 b.HasIndex("ExchangeRateId");
 
-                b.HasIndex("EntityId", "TransactionDate");
+                b.HasIndex("PeriodId");
 
-                b.ToTable("accounting_transactions");
-
-                b.HasDiscriminator<string>("transaction_type").HasValue("Transaction");
-
-                b.UseTphMappingStrategy();
+                b.ToTable("accounting_period_rates");
             });
 
-        modelBuilder.Entity("Accounting.Models.Vat", b =>
+        modelBuilder.Entity("Accounting.Models.Posting", b =>
+            {
+                b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("id");
+
+                b.Property<decimal>("Amount")
+                    .HasPrecision(13, 4)
+                    .HasColumnType("TEXT")
+                    .HasColumnName("amount");
+
+                b.Property<long>("CounterAccountId")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("counter_account_id");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("created_at");
+
+                b.Property<long>("CurrencyId")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("currency_id");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("deleted_at");
+
+                b.Property<DateTime?>("DestroyedAt")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("destroyed_at");
+
+                b.Property<long>("EntityId")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("entity_id");
+
+                b.Property<long>("EntryId")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("entry_id");
+
+                b.Property<string>("Hash")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("hash");
+
+                b.Property<long?>("LineId")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("line_id");
+
+                b.Property<long>("PostAccountId")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("post_account_id");
+
+                b.Property<DateTime>("PostingDate")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("posting_date");
+
+                b.Property<decimal>("Rate")
+                    .HasPrecision(13, 4)
+                    .HasColumnType("TEXT")
+                    .HasColumnName("rate");
+
+                b.Property<string>("Side")
+                    .IsRequired()
+                    .HasColumnType("TEXT")
+                    .HasColumnName("side");
+
+                b.Property<long?>("TaxId")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("tax_id");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CounterAccountId");
+
+                b.HasIndex("CurrencyId");
+
+                b.HasIndex("EntityId");
+
+                b.HasIndex("EntryId");
+
+                b.HasIndex("LineId");
+
+                b.HasIndex("TaxId");
+
+                b.HasIndex("PostAccountId", "PostingDate");
+
+                b.ToTable("accounting_postings");
+            });
+
+        modelBuilder.Entity("Accounting.Models.Settlement", b =>
+            {
+                b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("id");
+
+                b.Property<decimal>("Amount")
+                    .HasPrecision(13, 4)
+                    .HasColumnType("TEXT")
+                    .HasColumnName("amount");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("created_at");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("deleted_at");
+
+                b.Property<DateTime?>("DestroyedAt")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("destroyed_at");
+
+                b.Property<long>("EntityId")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("entity_id");
+
+                b.Property<long>("EntryId")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("entry_id");
+
+                b.Property<long?>("ForexAccountId")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("forex_account_id");
+
+                b.Property<DateTime>("SettlementDate")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("settlement_date");
+
+                b.Property<long>("TargetId")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("target_id");
+
+                b.Property<string>("TargetType")
+                    .IsRequired()
+                    .HasColumnType("TEXT")
+                    .HasColumnName("target_type");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("Id");
+
+                b.HasIndex("EntityId");
+
+                b.HasIndex("EntryId");
+
+                b.HasIndex("ForexAccountId");
+
+                b.HasIndex("TargetType", "TargetId");
+
+                b.ToTable("accounting_settlements");
+            });
+
+        modelBuilder.Entity("Accounting.Models.Tax", b =>
             {
                 b.Property<long>("Id")
                     .ValueGeneratedOnAdd()
@@ -984,77 +885,176 @@ partial class _20261208125616_InitialCreate
 
                 b.HasIndex("EntityId");
 
-                b.ToTable("accounting_vats");
+                b.ToTable("accounting_taxes");
             });
 
-        modelBuilder.Entity("Accounting.Transactions.CashPurchase", b =>
+        modelBuilder.Entity("Accounting.Models.Tombstone", b =>
             {
-                b.HasBaseType("Accounting.Models.Transaction");
+                b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("id");
 
-                b.HasDiscriminator().HasValue("CP");
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("created_at");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("deleted_at");
+
+                b.Property<DateTime?>("DestroyedAt")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("destroyed_at");
+
+                b.Property<long>("EntityId")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("entity_id");
+
+                b.Property<long>("SubjectId")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("subject_id");
+
+                b.Property<string>("SubjectType")
+                    .IsRequired()
+                    .HasColumnType("TEXT")
+                    .HasColumnName("subject_type");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("updated_at");
+
+                b.Property<string>("UserId")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id");
+
+                b.HasIndex("EntityId");
+
+                b.ToTable("accounting_tombstones");
             });
 
-        modelBuilder.Entity("Accounting.Transactions.CashSale", b =>
+        modelBuilder.Entity("Accounting.Models.Translation", b =>
             {
-                b.HasBaseType("Accounting.Models.Transaction");
+                b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("id");
 
-                b.HasDiscriminator().HasValue("CS");
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("created_at");
+
+                b.Property<long>("CurrencyId")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("currency_id");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("deleted_at");
+
+                b.Property<DateTime?>("DestroyedAt")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("destroyed_at");
+
+                b.Property<long>("EntityId")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("entity_id");
+
+                b.Property<long>("EntryId")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("entry_id");
+
+                b.Property<long>("PeriodId")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("period_id");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CurrencyId");
+
+                b.HasIndex("EntityId");
+
+                b.HasIndex("EntryId");
+
+                b.HasIndex("PeriodId");
+
+                b.ToTable("accounting_translations");
             });
 
-        modelBuilder.Entity("Accounting.Transactions.ClientInvoice", b =>
+        modelBuilder.Entity("Accounting.Entries.BankTransfer", b =>
             {
-                b.HasBaseType("Accounting.Models.Transaction");
-
-                b.HasDiscriminator().HasValue("IN");
-            });
-
-        modelBuilder.Entity("Accounting.Transactions.ClientReceipt", b =>
-            {
-                b.HasBaseType("Accounting.Models.Transaction");
-
-                b.HasDiscriminator().HasValue("RC");
-            });
-
-        modelBuilder.Entity("Accounting.Transactions.ContraEntry", b =>
-            {
-                b.HasBaseType("Accounting.Models.Transaction");
+                b.HasBaseType("Accounting.Models.Entry");
 
                 b.HasDiscriminator().HasValue("CE");
             });
 
-        modelBuilder.Entity("Accounting.Transactions.CreditNote", b =>
+        modelBuilder.Entity("Accounting.Entries.CashPurchase", b =>
             {
-                b.HasBaseType("Accounting.Models.Transaction");
+                b.HasBaseType("Accounting.Models.Entry");
+
+                b.HasDiscriminator().HasValue("CP");
+            });
+
+        modelBuilder.Entity("Accounting.Entries.CashSale", b =>
+            {
+                b.HasBaseType("Accounting.Models.Entry");
+
+                b.HasDiscriminator().HasValue("CS");
+            });
+
+        modelBuilder.Entity("Accounting.Entries.CreditNote", b =>
+            {
+                b.HasBaseType("Accounting.Models.Entry");
 
                 b.HasDiscriminator().HasValue("CN");
             });
 
-        modelBuilder.Entity("Accounting.Transactions.DebitNote", b =>
+        modelBuilder.Entity("Accounting.Entries.DebitNote", b =>
             {
-                b.HasBaseType("Accounting.Models.Transaction");
+                b.HasBaseType("Accounting.Models.Entry");
 
                 b.HasDiscriminator().HasValue("DN");
             });
 
-        modelBuilder.Entity("Accounting.Transactions.JournalEntry", b =>
+        modelBuilder.Entity("Accounting.Entries.JournalEntry", b =>
             {
-                b.HasBaseType("Accounting.Models.Transaction");
+                b.HasBaseType("Accounting.Models.Entry");
 
                 b.HasDiscriminator().HasValue("JN");
             });
 
-        modelBuilder.Entity("Accounting.Transactions.SupplierBill", b =>
+        modelBuilder.Entity("Accounting.Entries.PurchaseBill", b =>
             {
-                b.HasBaseType("Accounting.Models.Transaction");
+                b.HasBaseType("Accounting.Models.Entry");
 
                 b.HasDiscriminator().HasValue("BL");
             });
 
-        modelBuilder.Entity("Accounting.Transactions.SupplierPayment", b =>
+        modelBuilder.Entity("Accounting.Entries.PurchasePayment", b =>
             {
-                b.HasBaseType("Accounting.Models.Transaction");
+                b.HasBaseType("Accounting.Models.Entry");
 
                 b.HasDiscriminator().HasValue("PY");
+            });
+
+        modelBuilder.Entity("Accounting.Entries.SalesInvoice", b =>
+            {
+                b.HasBaseType("Accounting.Models.Entry");
+
+                b.HasDiscriminator().HasValue("IN");
+            });
+
+        modelBuilder.Entity("Accounting.Entries.SalesReceipt", b =>
+            {
+                b.HasBaseType("Accounting.Models.Entry");
+
+                b.HasDiscriminator().HasValue("RC");
             });
 
         modelBuilder.Entity("Accounting.Models.Account", b =>
@@ -1083,49 +1083,23 @@ partial class _20261208125616_InitialCreate
                 b.Navigation("Entity");
             });
 
-        modelBuilder.Entity("Accounting.Models.AppliedVat", b =>
+        modelBuilder.Entity("Accounting.Models.AppliedTax", b =>
             {
-                b.HasOne("Accounting.Models.LineItem", "LineItem")
-                    .WithMany("AppliedVats")
-                    .HasForeignKey("LineItemId")
+                b.HasOne("Accounting.Models.EntryLine", "Line")
+                    .WithMany("AppliedTaxes")
+                    .HasForeignKey("LineId")
                     .OnDelete(DeleteBehavior.ClientNoAction)
                     .IsRequired();
 
-                b.HasOne("Accounting.Models.Vat", "Vat")
+                b.HasOne("Accounting.Models.Tax", "Tax")
                     .WithMany()
-                    .HasForeignKey("VatId")
+                    .HasForeignKey("TaxId")
                     .OnDelete(DeleteBehavior.ClientNoAction)
                     .IsRequired();
 
-                b.Navigation("LineItem");
+                b.Navigation("Line");
 
-                b.Navigation("Vat");
-            });
-
-        modelBuilder.Entity("Accounting.Models.Assignment", b =>
-            {
-                b.HasOne("Accounting.Models.Entity", "Entity")
-                    .WithMany()
-                    .HasForeignKey("EntityId")
-                    .OnDelete(DeleteBehavior.ClientNoAction)
-                    .IsRequired();
-
-                b.HasOne("Accounting.Models.Account", "ForexAccount")
-                    .WithMany()
-                    .HasForeignKey("ForexAccountId")
-                    .OnDelete(DeleteBehavior.ClientNoAction);
-
-                b.HasOne("Accounting.Models.Transaction", "Transaction")
-                    .WithMany("Assignments")
-                    .HasForeignKey("TransactionId")
-                    .OnDelete(DeleteBehavior.ClientNoAction)
-                    .IsRequired();
-
-                b.Navigation("Entity");
-
-                b.Navigation("ForexAccount");
-
-                b.Navigation("Transaction");
+                b.Navigation("Tax");
             });
 
         modelBuilder.Entity("Accounting.Models.Balance", b =>
@@ -1154,9 +1128,9 @@ partial class _20261208125616_InitialCreate
                     .OnDelete(DeleteBehavior.ClientNoAction)
                     .IsRequired();
 
-                b.HasOne("Accounting.Models.ReportingPeriod", "ReportingPeriod")
+                b.HasOne("Accounting.Models.Period", "Period")
                     .WithMany()
-                    .HasForeignKey("ReportingPeriodId")
+                    .HasForeignKey("PeriodId")
                     .OnDelete(DeleteBehavior.ClientNoAction)
                     .IsRequired();
 
@@ -1168,7 +1142,7 @@ partial class _20261208125616_InitialCreate
 
                 b.Navigation("ExchangeRate");
 
-                b.Navigation("ReportingPeriod");
+                b.Navigation("Period");
             });
 
         modelBuilder.Entity("Accounting.Models.Category", b =>
@@ -1180,68 +1154,6 @@ partial class _20261208125616_InitialCreate
                     .IsRequired();
 
                 b.Navigation("Entity");
-            });
-
-        modelBuilder.Entity("Accounting.Models.ClosingRate", b =>
-            {
-                b.HasOne("Accounting.Models.Entity", "Entity")
-                    .WithMany()
-                    .HasForeignKey("EntityId")
-                    .OnDelete(DeleteBehavior.ClientNoAction)
-                    .IsRequired();
-
-                b.HasOne("Accounting.Models.ExchangeRate", "ExchangeRate")
-                    .WithMany()
-                    .HasForeignKey("ExchangeRateId")
-                    .OnDelete(DeleteBehavior.ClientNoAction)
-                    .IsRequired();
-
-                b.HasOne("Accounting.Models.ReportingPeriod", "ReportingPeriod")
-                    .WithMany("ClosingRates")
-                    .HasForeignKey("ReportingPeriodId")
-                    .OnDelete(DeleteBehavior.ClientNoAction)
-                    .IsRequired();
-
-                b.Navigation("Entity");
-
-                b.Navigation("ExchangeRate");
-
-                b.Navigation("ReportingPeriod");
-            });
-
-        modelBuilder.Entity("Accounting.Models.ClosingTransaction", b =>
-            {
-                b.HasOne("Accounting.Models.Currency", "Currency")
-                    .WithMany()
-                    .HasForeignKey("CurrencyId")
-                    .OnDelete(DeleteBehavior.ClientNoAction)
-                    .IsRequired();
-
-                b.HasOne("Accounting.Models.Entity", "Entity")
-                    .WithMany()
-                    .HasForeignKey("EntityId")
-                    .OnDelete(DeleteBehavior.ClientNoAction)
-                    .IsRequired();
-
-                b.HasOne("Accounting.Models.ReportingPeriod", "ReportingPeriod")
-                    .WithMany("ClosingTransactions")
-                    .HasForeignKey("ReportingPeriodId")
-                    .OnDelete(DeleteBehavior.ClientNoAction)
-                    .IsRequired();
-
-                b.HasOne("Accounting.Models.Transaction", "Transaction")
-                    .WithMany()
-                    .HasForeignKey("TransactionId")
-                    .OnDelete(DeleteBehavior.ClientNoAction)
-                    .IsRequired();
-
-                b.Navigation("Currency");
-
-                b.Navigation("Entity");
-
-                b.Navigation("ReportingPeriod");
-
-                b.Navigation("Transaction");
             });
 
         modelBuilder.Entity("Accounting.Models.Currency", b =>
@@ -1272,131 +1184,7 @@ partial class _20261208125616_InitialCreate
                 b.Navigation("Parent");
             });
 
-        modelBuilder.Entity("Accounting.Models.ExchangeRate", b =>
-            {
-                b.HasOne("Accounting.Models.Currency", "Currency")
-                    .WithMany("ExchangeRates")
-                    .HasForeignKey("CurrencyId")
-                    .OnDelete(DeleteBehavior.ClientNoAction)
-                    .IsRequired();
-
-                b.HasOne("Accounting.Models.Entity", "Entity")
-                    .WithMany()
-                    .HasForeignKey("EntityId")
-                    .OnDelete(DeleteBehavior.ClientNoAction)
-                    .IsRequired();
-
-                b.Navigation("Currency");
-
-                b.Navigation("Entity");
-            });
-
-        modelBuilder.Entity("Accounting.Models.Ledger", b =>
-            {
-                b.HasOne("Accounting.Models.Currency", "Currency")
-                    .WithMany()
-                    .HasForeignKey("CurrencyId")
-                    .OnDelete(DeleteBehavior.ClientNoAction)
-                    .IsRequired();
-
-                b.HasOne("Accounting.Models.Entity", "Entity")
-                    .WithMany()
-                    .HasForeignKey("EntityId")
-                    .OnDelete(DeleteBehavior.ClientNoAction)
-                    .IsRequired();
-
-                b.HasOne("Accounting.Models.Account", "FolioAccount")
-                    .WithMany()
-                    .HasForeignKey("FolioAccountId")
-                    .OnDelete(DeleteBehavior.ClientNoAction)
-                    .IsRequired();
-
-                b.HasOne("Accounting.Models.LineItem", "LineItem")
-                    .WithMany("Ledgers")
-                    .HasForeignKey("LineItemId")
-                    .OnDelete(DeleteBehavior.ClientNoAction);
-
-                b.HasOne("Accounting.Models.Account", "PostAccount")
-                    .WithMany()
-                    .HasForeignKey("PostAccountId")
-                    .OnDelete(DeleteBehavior.ClientNoAction)
-                    .IsRequired();
-
-                b.HasOne("Accounting.Models.Transaction", "Transaction")
-                    .WithMany("Ledgers")
-                    .HasForeignKey("TransactionId")
-                    .OnDelete(DeleteBehavior.ClientNoAction)
-                    .IsRequired();
-
-                b.HasOne("Accounting.Models.Vat", "Vat")
-                    .WithMany()
-                    .HasForeignKey("VatId")
-                    .OnDelete(DeleteBehavior.ClientNoAction);
-
-                b.Navigation("Currency");
-
-                b.Navigation("Entity");
-
-                b.Navigation("FolioAccount");
-
-                b.Navigation("LineItem");
-
-                b.Navigation("PostAccount");
-
-                b.Navigation("Transaction");
-
-                b.Navigation("Vat");
-            });
-
-        modelBuilder.Entity("Accounting.Models.LineItem", b =>
-            {
-                b.HasOne("Accounting.Models.Account", "Account")
-                    .WithMany()
-                    .HasForeignKey("AccountId")
-                    .OnDelete(DeleteBehavior.ClientNoAction)
-                    .IsRequired();
-
-                b.HasOne("Accounting.Models.Entity", "Entity")
-                    .WithMany()
-                    .HasForeignKey("EntityId")
-                    .OnDelete(DeleteBehavior.ClientNoAction)
-                    .IsRequired();
-
-                b.HasOne("Accounting.Models.Transaction", "Transaction")
-                    .WithMany("LineItems")
-                    .HasForeignKey("TransactionId")
-                    .OnDelete(DeleteBehavior.ClientNoAction);
-
-                b.Navigation("Account");
-
-                b.Navigation("Entity");
-
-                b.Navigation("Transaction");
-            });
-
-        modelBuilder.Entity("Accounting.Models.RecycledObject", b =>
-            {
-                b.HasOne("Accounting.Models.Entity", "Entity")
-                    .WithMany()
-                    .HasForeignKey("EntityId")
-                    .OnDelete(DeleteBehavior.ClientNoAction)
-                    .IsRequired();
-
-                b.Navigation("Entity");
-            });
-
-        modelBuilder.Entity("Accounting.Models.ReportingPeriod", b =>
-            {
-                b.HasOne("Accounting.Models.Entity", "Entity")
-                    .WithMany()
-                    .HasForeignKey("EntityId")
-                    .OnDelete(DeleteBehavior.ClientNoAction)
-                    .IsRequired();
-
-                b.Navigation("Entity");
-            });
-
-        modelBuilder.Entity("Accounting.Models.Transaction", b =>
+        modelBuilder.Entity("Accounting.Models.Entry", b =>
             {
                 b.HasOne("Accounting.Models.Account", "Account")
                     .WithMany()
@@ -1431,7 +1219,173 @@ partial class _20261208125616_InitialCreate
                 b.Navigation("ExchangeRate");
             });
 
-        modelBuilder.Entity("Accounting.Models.Vat", b =>
+        modelBuilder.Entity("Accounting.Models.EntryLine", b =>
+            {
+                b.HasOne("Accounting.Models.Account", "Account")
+                    .WithMany()
+                    .HasForeignKey("AccountId")
+                    .OnDelete(DeleteBehavior.ClientNoAction)
+                    .IsRequired();
+
+                b.HasOne("Accounting.Models.Entity", "Entity")
+                    .WithMany()
+                    .HasForeignKey("EntityId")
+                    .OnDelete(DeleteBehavior.ClientNoAction)
+                    .IsRequired();
+
+                b.HasOne("Accounting.Models.Entry", "Entry")
+                    .WithMany("Lines")
+                    .HasForeignKey("EntryId")
+                    .OnDelete(DeleteBehavior.ClientNoAction);
+
+                b.Navigation("Account");
+
+                b.Navigation("Entity");
+
+                b.Navigation("Entry");
+            });
+
+        modelBuilder.Entity("Accounting.Models.ExchangeRate", b =>
+            {
+                b.HasOne("Accounting.Models.Currency", "Currency")
+                    .WithMany("ExchangeRates")
+                    .HasForeignKey("CurrencyId")
+                    .OnDelete(DeleteBehavior.ClientNoAction)
+                    .IsRequired();
+
+                b.HasOne("Accounting.Models.Entity", "Entity")
+                    .WithMany()
+                    .HasForeignKey("EntityId")
+                    .OnDelete(DeleteBehavior.ClientNoAction)
+                    .IsRequired();
+
+                b.Navigation("Currency");
+
+                b.Navigation("Entity");
+            });
+
+        modelBuilder.Entity("Accounting.Models.Period", b =>
+            {
+                b.HasOne("Accounting.Models.Entity", "Entity")
+                    .WithMany()
+                    .HasForeignKey("EntityId")
+                    .OnDelete(DeleteBehavior.ClientNoAction)
+                    .IsRequired();
+
+                b.Navigation("Entity");
+            });
+
+        modelBuilder.Entity("Accounting.Models.PeriodRate", b =>
+            {
+                b.HasOne("Accounting.Models.Entity", "Entity")
+                    .WithMany()
+                    .HasForeignKey("EntityId")
+                    .OnDelete(DeleteBehavior.ClientNoAction)
+                    .IsRequired();
+
+                b.HasOne("Accounting.Models.ExchangeRate", "ExchangeRate")
+                    .WithMany()
+                    .HasForeignKey("ExchangeRateId")
+                    .OnDelete(DeleteBehavior.ClientNoAction)
+                    .IsRequired();
+
+                b.HasOne("Accounting.Models.Period", "Period")
+                    .WithMany("PeriodRates")
+                    .HasForeignKey("PeriodId")
+                    .OnDelete(DeleteBehavior.ClientNoAction)
+                    .IsRequired();
+
+                b.Navigation("Entity");
+
+                b.Navigation("ExchangeRate");
+
+                b.Navigation("Period");
+            });
+
+        modelBuilder.Entity("Accounting.Models.Posting", b =>
+            {
+                b.HasOne("Accounting.Models.Account", "CounterAccount")
+                    .WithMany()
+                    .HasForeignKey("CounterAccountId")
+                    .OnDelete(DeleteBehavior.ClientNoAction)
+                    .IsRequired();
+
+                b.HasOne("Accounting.Models.Currency", "Currency")
+                    .WithMany()
+                    .HasForeignKey("CurrencyId")
+                    .OnDelete(DeleteBehavior.ClientNoAction)
+                    .IsRequired();
+
+                b.HasOne("Accounting.Models.Entity", "Entity")
+                    .WithMany()
+                    .HasForeignKey("EntityId")
+                    .OnDelete(DeleteBehavior.ClientNoAction)
+                    .IsRequired();
+
+                b.HasOne("Accounting.Models.Entry", "Entry")
+                    .WithMany("Postings")
+                    .HasForeignKey("EntryId")
+                    .OnDelete(DeleteBehavior.ClientNoAction)
+                    .IsRequired();
+
+                b.HasOne("Accounting.Models.EntryLine", "Line")
+                    .WithMany("Postings")
+                    .HasForeignKey("LineId")
+                    .OnDelete(DeleteBehavior.ClientNoAction);
+
+                b.HasOne("Accounting.Models.Account", "PostAccount")
+                    .WithMany()
+                    .HasForeignKey("PostAccountId")
+                    .OnDelete(DeleteBehavior.ClientNoAction)
+                    .IsRequired();
+
+                b.HasOne("Accounting.Models.Tax", "Tax")
+                    .WithMany()
+                    .HasForeignKey("TaxId")
+                    .OnDelete(DeleteBehavior.ClientNoAction);
+
+                b.Navigation("CounterAccount");
+
+                b.Navigation("Currency");
+
+                b.Navigation("Entity");
+
+                b.Navigation("Entry");
+
+                b.Navigation("Line");
+
+                b.Navigation("PostAccount");
+
+                b.Navigation("Tax");
+            });
+
+        modelBuilder.Entity("Accounting.Models.Settlement", b =>
+            {
+                b.HasOne("Accounting.Models.Entity", "Entity")
+                    .WithMany()
+                    .HasForeignKey("EntityId")
+                    .OnDelete(DeleteBehavior.ClientNoAction)
+                    .IsRequired();
+
+                b.HasOne("Accounting.Models.Entry", "Entry")
+                    .WithMany("Settlements")
+                    .HasForeignKey("EntryId")
+                    .OnDelete(DeleteBehavior.ClientNoAction)
+                    .IsRequired();
+
+                b.HasOne("Accounting.Models.Account", "ForexAccount")
+                    .WithMany()
+                    .HasForeignKey("ForexAccountId")
+                    .OnDelete(DeleteBehavior.ClientNoAction);
+
+                b.Navigation("Entity");
+
+                b.Navigation("Entry");
+
+                b.Navigation("ForexAccount");
+            });
+
+        modelBuilder.Entity("Accounting.Models.Tax", b =>
             {
                 b.HasOne("Accounting.Models.Account", "Account")
                     .WithMany()
@@ -1447,6 +1401,52 @@ partial class _20261208125616_InitialCreate
                 b.Navigation("Account");
 
                 b.Navigation("Entity");
+            });
+
+        modelBuilder.Entity("Accounting.Models.Tombstone", b =>
+            {
+                b.HasOne("Accounting.Models.Entity", "Entity")
+                    .WithMany()
+                    .HasForeignKey("EntityId")
+                    .OnDelete(DeleteBehavior.ClientNoAction)
+                    .IsRequired();
+
+                b.Navigation("Entity");
+            });
+
+        modelBuilder.Entity("Accounting.Models.Translation", b =>
+            {
+                b.HasOne("Accounting.Models.Currency", "Currency")
+                    .WithMany()
+                    .HasForeignKey("CurrencyId")
+                    .OnDelete(DeleteBehavior.ClientNoAction)
+                    .IsRequired();
+
+                b.HasOne("Accounting.Models.Entity", "Entity")
+                    .WithMany()
+                    .HasForeignKey("EntityId")
+                    .OnDelete(DeleteBehavior.ClientNoAction)
+                    .IsRequired();
+
+                b.HasOne("Accounting.Models.Entry", "Entry")
+                    .WithMany()
+                    .HasForeignKey("EntryId")
+                    .OnDelete(DeleteBehavior.ClientNoAction)
+                    .IsRequired();
+
+                b.HasOne("Accounting.Models.Period", "Period")
+                    .WithMany("Translations")
+                    .HasForeignKey("PeriodId")
+                    .OnDelete(DeleteBehavior.ClientNoAction)
+                    .IsRequired();
+
+                b.Navigation("Currency");
+
+                b.Navigation("Entity");
+
+                b.Navigation("Entry");
+
+                b.Navigation("Period");
             });
 
         modelBuilder.Entity("Accounting.Models.Account", b =>
@@ -1469,27 +1469,27 @@ partial class _20261208125616_InitialCreate
                 b.Navigation("Daughters");
             });
 
-        modelBuilder.Entity("Accounting.Models.LineItem", b =>
+        modelBuilder.Entity("Accounting.Models.Entry", b =>
             {
-                b.Navigation("AppliedVats");
+                b.Navigation("Lines");
 
-                b.Navigation("Ledgers");
+                b.Navigation("Postings");
+
+                b.Navigation("Settlements");
             });
 
-        modelBuilder.Entity("Accounting.Models.ReportingPeriod", b =>
+        modelBuilder.Entity("Accounting.Models.EntryLine", b =>
             {
-                b.Navigation("ClosingRates");
+                b.Navigation("AppliedTaxes");
 
-                b.Navigation("ClosingTransactions");
+                b.Navigation("Postings");
             });
 
-        modelBuilder.Entity("Accounting.Models.Transaction", b =>
+        modelBuilder.Entity("Accounting.Models.Period", b =>
             {
-                b.Navigation("Assignments");
+                b.Navigation("PeriodRates");
 
-                b.Navigation("Ledgers");
-
-                b.Navigation("LineItems");
+                b.Navigation("Translations");
             });
 #pragma warning restore 612, 618
     }

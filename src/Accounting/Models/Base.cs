@@ -1,4 +1,3 @@
-using Accounting.Interfaces;
 
 namespace Accounting.Models;
 
@@ -18,7 +17,7 @@ public abstract class SoftDeletableModel : AccountingModel
 }
 
 /// <summary>A record that belongs to one entity.</summary>
-public abstract class SegregatedModel : SoftDeletableModel, ISegregatable
+public abstract class SegregatedModel : SoftDeletableModel
 {
     public long EntityId { get; set; }
     public Entity? Entity { get; set; }

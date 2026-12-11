@@ -5,10 +5,10 @@ using Accounting.Services;
 
 namespace Accounting.Support;
 
-/// <summary>A transaction or balance cleared by more than its amount.</summary>
-public sealed record OverClearedFinding(long Id, string ClearedType, decimal Amount, decimal Cleared);
+/// <summary>An entry or balance cleared by more than its amount.</summary>
+public sealed record OverClearedFinding(long Id, string TargetType, decimal Amount, decimal Cleared);
 
-/// <summary>Finds balances and clearances whose stored amounts disagree with the ledger.</summary>
+/// <summary>Finds balances and clearances whose stored amounts disagree with the general ledger.</summary>
 public static class BalanceAudit
 {
     /// <summary>Foreign currency balances saved after they were created.</summary>
@@ -26,45 +26,45 @@ public static class BalanceAudit
         return await query.OrderBy(b => b.Id).ToListAsync(ct);
     }
 
-    /// <summary>Transactions and balances cleared by more than their amount.</summary>
+    /// <summary>Entries and balances cleared by more than their amount.</summary>
     public static async Task<List<OverClearedFinding>> OverClearedAsync(this AccountingDbContext db, Entity? entity = null,
         CancellationToken ct = default)
     {
-        var query = db.Unscoped<Assignment>().AsQueryable();
+        var query = db.Unscoped<Settlement>().AsQueryable();
         if (entity is not null)
         {
             query = query.Where(a => a.EntityId == entity.Id);
         }
 
         var totals = await query
-            .GroupBy(a => new { a.ClearedType, a.ClearedId })
-            .Select(g => new { g.Key.ClearedType, g.Key.ClearedId, Cleared = g.Sum(a => a.Amount) })
+            .GroupBy(a => new { a.TargetType, a.TargetId })
+            .Select(g => new { g.Key.TargetType, g.Key.TargetId, Cleared = g.Sum(a => a.Amount) })
             .ToListAsync(ct);
 
         var findings = new List<OverClearedFinding>();
         foreach (var total in totals)
         {
-            var amount = await ClearedAmountAsync(db, total.ClearedType, total.ClearedId, ct);
+            var amount = await ClearedAmountAsync(db, total.TargetType, total.TargetId, ct);
             if (amount is { } value && Math.Round(total.Cleared, 4) > Math.Round(value, 4))
             {
-                findings.Add(new OverClearedFinding(total.ClearedId, total.ClearedType, value, total.Cleared));
+                findings.Add(new OverClearedFinding(total.TargetId, total.TargetType, value, total.Cleared));
             }
         }
 
         return findings;
     }
 
-    private static async Task<decimal?> ClearedAmountAsync(AccountingDbContext db, string clearedType, long clearedId, CancellationToken ct)
+    private static async Task<decimal?> ClearedAmountAsync(AccountingDbContext db, string clearedType, long targetId, CancellationToken ct)
     {
-        if (clearedType == ClearableType.Balance)
+        if (clearedType == SettlementTarget.Balance)
         {
             var balance = await db.Unscoped<Balance>()
                 .Include(b => b.ExchangeRate)
-                .FirstOrDefaultAsync(b => b.Id == clearedId, ct);
+                .FirstOrDefaultAsync(b => b.Id == targetId, ct);
             return balance?.Amount;
         }
 
-        var transaction = await db.Unscoped<Transaction>().FirstOrDefaultAsync(t => t.Id == clearedId, ct);
-        return transaction is null ? null : await db.GetAmountAsync(transaction, ct);
+        var entry = await db.Unscoped<Entry>().FirstOrDefaultAsync(t => t.Id == targetId, ct);
+        return entry is null ? null : await db.GetAmountAsync(entry, ct);
     }
 }

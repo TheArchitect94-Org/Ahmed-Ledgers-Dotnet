@@ -74,12 +74,12 @@ public class ExchangeRateTests
         db.Remove(rate);
         await db.SaveChangesAsync();
 
-        var recycled = await db.RecycledObjects.SingleAsync();
-        Assert.Equal(rate.Id, recycled.RecyclableId);
-        Assert.Equal(typeof(ExchangeRate).FullName, recycled.RecyclableType);
+        var recycled = await db.Tombstones.SingleAsync();
+        Assert.Equal(rate.Id, recycled.SubjectId);
+        Assert.Equal(typeof(ExchangeRate).FullName, recycled.SubjectType);
 
         Assert.True(await db.RestoreAsync(rate));
-        Assert.Empty(await db.RecycledObjects.ToListAsync());
+        Assert.Empty(await db.Tombstones.ToListAsync());
         Assert.Null(rate.DeletedAt);
 
         // Force delete: the rate is destroyed, and cannot be restored

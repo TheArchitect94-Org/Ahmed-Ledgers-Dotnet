@@ -3,7 +3,7 @@ using Accounting.Data;
 using Accounting.Models;
 using Accounting.Reports;
 using Accounting.Services;
-using Accounting.Transactions;
+using Accounting.Entries;
 
 namespace Accounting.Tests.Feature;
 
@@ -17,23 +17,23 @@ public class AgingScheduleTests
             AccountId = account.Id,
             CurrencyId = h.Currency.Id,
             ExchangeRateId = rate.Id,
-            ReportingPeriodId = h.Period.Id,
-            TransactionDate = DateTime.Now.AddYears(-1),
+            PeriodId = h.Period.Id,
+            EntryDate = DateTime.Now.AddYears(-1),
             Reference = "opening",
-            TransactionType = TransactionType.JN,
-            BalanceType = EntryType.Debit,
+            EntryKind = EntryKind.Journal,
+            BalanceType = Side.Debit,
             BalanceValue = value,
         });
         await h.Db.SaveChangesAsync();
     }
 
-    private static async Task<T> PostAsync<T>(Harness h, T transaction, DateTime date, decimal amount) where T : Transaction
+    private static async Task<T> PostAsync<T>(Harness h, T entry, DateTime date, decimal amount) where T : Entry
     {
-        transaction.TransactionDate = date;
-        transaction.Narration = "transaction";
-        transaction.AddLineItem(Harness.LineItem(await h.AccountAsync(AccountType.OperatingRevenue), amount));
-        await h.Db.PostAsync(transaction);
-        return transaction;
+        entry.EntryDate = date;
+        entry.Narration = "entry";
+        entry.AddLine(Harness.Line(await h.AccountAsync(AccountType.OperatingRevenue), amount));
+        await h.Db.PostAsync(entry);
+        return entry;
     }
 
     [Fact]
@@ -48,9 +48,9 @@ public class AgingScheduleTests
 
         // Current: an invoice of 100 with a credit note of 50 that clears 50 of it
         var endOfYear = new DateTime(DateTime.Now.Year, 12, 31, 23, 59, 59, 999);
-        var invoice = await PostAsync(h, new ClientInvoice { AccountId = account1.Id, Narration = "invoice" }, endOfYear.AddDays(-20), 100m);
+        var invoice = await PostAsync(h, new SalesInvoice { AccountId = account1.Id, Narration = "invoice" }, endOfYear.AddDays(-20), 100m);
         var creditNote = await PostAsync(h, new CreditNote { AccountId = account1.Id, Narration = "credit note" }, endOfYear.AddDays(-20), 50m);
-        h.Db.Assignments.Add(new Assignment { EntityId = h.Entity.Id, TransactionId = creditNote.Id, ClearedId = invoice.Id, ClearedType = ClearableType.Transaction, Amount = 50m });
+        h.Db.Settlements.Add(new Settlement { EntityId = h.Entity.Id, EntryId = creditNote.Id, TargetId = invoice.Id, TargetType = SettlementTarget.Entry, Amount = 50m });
         await h.Db.SaveChangesAsync();
 
         // 91 - 180 days: a journal of 75 debiting the account
@@ -58,11 +58,11 @@ public class AgingScheduleTests
         await PostAsync(h, journal, endOfYear.AddMonths(-5), 75m);
 
         // 31 - 90 days: an invoice of 100 on the second account
-        await PostAsync(h, new ClientInvoice { AccountId = account2.Id, Narration = "invoice" }, endOfYear.AddMonths(-2), 100m);
+        await PostAsync(h, new SalesInvoice { AccountId = account2.Id, Narration = "invoice" }, endOfYear.AddMonths(-2), 100m);
 
         // 181 - 270 days: an invoice of 150, and 271 - 365 days: an invoice of 175
-        await PostAsync(h, new ClientInvoice { AccountId = account2.Id, Narration = "invoice" }, endOfYear.AddMonths(-8), 150m);
-        await PostAsync(h, new ClientInvoice { AccountId = account2.Id, Narration = "invoice" }, endOfYear.AddMonths(-10), 175m);
+        await PostAsync(h, new SalesInvoice { AccountId = account2.Id, Narration = "invoice" }, endOfYear.AddMonths(-8), 150m);
+        await PostAsync(h, new SalesInvoice { AccountId = account2.Id, Narration = "invoice" }, endOfYear.AddMonths(-10), 175m);
 
         var schedule = new AgingSchedule(h.Db, h.Entity, AccountType.Receivable, new DateTime(endOfYear.Year, 12, 31));
         await schedule.GetSectionsAsync();

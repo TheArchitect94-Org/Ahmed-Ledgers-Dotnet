@@ -1,7 +1,7 @@
 using Accounting;
 using Accounting.Models;
 using Accounting.Support;
-using Accounting.Transactions;
+using Accounting.Entries;
 
 namespace Accounting.Tests.Unit;
 
@@ -10,118 +10,118 @@ public class LabelsTests
     private static readonly AccountingOptions Options = new();
 
     [Fact]
-    public void AssignmentLabel()
+    public void SettlementLabel()
     {
-        var assignment = new Assignment
+        var settlement = new Settlement
         {
-            Transaction = new ClientReceipt { TransactionNo = "RC01/0001" },
-            AssignmentDate = new DateTime(2026, 12, 8),
+            Entry = new SalesReceipt { Number = "RC01/0001" },
+            SettlementDate = new DateTime(2026, 12, 8),
         };
 
-        Assert.Equal("Assigning RC01/0001 on 2026-12-08 00:00:00", Labels.Assignment(assignment));
-        Assert.Equal("Assignment: Assigning RC01/0001 on 2026-12-08 00:00:00", Labels.Assignment(assignment, withType: true));
+        Assert.Equal("Assigning RC01/0001 on 2026-12-08 00:00:00", Labels.Settlement(settlement));
+        Assert.Equal("Settlement: Assigning RC01/0001 on 2026-12-08 00:00:00", Labels.Settlement(settlement, withType: true));
     }
 
     [Fact]
-    public void ClosingRateLabel()
+    public void PeriodRateLabel()
     {
-        var closingRate = new ClosingRate
+        var periodRate = new PeriodRate
         {
-            ReportingPeriod = new ReportingPeriod { CalendarYear = 2026 },
+            Period = new Period { CalendarYear = 2026 },
             ExchangeRate = new ExchangeRate { Rate = 1.5m, Currency = new Currency { CurrencyCode = "USD" } },
         };
 
-        Assert.Equal("2026 USD at 1.5", Labels.ClosingRate(closingRate));
-        Assert.Equal("ClosingRate: 2026 USD at 1.5", Labels.ClosingRate(closingRate, withType: true));
+        Assert.Equal("2026 USD at 1.5", Labels.PeriodRate(periodRate));
+        Assert.Equal("PeriodRate: 2026 USD at 1.5", Labels.PeriodRate(periodRate, withType: true));
     }
 
     [Fact]
-    public void ClosingRateLabelWritesWholeRatesWithoutDecimals()
+    public void PeriodRateLabelWritesWholeRatesWithoutDecimals()
     {
-        var closingRate = new ClosingRate
+        var periodRate = new PeriodRate
         {
-            ReportingPeriod = new ReportingPeriod { CalendarYear = 2025 },
+            Period = new Period { CalendarYear = 2025 },
             ExchangeRate = new ExchangeRate { Rate = 1.0000m, Currency = new Currency { CurrencyCode = "EUR" } },
         };
 
-        Assert.Equal("2025 EUR at 1", Labels.ClosingRate(closingRate));
+        Assert.Equal("2025 EUR at 1", Labels.PeriodRate(periodRate));
     }
 
     [Fact]
-    public void ClosingTransactionLabel()
+    public void TranslationLabel()
     {
-        var closingTransaction = new ClosingTransaction
+        var translation = new Translation
         {
-            ReportingPeriod = new ReportingPeriod { CalendarYear = 2026 },
-            Transaction = new ClientInvoice { TransactionNo = "IN01/0001" },
+            Period = new Period { CalendarYear = 2026 },
+            Entry = new SalesInvoice { Number = "IN01/0001" },
         };
 
         Assert.Equal(
-            "2026 Forex Translation Transaction IN01/0001 for 100.00",
-            Labels.ClosingTransaction(Options, closingTransaction, 100m));
+            "2026 Forex Translation Entry IN01/0001 for 100.00",
+            Labels.Translation(Options, translation, 100m));
         Assert.Equal(
-            "ClosingTransaction: 2026 Forex Translation Transaction IN01/0001 for 100.00",
-            Labels.ClosingTransaction(Options, closingTransaction, 100m, withType: true));
+            "Translation: 2026 Forex Translation Entry IN01/0001 for 100.00",
+            Labels.Translation(Options, translation, 100m, withType: true));
     }
 
     [Fact]
-    public void ReportingPeriodLabel()
+    public void PeriodLabel()
     {
-        var period = new ReportingPeriod { CalendarYear = 2026 };
+        var period = new Period { CalendarYear = 2026 };
 
-        Assert.Equal("2026", Labels.ReportingPeriod(period));
-        Assert.Equal("ReportingPeriod: 2026", Labels.ReportingPeriod(period, withType: true));
+        Assert.Equal("2026", Labels.Period(period));
+        Assert.Equal("Period: 2026", Labels.Period(period, withType: true));
     }
 
     [Fact]
-    public void LineItemLabelUsesNetAmount()
-    {
-        var account = new Account { Name = "Sales", AccountType = AccountType.OperatingRevenue };
-        var lineItem = new LineItem { Account = account, AccountId = 1, Amount = 50m, Quantity = 2m };
-
-        Assert.Equal("Sales for 100", Labels.LineItem(Options, lineItem));
-        Assert.Equal("LineItem: Sales for 100", Labels.LineItem(Options, lineItem, withType: true));
-    }
-
-    [Fact]
-    public void LineItemLabelWritesFractionsWithoutTrailingZeros()
+    public void LineLabelUsesNetAmount()
     {
         var account = new Account { Name = "Sales", AccountType = AccountType.OperatingRevenue };
-        var lineItem = new LineItem { Account = account, AccountId = 1, Amount = 6.1725m, Quantity = 1m };
+        var entryLine = new EntryLine { Account = account, AccountId = 1, Amount = 50m, Quantity = 2m };
 
-        Assert.Equal("Sales for 6.1725", Labels.LineItem(Options, lineItem));
+        Assert.Equal("Sales for 100", Labels.EntryLine(Options, entryLine));
+        Assert.Equal("EntryLine: Sales for 100", Labels.EntryLine(Options, entryLine, withType: true));
+    }
+
+    [Fact]
+    public void LineLabelWritesFractionsWithoutTrailingZeros()
+    {
+        var account = new Account { Name = "Sales", AccountType = AccountType.OperatingRevenue };
+        var entryLine = new EntryLine { Account = account, AccountId = 1, Amount = 6.1725m, Quantity = 1m };
+
+        Assert.Equal("Sales for 6.1725", Labels.EntryLine(Options, entryLine));
     }
 
     [Fact]
     public void TypeLabelsOfSeveralTypes()
     {
         Assert.Equal(["Receivable", "Payable"], Labels.AccountTypes(Options, [AccountType.Receivable, AccountType.Payable]));
-        Assert.Equal(["Journal Entry", "Client Invoice"], Labels.TransactionTypes(Options, [TransactionType.JN, TransactionType.IN]));
-        Assert.Equal(["Debit", "Credit"], Labels.BalanceTypes(Options, [EntryType.Debit, EntryType.Credit]));
-        Assert.Equal("Credit", Labels.BalanceType(Options, EntryType.Credit));
+        Assert.Equal(["Journal Entry", "Client Invoice"], Labels.EntryKinds(Options, [EntryKind.Journal, EntryKind.Invoice]));
+        Assert.Equal(["Debit", "Credit"], Labels.BalanceTypes(Options, [Side.Debit, Side.Credit]));
+        Assert.Equal("Credit", Labels.BalanceType(Options, Side.Credit));
     }
 
     [Theory]
-    [InlineData(TransactionType.CS, typeof(CashSale))]
-    [InlineData(TransactionType.IN, typeof(ClientInvoice))]
-    [InlineData(TransactionType.CN, typeof(CreditNote))]
-    [InlineData(TransactionType.RC, typeof(ClientReceipt))]
-    [InlineData(TransactionType.CP, typeof(CashPurchase))]
-    [InlineData(TransactionType.BL, typeof(SupplierBill))]
-    [InlineData(TransactionType.DN, typeof(DebitNote))]
-    [InlineData(TransactionType.PY, typeof(SupplierPayment))]
-    [InlineData(TransactionType.CE, typeof(ContraEntry))]
-    [InlineData(TransactionType.JN, typeof(JournalEntry))]
-    public void TransactionClassOfEachType(TransactionType type, Type expected)
+    [InlineData(EntryKind.CashSale, typeof(CashSale))]
+    [InlineData(EntryKind.Invoice, typeof(SalesInvoice))]
+    [InlineData(EntryKind.CreditNote, typeof(CreditNote))]
+    [InlineData(EntryKind.Receipt, typeof(SalesReceipt))]
+    [InlineData(EntryKind.CashPurchase, typeof(CashPurchase))]
+    [InlineData(EntryKind.Bill, typeof(PurchaseBill))]
+    [InlineData(EntryKind.DebitNote, typeof(DebitNote))]
+    [InlineData(EntryKind.Payment, typeof(PurchasePayment))]
+    [InlineData(EntryKind.Contra, typeof(BankTransfer))]
+    [InlineData(EntryKind.Journal, typeof(JournalEntry))]
+    public void EntryClassOfEachType(EntryKind type, Type expected)
     {
-        Assert.Equal(expected, Labels.TransactionClass(type));
+        Assert.Equal(expected, Labels.EntryClass(type));
     }
 
     [Fact]
-    public void TransactionDateAsAShortDate()
+    public void EntryDateAsAShortDate()
     {
-        var transaction = new JournalEntry { TransactionDate = new DateTime(2026, 12, 8, 14, 30, 0) };
+        var entry = new JournalEntry { EntryDate = new DateTime(2026, 12, 8, 14, 30, 0) };
 
-        Assert.Equal("Dec 8, 2026", transaction.Date);
+        Assert.Equal("Dec 8, 2026", entry.Date);
     }
 }

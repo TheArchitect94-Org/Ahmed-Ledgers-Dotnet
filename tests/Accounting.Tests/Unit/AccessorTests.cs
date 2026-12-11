@@ -8,14 +8,14 @@ public class AccessorTests
     [Fact]
     public void BalanceIsCreditedFollowsItsBalanceType()
     {
-        Assert.True(new Balance { BalanceType = EntryType.Credit }.IsCredited);
-        Assert.False(new Balance { BalanceType = EntryType.Debit }.IsCredited);
+        Assert.True(new Balance { BalanceType = Side.Credit }.IsCredited);
+        Assert.False(new Balance { BalanceType = Side.Debit }.IsCredited);
     }
 
     [Fact]
-    public void BalanceClearedTypeIsTheBalanceRecordType()
+    public void BalanceTargetTypeIsTheBalanceRecordType()
     {
-        Assert.Equal(ClearableType.Balance, new Balance().ClearedType);
+        Assert.Equal(SettlementTarget.Balance, new Balance().TargetType);
     }
 
     [Fact]

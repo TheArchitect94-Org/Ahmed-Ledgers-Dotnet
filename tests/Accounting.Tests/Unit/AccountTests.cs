@@ -4,7 +4,7 @@ using Accounting.Exceptions;
 using Accounting.Models;
 using Accounting.Services;
 using Accounting.Support;
-using Accounting.Transactions;
+using Accounting.Entries;
 using Microsoft.EntityFrameworkCore;
 
 namespace Accounting.Tests.Unit;
@@ -49,8 +49,8 @@ public class AccountTests
         return category;
     }
 
-    private static async Task BalancesAsync(AccountingDbContext db, Account account, ExchangeRate rate, ReportingPeriod period,
-        EntryType type, decimal value, int count)
+    private static async Task BalancesAsync(AccountingDbContext db, Account account, ExchangeRate rate, Period period,
+        Side type, decimal value, int count)
     {
         for (var i = 0; i < count; i++)
         {
@@ -59,8 +59,8 @@ public class AccountTests
                 AccountId = account.Id,
                 CurrencyId = rate.CurrencyId,
                 ExchangeRateId = rate.Id,
-                ReportingPeriodId = period.Id,
-                TransactionDate = DateTime.Now.AddYears(-1).AddMonths(-6),
+                PeriodId = period.Id,
+                EntryDate = DateTime.Now.AddYears(-1).AddMonths(-6),
                 BalanceType = type,
                 BalanceValue = value,
             });
@@ -69,25 +69,25 @@ public class AccountTests
         await db.SaveChangesAsync();
     }
 
-    private static async Task ClosingRateAsync(Harness h, Currency currency, decimal rate)
+    private static async Task PeriodRateAsync(Harness h, Currency currency, decimal rate)
     {
         var exchangeRate = await h.ExchangeRateAsync(rate, currency);
-        h.Db.ClosingRates.Add(new ClosingRate { ReportingPeriodId = h.Period.Id, ExchangeRateId = exchangeRate.Id });
+        h.Db.PeriodRates.Add(new PeriodRate { PeriodId = h.Period.Id, ExchangeRateId = exchangeRate.Id });
         await h.Db.SaveChangesAsync();
     }
 
     private static async Task ReceiptAsync(Harness h, Account receivable, Currency currency, decimal rate)
     {
-        var receipt = new ClientReceipt
+        var receipt = new SalesReceipt
         {
             AccountId = receivable.Id,
-            TransactionDate = DateTime.Now,
+            EntryDate = DateTime.Now,
             Narration = "receipt",
             ExchangeRateId = (await h.ExchangeRateAsync(rate, currency)).Id,
             CurrencyId = currency.Id,
         };
         var bank = await h.AccountAsync(AccountType.Bank, null, currency);
-        receipt.AddLineItem(Harness.LineItem(bank, 100m));
+        receipt.AddLine(Harness.Line(bank, 100m));
         await h.Db.PostAsync(receipt);
     }
 
@@ -187,12 +187,12 @@ public class AccountTests
         db.Remove(account);
         await db.SaveChangesAsync();
 
-        var recycled = await db.RecycledObjects.SingleAsync();
-        Assert.Equal(account.Id, recycled.RecyclableId);
-        Assert.Equal(typeof(Account).FullName, recycled.RecyclableType);
+        var recycled = await db.Tombstones.SingleAsync();
+        Assert.Equal(account.Id, recycled.SubjectId);
+        Assert.Equal(typeof(Account).FullName, recycled.SubjectType);
 
         Assert.True(await db.RestoreAsync(account));
-        Assert.Empty(await db.RecycledObjects.ToListAsync());
+        Assert.Empty(await db.Tombstones.ToListAsync());
         Assert.Null(account.DeletedAt);
 
         // Force delete: the account is destroyed, and cannot be restored
@@ -274,18 +274,18 @@ public class AccountTests
         var reporting = await h.ExchangeRateAsync(1m, h.Currency);
 
         var inventory = await h.AccountAsync(AccountType.Inventory);
-        await BalancesAsync(db, inventory, reporting, h.Period, EntryType.Debit, 50m, 3);
-        await BalancesAsync(db, inventory, reporting, h.Period, EntryType.Credit, 40m, 2);
+        await BalancesAsync(db, inventory, reporting, h.Period, Side.Debit, 50m, 3);
+        await BalancesAsync(db, inventory, reporting, h.Period, Side.Credit, 40m, 2);
         AssertBalances(await db.OpeningBalanceAsync(inventory), (h.Currency.Id, 70m));
 
         var contra = await h.AccountAsync(AccountType.ContraAsset);
         var rate = await h.ExchangeRateAsync(25m);
-        var nextYear = new ReportingPeriod { CalendarYear = DateTime.Now.Year + 1, PeriodCount = 1, EntityId = h.Entity.Id };
-        db.ReportingPeriods.Add(nextYear);
+        var nextYear = new Period { CalendarYear = DateTime.Now.Year + 1, PeriodCount = 1, EntityId = h.Entity.Id };
+        db.Periods.Add(nextYear);
         await db.SaveChangesAsync();
 
-        await BalancesAsync(db, contra, rate, nextYear, EntryType.Debit, 100m, 3);
-        await BalancesAsync(db, contra, rate, nextYear, EntryType.Credit, 80m, 2);
+        await BalancesAsync(db, contra, rate, nextYear, Side.Debit, 100m, 3);
+        await BalancesAsync(db, contra, rate, nextYear, Side.Credit, 80m, 2);
 
         AssertBalances(await db.OpeningBalanceAsync(contra, nextYear.CalendarYear), (h.Currency.Id, 3500m));
         AssertBalances(
@@ -303,37 +303,37 @@ public class AccountTests
 
         for (var i = 0; i < 3; i++)
         {
-            await h.LedgerAsync(receivable, EntryType.Debit, 50m, DateTime.Now);
+            await h.PostingAsync(receivable, Side.Debit, 50m, DateTime.Now);
         }
 
         for (var i = 0; i < 2; i++)
         {
-            await h.LedgerAsync(receivable, EntryType.Credit, 40m, DateTime.Now);
+            await h.PostingAsync(receivable, Side.Credit, 40m, DateTime.Now);
         }
 
         AssertBalances(await db.ClosingBalanceAsync(receivable), (h.Currency.Id, 70m));
 
         var reporting = await h.ExchangeRateAsync(1m, h.Currency);
-        await BalancesAsync(db, receivable, reporting, h.Period, EntryType.Debit, 100m, 1);
+        await BalancesAsync(db, receivable, reporting, h.Period, Side.Debit, 100m, 1);
         AssertBalances(await db.ClosingBalanceAsync(receivable), (h.Currency.Id, 170m));
 
         var foreign = await h.CurrencyAsync("GBX");
         var rate = await h.ExchangeRateAsync(105m, foreign);
         var client = await h.AccountAsync(AccountType.Receivable, null, foreign);
-        var invoice = new ClientInvoice
+        var invoice = new SalesInvoice
         {
             AccountId = client.Id,
-            TransactionDate = DateTime.Now,
+            EntryDate = DateTime.Now,
             Narration = "invoice",
             CurrencyId = rate.CurrencyId,
             ExchangeRateId = rate.Id,
         };
-        var line = Harness.LineItem(await h.AccountAsync(AccountType.OperatingRevenue), 100m);
-        line.AddVat(await h.VatAsync(16m));
-        invoice.AddLineItem(line);
+        var line = Harness.Line(await h.AccountAsync(AccountType.OperatingRevenue), 100m);
+        line.AddTax(await h.TaxAsync(16m));
+        invoice.AddLine(line);
         await db.PostAsync(invoice);
 
-        await BalancesAsync(db, client, rate, h.Period, EntryType.Debit, 100m, 1);
+        await BalancesAsync(db, client, rate, h.Period, Side.Debit, 100m, 1);
 
         AssertBalances(await db.ClosingBalanceAsync(client), (h.Currency.Id, 22680m));
         AssertBalances(
@@ -358,19 +358,19 @@ public class AccountTests
         var category4 = await CategoryAsync(h, AccountType.Control, "Control category");
         var account4 = await AccountInCategoryAsync(h, AccountType.Control, category4);
 
-        await BalancesAsync(db, account1, reporting, h.Period, EntryType.Debit, 50m, 3);
-        await BalancesAsync(db, account1, reporting, h.Period, EntryType.Credit, 40m, 2);
+        await BalancesAsync(db, account1, reporting, h.Period, Side.Debit, 50m, 3);
+        await BalancesAsync(db, account1, reporting, h.Period, Side.Credit, 40m, 2);
 
-        var invoice = new ClientInvoice
+        var invoice = new SalesInvoice
         {
             AccountId = account2.Id,
-            TransactionDate = DateTime.Now,
+            EntryDate = DateTime.Now,
             Narration = "invoice",
             CurrencyId = h.Currency.Id,
         };
-        var line = Harness.LineItem(account3, 100m);
-        line.AddVat(await h.VatAsync(16m, account4));
-        invoice.AddLineItem(line);
+        var line = Harness.Line(account3, 100m);
+        line.AddTax(await h.TaxAsync(16m, account4));
+        invoice.AddLine(line);
         await db.PostAsync(invoice);
 
         var clients = await db.SectionBalancesAsync(h.Entity, new[] { AccountType.Receivable });
@@ -423,18 +423,18 @@ public class AccountTests
     }
 
     [Fact]
-    public async Task HangingTransactions()
+    public async Task HangingEntries()
     {
         await using var h = await Harness.CreateAsync();
         var db = h.Db;
         var account = await h.AccountAsync(AccountType.Receivable);
         var reporting = await h.ExchangeRateAsync(1m, h.Currency);
-        await BalancesAsync(db, account, reporting, h.Period, EntryType.Debit, 100m, 1);
+        await BalancesAsync(db, account, reporting, h.Period, Side.Debit, 100m, 1);
 
         db.Remove(account);
-        var error = await Assert.ThrowsAsync<HangingTransactions>(() => db.SaveChangesAsync());
+        var error = await Assert.ThrowsAsync<HangingEntries>(() => db.SaveChangesAsync());
         Assert.Equal(
-            "Account cannot be deleted because it has existing Transactions/Balances in the current Reporting Period",
+            "Account cannot be deleted because it has existing Entries/Balances in the current Period",
             error.Message);
     }
 
@@ -447,18 +447,18 @@ public class AccountTests
 
         var client = await h.AccountAsync(AccountType.Receivable);
         var client2 = await h.AccountAsync(AccountType.Receivable);
-        await BalancesAsync(db, client, reporting, h.Period, EntryType.Debit, 100m, 1);
-        await BalancesAsync(db, client2, reporting, h.Period, EntryType.Debit, 25m, 1);
+        await BalancesAsync(db, client, reporting, h.Period, Side.Debit, 100m, 1);
+        await BalancesAsync(db, client2, reporting, h.Period, Side.Debit, 25m, 1);
 
         Assert.Equal(0m, (await db.SectionBalancesAsync(h.Entity, new[] { AccountType.Receivable })).SectionMovement);
         Assert.Equal(0m, (await db.SectionBalancesAsync(h.Entity, new[] { AccountType.Control })).SectionMovement);
 
         var revenue = await h.AccountAsync(AccountType.OperatingRevenue);
-        var vat = await h.AccountAsync(AccountType.Control);
-        var invoice = new ClientInvoice { AccountId = client.Id, TransactionDate = DateTime.Now, Narration = "invoice", CurrencyId = h.Currency.Id };
-        var line = Harness.LineItem(revenue, 100m);
-        line.AddVat(await h.VatAsync(16m, vat));
-        invoice.AddLineItem(line);
+        var tax = await h.AccountAsync(AccountType.Control);
+        var invoice = new SalesInvoice { AccountId = client.Id, EntryDate = DateTime.Now, Narration = "invoice", CurrencyId = h.Currency.Id };
+        var line = Harness.Line(revenue, 100m);
+        line.AddTax(await h.TaxAsync(16m, tax));
+        invoice.AddLine(line);
         await db.PostAsync(invoice);
 
         Assert.Equal(-116m, (await db.SectionBalancesAsync(h.Entity, new[] { AccountType.Receivable })).SectionMovement);
@@ -466,16 +466,16 @@ public class AccountTests
 
         var supplier = await h.AccountAsync(AccountType.Payable);
         var asset = await h.AccountAsync(AccountType.NonCurrentAsset);
-        await BalancesAsync(db, supplier, reporting, h.Period, EntryType.Credit, 50m, 1);
-        await BalancesAsync(db, asset, reporting, h.Period, EntryType.Debit, 50m, 1);
+        await BalancesAsync(db, supplier, reporting, h.Period, Side.Credit, 50m, 1);
+        await BalancesAsync(db, asset, reporting, h.Period, Side.Debit, 50m, 1);
 
         Assert.Equal(0m, (await db.SectionBalancesAsync(h.Entity, new[] { AccountType.Payable })).SectionMovement);
         Assert.Equal(0m, (await db.SectionBalancesAsync(h.Entity, new[] { AccountType.NonCurrentAsset })).SectionMovement);
 
-        var bill = new SupplierBill { AccountId = supplier.Id, TransactionDate = DateTime.Now, Narration = "bill", CurrencyId = h.Currency.Id };
-        var billLine = Harness.LineItem(asset, 50m);
-        billLine.AddVat(await h.VatAsync(16m));
-        bill.AddLineItem(billLine);
+        var bill = new PurchaseBill { AccountId = supplier.Id, EntryDate = DateTime.Now, Narration = "bill", CurrencyId = h.Currency.Id };
+        var billLine = Harness.Line(asset, 50m);
+        billLine.AddTax(await h.TaxAsync(16m));
+        bill.AddLine(billLine);
         await db.PostAsync(bill);
 
         Assert.Equal(58m, (await db.SectionBalancesAsync(h.Entity, new[] { AccountType.Payable })).SectionMovement);
@@ -502,7 +502,7 @@ public class AccountTests
     }
 
     [Fact]
-    public async Task AccountsTransactions()
+    public async Task AccountsEntries()
     {
         await using var h = await Harness.CreateAsync();
         var db = h.Db;
@@ -511,58 +511,58 @@ public class AccountTests
         var account3 = await h.AccountAsync(AccountType.OperatingRevenue);
         var account4 = await h.AccountAsync(AccountType.Control);
 
-        var invoice = new ClientInvoice { AccountId = account2.Id, TransactionDate = DateTime.Now, Narration = "invoice", CurrencyId = h.Currency.Id };
-        var line = Harness.LineItem(account3, 100m);
-        line.AddVat(await h.VatAsync(16m, account4));
-        invoice.AddLineItem(line);
+        var invoice = new SalesInvoice { AccountId = account2.Id, EntryDate = DateTime.Now, Narration = "invoice", CurrencyId = h.Currency.Id };
+        var line = Harness.Line(account3, 100m);
+        line.AddTax(await h.TaxAsync(16m, account4));
+        invoice.AddLine(line);
         await db.PostAsync(invoice);
 
-        var clientTransactions = await db.GetTransactionsAsync(account2);
-        var first = clientTransactions.Transactions[0];
-        Assert.Equal(invoice.Id, first.Transaction.Id);
-        Assert.Equal(invoice.TransactionNo, first.Transaction.TransactionNo);
-        Assert.Equal("Client Invoice", Labels.TransactionType(h.Options, first.Transaction.TransactionType));
+        var clientEntries = await db.GetEntriesAsync(account2);
+        var first = clientEntries.Entries[0];
+        Assert.Equal(invoice.Id, first.Entry.Id);
+        Assert.Equal(invoice.Number, first.Entry.Number);
+        Assert.Equal("Client Invoice", Labels.EntryKind(h.Options, first.Entry.EntryKind));
         Assert.Equal(116m, first.Amount);
-        Assert.Equal(116m, clientTransactions.Total);
+        Assert.Equal(116m, clientEntries.Total);
 
-        var incomeTransactions = await db.GetTransactionsAsync(account3);
-        Assert.Equal(invoice.Id, incomeTransactions.Transactions[0].Transaction.Id);
-        Assert.Equal(invoice.TransactionNo, incomeTransactions.Transactions[0].Transaction.TransactionNo);
-        Assert.Equal("Client Invoice", Labels.TransactionType(h.Options, incomeTransactions.Transactions[0].Transaction.TransactionType));
-        Assert.Equal(100m, incomeTransactions.Transactions[0].Amount);
-        Assert.Equal(100m, incomeTransactions.Total);
+        var incomeEntries = await db.GetEntriesAsync(account3);
+        Assert.Equal(invoice.Id, incomeEntries.Entries[0].Entry.Id);
+        Assert.Equal(invoice.Number, incomeEntries.Entries[0].Entry.Number);
+        Assert.Equal("Client Invoice", Labels.EntryKind(h.Options, incomeEntries.Entries[0].Entry.EntryKind));
+        Assert.Equal(100m, incomeEntries.Entries[0].Amount);
+        Assert.Equal(100m, incomeEntries.Total);
 
-        var vatTransactions = await db.GetTransactionsAsync(account4);
-        Assert.Equal(invoice.Id, vatTransactions.Transactions[0].Transaction.Id);
-        Assert.Equal(invoice.TransactionNo, vatTransactions.Transactions[0].Transaction.TransactionNo);
-        Assert.Equal("Client Invoice", Labels.TransactionType(h.Options, vatTransactions.Transactions[0].Transaction.TransactionType));
-        Assert.Equal(16m, vatTransactions.Transactions[0].Amount);
-        Assert.Equal(16m, vatTransactions.Total);
+        var taxEntries = await db.GetEntriesAsync(account4);
+        Assert.Equal(invoice.Id, taxEntries.Entries[0].Entry.Id);
+        Assert.Equal(invoice.Number, taxEntries.Entries[0].Entry.Number);
+        Assert.Equal("Client Invoice", Labels.EntryKind(h.Options, taxEntries.Entries[0].Entry.EntryKind));
+        Assert.Equal(16m, taxEntries.Entries[0].Amount);
+        Assert.Equal(16m, taxEntries.Total);
 
         // Nothing is dated after the start of the window
-        var later = await db.GetTransactionsAsync(account2, startDate: DateTime.Today.AddDays(14));
+        var later = await db.GetEntriesAsync(account2, startDate: DateTime.Today.AddDays(14));
         Assert.Equal(0m, later.Total);
-        Assert.Empty(later.Transactions);
+        Assert.Empty(later.Entries);
 
         var splitDate = DateTime.Today.AddDays(21);
-        if (!await db.ReportingPeriods.AnyAsync(p => p.CalendarYear == splitDate.Year))
+        if (!await db.Periods.AnyAsync(p => p.CalendarYear == splitDate.Year))
         {
-            db.ReportingPeriods.Add(new ReportingPeriod { CalendarYear = splitDate.Year, PeriodCount = 1, EntityId = h.Entity.Id });
+            db.Periods.Add(new Period { CalendarYear = splitDate.Year, PeriodCount = 1, EntityId = h.Entity.Id });
             await db.SaveChangesAsync();
         }
 
         var account5 = await h.AccountAsync(AccountType.OperatingRevenue);
         var account6 = await h.AccountAsync(AccountType.Control);
-        var journal = new JournalEntry { AccountId = account1.Id, TransactionDate = splitDate, Narration = "journal" };
-        journal.AddLineItem(Harness.LineItem(account5, 125m));
-        journal.AddLineItem(Harness.LineItem(account6, 70m));
+        var journal = new JournalEntry { AccountId = account1.Id, EntryDate = splitDate, Narration = "journal" };
+        journal.AddLine(Harness.Line(account5, 125m));
+        journal.AddLine(Harness.Line(account6, 70m));
         await db.PostAsync(journal);
 
         var startDate = DateTime.Today.AddDays(14);
         var endDate = DateTime.Today.AddDays(28);
-        Assert.Equal(-195m, (await db.GetTransactionsAsync(account1, startDate, endDate)).Total);
-        Assert.Equal(-125m, (await db.GetTransactionsAsync(account5, startDate, endDate)).Total);
-        Assert.Equal(-70m, (await db.GetTransactionsAsync(account6, startDate, endDate)).Total);
+        Assert.Equal(-195m, (await db.GetEntriesAsync(account1, startDate, endDate)).Total);
+        Assert.Equal(-125m, (await db.GetEntriesAsync(account5, startDate, endDate)).Total);
+        Assert.Equal(-70m, (await db.GetEntriesAsync(account6, startDate, endDate)).Total);
     }
 
     [Fact]
@@ -577,12 +577,12 @@ public class AccountTests
         var account3 = await h.AccountAsync(AccountType.Equity);
         var account4 = await h.AccountAsync(AccountType.Payable);
 
-        await BalancesAsync(db, account1, reporting, h.Period, EntryType.Debit, 50m, 3);
-        await BalancesAsync(db, account1, reporting, h.Period, EntryType.Credit, 40m, 2);
-        await BalancesAsync(db, account2, reporting, h.Period, EntryType.Debit, 10m, 2);
-        await BalancesAsync(db, account3, reporting, h.Period, EntryType.Credit, 10m, 5);
-        await BalancesAsync(db, account4, reporting, h.Period, EntryType.Credit, 10m, 6);
-        await BalancesAsync(db, account4, reporting, h.Period, EntryType.Debit, 10m, 2);
+        await BalancesAsync(db, account1, reporting, h.Period, Side.Debit, 50m, 3);
+        await BalancesAsync(db, account1, reporting, h.Period, Side.Credit, 40m, 2);
+        await BalancesAsync(db, account2, reporting, h.Period, Side.Debit, 10m, 2);
+        await BalancesAsync(db, account3, reporting, h.Period, Side.Credit, 10m, 5);
+        await BalancesAsync(db, account4, reporting, h.Period, Side.Credit, 10m, 6);
+        await BalancesAsync(db, account4, reporting, h.Period, Side.Debit, 10m, 2);
 
         var openingBalances = await db.OpeningBalancesAsync(h.Entity, DateTime.Now.Year);
         Assert.Equal(0m, openingBalances.Debit + openingBalances.Credit);
@@ -601,12 +601,12 @@ public class AccountTests
         var client2 = await h.AccountAsync(AccountType.Receivable);
         var revenue = await h.AccountAsync(AccountType.OperatingRevenue);
 
-        var invoice = new ClientInvoice { AccountId = client.Id, TransactionDate = DateTime.Now, Narration = "invoice", CurrencyId = h.Currency.Id };
-        invoice.AddLineItem(Harness.LineItem(revenue, 100m));
+        var invoice = new SalesInvoice { AccountId = client.Id, EntryDate = DateTime.Now, Narration = "invoice", CurrencyId = h.Currency.Id };
+        invoice.AddLine(Harness.Line(revenue, 100m));
         await db.PostAsync(invoice);
 
-        var invoice2 = new ClientInvoice { AccountId = client2.Id, TransactionDate = DateTime.Now, Narration = "invoice", CurrencyId = h.Currency.Id };
-        invoice2.AddLineItem(Harness.LineItem(revenue, 100m));
+        var invoice2 = new SalesInvoice { AccountId = client2.Id, EntryDate = DateTime.Now, Narration = "invoice", CurrencyId = h.Currency.Id };
+        invoice2.AddLine(Harness.Line(revenue, 100m));
         await db.PostAsync(invoice2);
 
         var section = await db.SectionBalancesAsync(h.Entity, new[] { AccountType.Receivable });
@@ -622,7 +622,7 @@ public class AccountTests
         var db = h.Db;
         var forex = await h.AccountAsync(AccountType.Equity);
         var currency1 = await h.CurrencyAsync("EUR");
-        await ClosingRateAsync(h, currency1, 1m);
+        await PeriodRateAsync(h, currency1, 1m);
 
         var account1 = await h.AccountAsync(AccountType.Receivable, null, currency1);
         await ReceiptAsync(h, account1, currency1, 110m);
@@ -631,22 +631,22 @@ public class AccountTests
         await db.PrepareBalancesTranslationAsync(Harness.AdjustingCopy(h.Period), forex.Id);
         Assert.True(await db.IsClosedAsync(account1));
 
-        var differentYear = new ReportingPeriod { CalendarYear = h.Period.CalendarYear - 1, PeriodCount = 1, EntityId = h.Entity.Id };
-        db.ReportingPeriods.Add(differentYear);
+        var differentYear = new Period { CalendarYear = h.Period.CalendarYear - 1, PeriodCount = 1, EntityId = h.Entity.Id };
+        db.Periods.Add(differentYear);
         await db.SaveChangesAsync();
         Assert.False(await db.IsClosedAsync(account1, differentYear.CalendarYear));
     }
 
     [Fact]
-    public async Task AccountClosingTransactions()
+    public async Task AccountTranslations()
     {
         await using var h = await Harness.CreateAsync();
         var db = h.Db;
         var forex = await h.AccountAsync(AccountType.Equity);
         var currency1 = await h.CurrencyAsync("EUR");
         var currency2 = await h.CurrencyAsync("USD");
-        await ClosingRateAsync(h, currency1, 100m);
-        await ClosingRateAsync(h, currency2, 100m);
+        await PeriodRateAsync(h, currency1, 100m);
+        await PeriodRateAsync(h, currency2, 100m);
 
         var account = await h.AccountAsync(AccountType.Receivable, null, currency1);
         await ReceiptAsync(h, account, currency1, 110m);
@@ -655,18 +655,18 @@ public class AccountTests
         Assert.False(await db.IsClosedAsync(account));
         await db.PrepareBalancesTranslationAsync(Harness.AdjustingCopy(h.Period), forex.Id);
 
-        var transactions = (await db.ClosingTransactionsAsync(account)).Transactions;
+        var entries = (await db.TranslationsAsync(account)).Entries;
         Assert.True(await db.IsClosedAsync(account));
 
         var year = h.Period.CalendarYear;
-        Assert.Equal(account.Id, transactions[0].Transaction.AccountId);
-        Assert.True(transactions[0].Transaction.Credited);
-        Assert.Equal($"{currency1.CurrencyCode} {year} Forex Balance Translation", transactions[0].Transaction.Narration);
-        Assert.Equal(0m, transactions[0].Amount);
+        Assert.Equal(account.Id, entries[0].Entry.AccountId);
+        Assert.True(entries[0].Entry.Credited);
+        Assert.Equal($"{currency1.CurrencyCode} {year} Forex Balance Translation", entries[0].Entry.Narration);
+        Assert.Equal(0m, entries[0].Amount);
 
-        Assert.Equal(account.Id, transactions[1].Transaction.AccountId);
-        Assert.False(transactions[1].Transaction.Credited);
-        Assert.Equal($"{currency2.CurrencyCode} {year} Forex Balance Translation", transactions[1].Transaction.Narration);
-        Assert.Equal(0m, transactions[1].Amount);
+        Assert.Equal(account.Id, entries[1].Entry.AccountId);
+        Assert.False(entries[1].Entry.Credited);
+        Assert.Equal($"{currency2.CurrencyCode} {year} Forex Balance Translation", entries[1].Entry.Narration);
+        Assert.Equal(0m, entries[1].Amount);
     }
 }

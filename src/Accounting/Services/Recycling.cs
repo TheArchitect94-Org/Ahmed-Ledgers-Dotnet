@@ -19,8 +19,8 @@ public static class Recycling
         if (db.CurrentUserId is not null)
         {
             var typeName = model.GetType().FullName;
-            var recycled = await db.RecycledObjects
-                .Where(r => r.RecyclableId == model.Id && r.RecyclableType == typeName)
+            var recycled = await db.Tombstones
+                .Where(r => r.SubjectId == model.Id && r.SubjectType == typeName)
                 .OrderByDescending(r => r.Id)
                 .FirstOrDefaultAsync(ct);
             if (recycled is not null)
@@ -30,7 +30,7 @@ public static class Recycling
         }
 
         model.DeletedAt = null;
-        model.UpdatedAt = Periods.ToSecond(DateTime.Now);
+        model.UpdatedAt = PeriodMath.ToSecond(DateTime.Now);
         await db.SaveChangesAsync(ct);
         return true;
     }
@@ -38,7 +38,7 @@ public static class Recycling
     /// <summary>Force deletes a record: it is marked destroyed, and then soft deleted without being recycled.</summary>
     public static async Task ForceDeleteAsync(this AccountingDbContext db, SoftDeletableModel model, CancellationToken ct = default)
     {
-        model.DestroyedAt = Periods.ToSecond(DateTime.Now);
+        model.DestroyedAt = PeriodMath.ToSecond(DateTime.Now);
         db.Remove(model);
         await db.SaveChangesAsync(ct);
     }

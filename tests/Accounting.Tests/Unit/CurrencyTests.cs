@@ -71,12 +71,12 @@ public class CurrencyTests
         db.Remove(currency);
         await db.SaveChangesAsync();
 
-        var recycled = await db.RecycledObjects.SingleAsync();
-        Assert.Equal(currency.Id, recycled.RecyclableId);
-        Assert.Equal(typeof(Currency).FullName, recycled.RecyclableType);
+        var recycled = await db.Tombstones.SingleAsync();
+        Assert.Equal(currency.Id, recycled.SubjectId);
+        Assert.Equal(typeof(Currency).FullName, recycled.SubjectType);
 
         Assert.True(await db.RestoreAsync(currency));
-        Assert.Empty(await db.RecycledObjects.ToListAsync());
+        Assert.Empty(await db.Tombstones.ToListAsync());
         Assert.Null(currency.DeletedAt);
 
         // Force delete: the currency is destroyed, and cannot be restored. The reporting currency remains.

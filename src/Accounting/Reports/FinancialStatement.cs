@@ -33,16 +33,16 @@ public abstract class FinancialStatement
     /// <summary>The key of an account type in the statement maps.</summary>
     public static string Key(AccountType type) => ModelConfiguration.ToUpperSnake(type.ToString());
 
-    /// <summary>The reporting period of the statement's end date, found by <c>GetSectionsAsync</c>.</summary>
-    public ReportingPeriod? ReportingPeriod { get; protected set; }
+    /// <summary>The period of the statement's end date, found by <c>GetSectionsAsync</c>.</summary>
+    public Period? Period { get; protected set; }
 
-    /// <summary>Finds the reporting period that contains the date, without creating one.</summary>
-    protected async Task LoadReportingPeriodAsync(DateTime date, CancellationToken ct)
+    /// <summary>Finds the period that contains the date, without creating one.</summary>
+    protected async Task LoadPeriodAsync(DateTime date, CancellationToken ct)
     {
-        var year = Periods.Year(date, Entity.YearStart);
-        ReportingPeriod = await Db.Unscoped<ReportingPeriod>()
+        var year = PeriodMath.Year(date, Entity.YearStart);
+        Period = await Db.Unscoped<Period>()
             .FirstOrDefaultAsync(p => p.EntityId == Entity.Id && p.CalendarYear == year, ct)
-            ?? throw new MissingReportingPeriod(Entity.Name, year);
+            ?? throw new MissingPeriod(Entity.Name, year);
     }
 
     /// <summary>Adds a non-zero closing balance to the debit or credit total, by its sign.</summary>

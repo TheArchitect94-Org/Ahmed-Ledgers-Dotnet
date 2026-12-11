@@ -3,7 +3,7 @@ using Accounting.Data;
 using Accounting.Exceptions;
 using Accounting.Models;
 using Accounting.Support;
-using Accounting.Transactions;
+using Accounting.Entries;
 using Microsoft.EntityFrameworkCore;
 
 namespace Accounting.Tests.Unit;
@@ -11,13 +11,13 @@ namespace Accounting.Tests.Unit;
 public class AccountBalanceTests
 {
     private static Balance Opening(Account account, long exchangeRateId, long currencyId, decimal value,
-        EntryType type = EntryType.Debit, TransactionType transactionType = TransactionType.JN) => new()
+        Side type = Side.Debit, EntryKind entryKind = EntryKind.Journal) => new()
     {
         AccountId = account.Id,
         ExchangeRateId = exchangeRateId,
         CurrencyId = currencyId,
-        TransactionType = transactionType,
-        TransactionDate = DateTime.Now.AddYears(-1).AddMonths(-6),
+        EntryKind = entryKind,
+        EntryDate = DateTime.Now.AddYears(-1).AddMonths(-6),
         Reference = "opening",
         BalanceType = type,
         BalanceValue = value,
@@ -52,15 +52,15 @@ public class AccountBalanceTests
         var loaded = await db.Balances
             .Include(b => b.Account)
             .Include(b => b.ExchangeRate)
-            .Include(b => b.ReportingPeriod)
+            .Include(b => b.Period)
             .FirstAsync(b => b.Id == balance.Id);
         var year = DateTime.Now.Year;
         Assert.Equal(account.Name, loaded.Account!.Name);
         Assert.Equal(exchangeRate.Rate, loaded.ExchangeRate!.Rate);
-        Assert.Equal(year, loaded.ReportingPeriod!.CalendarYear);
-        Assert.Equal($"{account.Id}EUR{year}", loaded.TransactionNo);
-        Assert.Equal($"Debit Balance: {account.Name} for year {year}", Labels.Balance(db.AccountingOptions, loaded.Account, year, EntryType.Debit, true));
-        Assert.Equal($"{account.Name} for year {year}", Labels.Balance(db.AccountingOptions, loaded.Account, year, EntryType.Debit));
+        Assert.Equal(year, loaded.Period!.CalendarYear);
+        Assert.Equal($"{account.Id}EUR{year}", loaded.Number);
+        Assert.Equal($"Debit Balance: {account.Name} for year {year}", Labels.Balance(db.AccountingOptions, loaded.Account, year, Side.Debit, true));
+        Assert.Equal($"{account.Name} for year {year}", Labels.Balance(db.AccountingOptions, loaded.Account, year, Side.Debit));
         Assert.Equal("Debit", db.AccountingOptions.BalanceNames[loaded.BalanceType]);
     }
 
@@ -81,7 +81,7 @@ public class AccountBalanceTests
         await db.SaveChangesAsync();
 
         var loaded = await db.Balances.Include(b => b.ExchangeRate).FirstAsync(b => b.Id == balance.Id);
-        Assert.Equal($"{account.Id}USD{DateTime.Now.Year}", loaded.TransactionNo);
+        Assert.Equal($"{account.Id}USD{DateTime.Now.Year}", loaded.Number);
         Assert.Equal(50m, loaded.Amount);
     }
 
@@ -113,7 +113,7 @@ public class AccountBalanceTests
                 AccountId = account.Id,
                 CurrencyId = currency.Id,
                 ExchangeRateId = rate.Id,
-                TransactionDate = DateTime.Now.AddYears(-2),
+                EntryDate = DateTime.Now.AddYears(-2),
                 Reference = "opening",
                 BalanceValue = 10m,
             });
@@ -146,7 +146,7 @@ public class AccountBalanceTests
         await db.SaveChangesAsync();
 
         // Recycling only functions when a user is signed in
-        var recycled = await db.RecycledObjects.FirstOrDefaultAsync();
+        var recycled = await db.Tombstones.FirstOrDefaultAsync();
         if (loggedOut)
         {
             Assert.Null(recycled);
@@ -154,8 +154,8 @@ public class AccountBalanceTests
         }
 
         Assert.NotNull(recycled);
-        Assert.Equal(balance.Id, recycled.RecyclableId);
-        Assert.Equal(typeof(Balance).FullName, recycled.RecyclableType);
+        Assert.Equal(balance.Id, recycled.SubjectId);
+        Assert.Equal(typeof(Balance).FullName, recycled.SubjectType);
     }
 
     [Theory]
@@ -167,7 +167,7 @@ public class AccountBalanceTests
         var db = Context(h, loggedOut);
         var account = await h.AccountAsync(AccountType.OperatingRevenue);
         var rate = await h.ExchangeRateAsync(1m);
-        var balance = Opening(account, rate.Id, rate.CurrencyId, 100m, EntryType.Credit);
+        var balance = Opening(account, rate.Id, rate.CurrencyId, 100m, Side.Credit);
         NameEntity(balance, loggedOut, h);
         db.Balances.Add(balance);
 
@@ -178,18 +178,18 @@ public class AccountBalanceTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task InvalidBalanceTransaction(bool loggedOut)
+    public async Task InvalidBalanceEntry(bool loggedOut)
     {
         await using var h = await Harness.CreateAsync();
         var db = Context(h, loggedOut);
         var account = await h.AccountAsync(AccountType.Receivable);
         var rate = await h.ExchangeRateAsync(1m);
-        var balance = Opening(account, rate.Id, rate.CurrencyId, 100m, EntryType.Credit, TransactionType.CN);
+        var balance = Opening(account, rate.Id, rate.CurrencyId, 100m, Side.Credit, EntryKind.CreditNote);
         NameEntity(balance, loggedOut, h);
         db.Balances.Add(balance);
 
-        var ex = await Assert.ThrowsAsync<InvalidBalanceTransaction>(() => db.SaveChangesAsync());
-        Assert.Equal("Opening Balance Transaction must be one of: Client Invoice, Supplier Bill, Journal Entry", ex.Message);
+        var ex = await Assert.ThrowsAsync<InvalidBalanceEntry>(() => db.SaveChangesAsync());
+        Assert.Equal("Opening Balance Entry must be one of: Client Invoice, Supplier Bill, Journal Entry", ex.Message);
     }
 
     [Theory]
@@ -201,7 +201,7 @@ public class AccountBalanceTests
         var db = Context(h, loggedOut);
         var account = await h.AccountAsync(AccountType.Receivable);
         var rate = await h.ExchangeRateAsync(1m);
-        var balance = Opening(account, rate.Id, rate.CurrencyId, 100m, (EntryType)99);
+        var balance = Opening(account, rate.Id, rate.CurrencyId, 100m, (Side)99);
         NameEntity(balance, loggedOut, h);
         db.Balances.Add(balance);
 
@@ -218,7 +218,7 @@ public class AccountBalanceTests
         var db = Context(h, loggedOut);
         var account = await h.AccountAsync(AccountType.Receivable);
         var rate = await h.ExchangeRateAsync(1m);
-        var balance = Opening(account, rate.Id, rate.CurrencyId, -100m, EntryType.Credit);
+        var balance = Opening(account, rate.Id, rate.CurrencyId, -100m, Side.Credit);
         NameEntity(balance, loggedOut, h);
         db.Balances.Add(balance);
 
@@ -241,7 +241,7 @@ public class AccountBalanceTests
             AccountId = account.Id,
             ExchangeRateId = rate.Id,
             CurrencyId = rate.CurrencyId,
-            TransactionDate = DateTime.Now,
+            EntryDate = DateTime.Now,
             Reference = "mid-year",
             BalanceValue = 100m,
         });
@@ -254,13 +254,13 @@ public class AccountBalanceTests
             AccountId = account.Id,
             ExchangeRateId = rate.Id,
             CurrencyId = rate.CurrencyId,
-            TransactionDate = DateTime.Now,
+            EntryDate = DateTime.Now,
             Reference = "too late",
             BalanceValue = 100m,
         });
 
         var ex = await Assert.ThrowsAsync<InvalidBalanceDate>(() => h.Db.SaveChangesAsync());
-        Assert.Equal("Transaction date must be earlier than the first day of the Balance's Reporting Period", ex.Message);
+        Assert.Equal("Entry date must be earlier than the first day of the Balance's Period", ex.Message);
     }
 
     [Fact]

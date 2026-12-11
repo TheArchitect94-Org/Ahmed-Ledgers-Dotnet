@@ -44,7 +44,7 @@ public sealed class IncomeStatement : FinancialStatement
     /// <summary>Loads the balances of the statement's sections, and works out its results.</summary>
     public async Task GetSectionsAsync(CancellationToken ct = default)
     {
-        await LoadReportingPeriodAsync(EndDate, ct);
+        await LoadPeriodAsync(EndDate, ct);
         Debit = 0m;
         Credit = 0m;
         Balances.Clear();
@@ -97,7 +97,7 @@ public sealed class IncomeStatement : FinancialStatement
     /// <summary>The account types of the income statement: the account types of all its revenue and expense sections.</summary>
     public static IEnumerable<AccountType> AccountTypes(AccountingOptions options) => TypesOf(options, Sections);
 
-    /// <summary>The results of a calendar month of an entity's ledgers, keyed by the section and result names.</summary>
+    /// <summary>The results of a calendar month of an entity's postings, keyed by the section and result names.</summary>
     public static async Task<Dictionary<string, decimal>> GetResultsAsync(AccountingDbContext db, Entity entity, int month, int year,
         CancellationToken ct = default)
     {
@@ -126,16 +126,16 @@ public sealed class IncomeStatement : FinancialStatement
         DateTime start, DateTime end, CancellationToken ct)
     {
         var typeArray = types.ToArray();
-        var last = Periods.EndOfDay(end);
+        var last = PeriodMath.EndOfDay(end);
 
-        var totals = await db.Unscoped<Ledger>()
+        var totals = await db.Unscoped<Posting>()
             .Where(l => l.PostAccount!.EntityId == entity.Id
                         && typeArray.Contains(l.PostAccount!.AccountType)
                         && l.PostingDate >= start && l.PostingDate <= last)
-            .GroupBy(l => l.EntryType)
+            .GroupBy(l => l.Side)
             .Select(g => new { Type = g.Key, Amount = g.Sum(l => l.Amount) })
             .ToListAsync(ct);
 
-        return totals.Sum(t => t.Type == EntryType.Debit ? t.Amount : -t.Amount);
+        return totals.Sum(t => t.Type == Side.Debit ? t.Amount : -t.Amount);
     }
 }

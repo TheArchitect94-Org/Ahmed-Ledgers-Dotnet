@@ -11,13 +11,13 @@ public sealed class AccountingOptions
     /// <summary>Decimal places of an exchange rate (config: forex_scale).</summary>
     public int ForexScale { get; set; } = 4;
 
-    /// <summary>Hash algorithm for ledger integrity hashes.</summary>
+    /// <summary>Hash algorithm for posting integrity hashes.</summary>
     public HashAlgorithmName HashingAlgorithm { get; set; } = HashAlgorithmName.SHA256;
 
-    /// <summary>Seed for the first ledger hash in the chain.</summary>
+    /// <summary>Seed for the first posting hash in the chain.</summary>
     public string? HashSeed { get; set; }
 
-    /// <summary>Account types whose accounts reject transactions and balances in another currency.</summary>
+    /// <summary>Account types whose accounts reject entries and balances in another currency.</summary>
     public List<AccountType> SingleCurrency { get; set; } = [AccountType.Bank];
 
     /// <summary>Default account code base per account type (config: account_codes).</summary>
@@ -66,19 +66,19 @@ public sealed class AccountingOptions
         [AccountType.OtherExpense] = "Other Expense",
     };
 
-    /// <summary>Labels of transaction types (config: transactions).</summary>
-    public Dictionary<TransactionType, string> TransactionNames { get; set; } = new()
+    /// <summary>Labels of entry kinds (config: entries).</summary>
+    public Dictionary<EntryKind, string> EntryNames { get; set; } = new()
     {
-        [TransactionType.CS] = "Cash Sale",
-        [TransactionType.IN] = "Client Invoice",
-        [TransactionType.CN] = "Credit Note",
-        [TransactionType.RC] = "Client Receipt",
-        [TransactionType.CP] = "Cash Purchase",
-        [TransactionType.BL] = "Supplier Bill",
-        [TransactionType.DN] = "Debit Note",
-        [TransactionType.PY] = "Supplier Payment",
-        [TransactionType.CE] = "Contra Entry",
-        [TransactionType.JN] = "Journal Entry",
+        [EntryKind.CashSale] = "Cash Sale",
+        [EntryKind.Invoice] = "Client Invoice",
+        [EntryKind.CreditNote] = "Credit Note",
+        [EntryKind.Receipt] = "Client Receipt",
+        [EntryKind.CashPurchase] = "Cash Purchase",
+        [EntryKind.Bill] = "Supplier Bill",
+        [EntryKind.DebitNote] = "Debit Note",
+        [EntryKind.Payment] = "Supplier Payment",
+        [EntryKind.Contra] = "Contra Entry",
+        [EntryKind.Journal] = "Journal Entry",
     };
 
     /// <summary>Labels of statement sections, headings and results, keyed by the <see cref="Statements"/> constants.</summary>
@@ -127,14 +127,14 @@ public sealed class AccountingOptions
     };
 
     /// <summary>Labels of balance types (config: balances).</summary>
-    public Dictionary<EntryType, string> BalanceNames { get; set; } = new()
+    public Dictionary<Side, string> BalanceNames { get; set; } = new()
     {
-        [EntryType.Debit] = "Debit",
-        [EntryType.Credit] = "Credit",
+        [Side.Debit] = "Debit",
+        [Side.Credit] = "Credit",
     };
 
-    /// <summary>Labels of reporting period statuses (config: reporting_period_status).</summary>
-    public Dictionary<PeriodStatus, string> ReportingPeriodStatusNames { get; set; } = new()
+    /// <summary>Labels of period statuses (config: period_status).</summary>
+    public Dictionary<PeriodStatus, string> PeriodStatusNames { get; set; } = new()
     {
         [PeriodStatus.Open] = "Open",
         [PeriodStatus.Closed] = "Closed",
@@ -182,13 +182,13 @@ public sealed class AccountingOptions
     /// <summary>Configured locales.</summary>
     public List<string> Locales { get; set; } = ["en_GB", "ar_BH"];
 
-    /// <summary>Throws if the options cannot be used for posting or verifying ledgers.</summary>
+    /// <summary>Throws if the options cannot be used for posting or verifying postings.</summary>
     public void EnsureHashingConfigured()
     {
         if (string.IsNullOrEmpty(HashSeed))
         {
             throw new InvalidOperationException(
-                "AccountingOptions.HashSeed must be set before posting or verifying ledgers. It is the seed of the ledger hash chain, the application's secret key for hashing, and it must stay the same once ledgers exist.");
+                "AccountingOptions.HashSeed must be set before posting or verifying postings. It is the seed of the posting hash chain, the application's secret key for hashing, and it must stay the same once postings exist.");
         }
     }
 }

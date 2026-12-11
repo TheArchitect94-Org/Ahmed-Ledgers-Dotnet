@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace Accounting.Migrations;
 
-public partial class _20261208125616_InitialCreate : Migration
+public partial class _20261211232851_InitialCreate : Migration
 {
     protected override void Up(MigrationBuilder migrationBuilder)
     {
@@ -33,48 +33,20 @@ public partial class _20261208125616_InitialCreate : Migration
             });
 
         migrationBuilder.CreateTable(
-            name: "accounting_applied_vats",
+            name: "accounting_applied_taxes",
             columns: table => new
             {
                 id = table.Column<long>(type: "INTEGER", nullable: false)
                     .Annotation("Sqlite:Autoincrement", true),
-                vat_id = table.Column<long>(type: "INTEGER", nullable: false),
-                line_item_id = table.Column<long>(type: "INTEGER", nullable: false),
+                tax_id = table.Column<long>(type: "INTEGER", nullable: false),
+                line_id = table.Column<long>(type: "INTEGER", nullable: false),
                 amount = table.Column<decimal>(type: "TEXT", precision: 13, scale: 4, nullable: false),
                 created_at = table.Column<DateTime>(type: "TEXT", nullable: false),
                 updated_at = table.Column<DateTime>(type: "TEXT", nullable: false)
             },
             constraints: table =>
             {
-                table.PrimaryKey("PK_accounting_applied_vats", x => x.id);
-            });
-
-        migrationBuilder.CreateTable(
-            name: "accounting_assignments",
-            columns: table => new
-            {
-                id = table.Column<long>(type: "INTEGER", nullable: false)
-                    .Annotation("Sqlite:Autoincrement", true),
-                transaction_id = table.Column<long>(type: "INTEGER", nullable: false),
-                cleared_id = table.Column<long>(type: "INTEGER", nullable: false),
-                cleared_type = table.Column<string>(type: "TEXT", nullable: false),
-                assignment_date = table.Column<DateTime>(type: "TEXT", nullable: false),
-                forex_account_id = table.Column<long>(type: "INTEGER", nullable: true),
-                amount = table.Column<decimal>(type: "TEXT", precision: 13, scale: 4, nullable: false),
-                created_at = table.Column<DateTime>(type: "TEXT", nullable: false),
-                updated_at = table.Column<DateTime>(type: "TEXT", nullable: false),
-                deleted_at = table.Column<DateTime>(type: "TEXT", nullable: true),
-                destroyed_at = table.Column<DateTime>(type: "TEXT", nullable: true),
-                entity_id = table.Column<long>(type: "INTEGER", nullable: false)
-            },
-            constraints: table =>
-            {
-                table.PrimaryKey("PK_accounting_assignments", x => x.id);
-                table.ForeignKey(
-                    name: "FK_accounting_assignments_accounting_accounts_forex_account_id",
-                    column: x => x.forex_account_id,
-                    principalTable: "accounting_accounts",
-                    principalColumn: "id");
+                table.PrimaryKey("PK_accounting_applied_taxes", x => x.id);
             });
 
         migrationBuilder.CreateTable(
@@ -86,11 +58,11 @@ public partial class _20261208125616_InitialCreate : Migration
                 account_id = table.Column<long>(type: "INTEGER", nullable: false),
                 currency_id = table.Column<long>(type: "INTEGER", nullable: false),
                 exchange_rate_id = table.Column<long>(type: "INTEGER", nullable: false),
-                reporting_period_id = table.Column<long>(type: "INTEGER", nullable: false),
-                transaction_no = table.Column<string>(type: "TEXT", nullable: false),
+                period_id = table.Column<long>(type: "INTEGER", nullable: false),
+                number = table.Column<string>(type: "TEXT", nullable: false),
                 reference = table.Column<string>(type: "TEXT", nullable: true),
-                transaction_date = table.Column<DateTime>(type: "TEXT", nullable: false),
-                transaction_type = table.Column<string>(type: "TEXT", nullable: false),
+                entry_date = table.Column<DateTime>(type: "TEXT", nullable: false),
+                entry_kind = table.Column<string>(type: "TEXT", nullable: false),
                 balance_type = table.Column<string>(type: "TEXT", nullable: false),
                 balance = table.Column<decimal>(type: "TEXT", precision: 13, scale: 4, nullable: false),
                 created_at = table.Column<DateTime>(type: "TEXT", nullable: false),
@@ -126,45 +98,6 @@ public partial class _20261208125616_InitialCreate : Migration
             constraints: table =>
             {
                 table.PrimaryKey("PK_accounting_categories", x => x.id);
-            });
-
-        migrationBuilder.CreateTable(
-            name: "accounting_closing_rates",
-            columns: table => new
-            {
-                id = table.Column<long>(type: "INTEGER", nullable: false)
-                    .Annotation("Sqlite:Autoincrement", true),
-                reporting_period_id = table.Column<long>(type: "INTEGER", nullable: false),
-                exchange_rate_id = table.Column<long>(type: "INTEGER", nullable: false),
-                created_at = table.Column<DateTime>(type: "TEXT", nullable: false),
-                updated_at = table.Column<DateTime>(type: "TEXT", nullable: false),
-                deleted_at = table.Column<DateTime>(type: "TEXT", nullable: true),
-                destroyed_at = table.Column<DateTime>(type: "TEXT", nullable: true),
-                entity_id = table.Column<long>(type: "INTEGER", nullable: false)
-            },
-            constraints: table =>
-            {
-                table.PrimaryKey("PK_accounting_closing_rates", x => x.id);
-            });
-
-        migrationBuilder.CreateTable(
-            name: "accounting_closing_transactions",
-            columns: table => new
-            {
-                id = table.Column<long>(type: "INTEGER", nullable: false)
-                    .Annotation("Sqlite:Autoincrement", true),
-                reporting_period_id = table.Column<long>(type: "INTEGER", nullable: false),
-                transaction_id = table.Column<long>(type: "INTEGER", nullable: false),
-                currency_id = table.Column<long>(type: "INTEGER", nullable: false),
-                created_at = table.Column<DateTime>(type: "TEXT", nullable: false),
-                updated_at = table.Column<DateTime>(type: "TEXT", nullable: false),
-                deleted_at = table.Column<DateTime>(type: "TEXT", nullable: true),
-                destroyed_at = table.Column<DateTime>(type: "TEXT", nullable: true),
-                entity_id = table.Column<long>(type: "INTEGER", nullable: false)
-            },
-            constraints: table =>
-            {
-                table.PrimaryKey("PK_accounting_closing_transactions", x => x.id);
             });
 
         migrationBuilder.CreateTable(
@@ -251,32 +184,7 @@ public partial class _20261208125616_InitialCreate : Migration
             });
 
         migrationBuilder.CreateTable(
-            name: "accounting_recycled_objects",
-            columns: table => new
-            {
-                id = table.Column<long>(type: "INTEGER", nullable: false)
-                    .Annotation("Sqlite:Autoincrement", true),
-                user_id = table.Column<string>(type: "TEXT", nullable: true),
-                recyclable_id = table.Column<long>(type: "INTEGER", nullable: false),
-                recyclable_type = table.Column<string>(type: "TEXT", nullable: false),
-                created_at = table.Column<DateTime>(type: "TEXT", nullable: false),
-                updated_at = table.Column<DateTime>(type: "TEXT", nullable: false),
-                deleted_at = table.Column<DateTime>(type: "TEXT", nullable: true),
-                destroyed_at = table.Column<DateTime>(type: "TEXT", nullable: true),
-                entity_id = table.Column<long>(type: "INTEGER", nullable: false)
-            },
-            constraints: table =>
-            {
-                table.PrimaryKey("PK_accounting_recycled_objects", x => x.id);
-                table.ForeignKey(
-                    name: "FK_accounting_recycled_objects_accounting_entities_entity_id",
-                    column: x => x.entity_id,
-                    principalTable: "accounting_entities",
-                    principalColumn: "id");
-            });
-
-        migrationBuilder.CreateTable(
-            name: "accounting_reporting_periods",
+            name: "accounting_periods",
             columns: table => new
             {
                 id = table.Column<long>(type: "INTEGER", nullable: false)
@@ -292,16 +200,16 @@ public partial class _20261208125616_InitialCreate : Migration
             },
             constraints: table =>
             {
-                table.PrimaryKey("PK_accounting_reporting_periods", x => x.id);
+                table.PrimaryKey("PK_accounting_periods", x => x.id);
                 table.ForeignKey(
-                    name: "FK_accounting_reporting_periods_accounting_entities_entity_id",
+                    name: "FK_accounting_periods_accounting_entities_entity_id",
                     column: x => x.entity_id,
                     principalTable: "accounting_entities",
                     principalColumn: "id");
             });
 
         migrationBuilder.CreateTable(
-            name: "accounting_vats",
+            name: "accounting_taxes",
             columns: table => new
             {
                 id = table.Column<long>(type: "INTEGER", nullable: false)
@@ -318,21 +226,46 @@ public partial class _20261208125616_InitialCreate : Migration
             },
             constraints: table =>
             {
-                table.PrimaryKey("PK_accounting_vats", x => x.id);
+                table.PrimaryKey("PK_accounting_taxes", x => x.id);
                 table.ForeignKey(
-                    name: "FK_accounting_vats_accounting_accounts_account_id",
+                    name: "FK_accounting_taxes_accounting_accounts_account_id",
                     column: x => x.account_id,
                     principalTable: "accounting_accounts",
                     principalColumn: "id");
                 table.ForeignKey(
-                    name: "FK_accounting_vats_accounting_entities_entity_id",
+                    name: "FK_accounting_taxes_accounting_entities_entity_id",
                     column: x => x.entity_id,
                     principalTable: "accounting_entities",
                     principalColumn: "id");
             });
 
         migrationBuilder.CreateTable(
-            name: "accounting_transactions",
+            name: "accounting_tombstones",
+            columns: table => new
+            {
+                id = table.Column<long>(type: "INTEGER", nullable: false)
+                    .Annotation("Sqlite:Autoincrement", true),
+                user_id = table.Column<string>(type: "TEXT", nullable: true),
+                subject_id = table.Column<long>(type: "INTEGER", nullable: false),
+                subject_type = table.Column<string>(type: "TEXT", nullable: false),
+                created_at = table.Column<DateTime>(type: "TEXT", nullable: false),
+                updated_at = table.Column<DateTime>(type: "TEXT", nullable: false),
+                deleted_at = table.Column<DateTime>(type: "TEXT", nullable: true),
+                destroyed_at = table.Column<DateTime>(type: "TEXT", nullable: true),
+                entity_id = table.Column<long>(type: "INTEGER", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("PK_accounting_tombstones", x => x.id);
+                table.ForeignKey(
+                    name: "FK_accounting_tombstones_accounting_entities_entity_id",
+                    column: x => x.entity_id,
+                    principalTable: "accounting_entities",
+                    principalColumn: "id");
+            });
+
+        migrationBuilder.CreateTable(
+            name: "accounting_entries",
             columns: table => new
             {
                 id = table.Column<long>(type: "INTEGER", nullable: false)
@@ -340,8 +273,8 @@ public partial class _20261208125616_InitialCreate : Migration
                 account_id = table.Column<long>(type: "INTEGER", nullable: false),
                 currency_id = table.Column<long>(type: "INTEGER", nullable: false),
                 exchange_rate_id = table.Column<long>(type: "INTEGER", nullable: false),
-                transaction_date = table.Column<DateTime>(type: "TEXT", nullable: false),
-                transaction_no = table.Column<string>(type: "TEXT", nullable: false),
+                entry_date = table.Column<DateTime>(type: "TEXT", nullable: false),
+                number = table.Column<string>(type: "TEXT", nullable: false),
                 reference = table.Column<string>(type: "TEXT", nullable: true),
                 narration = table.Column<string>(type: "TEXT", nullable: false),
                 credited = table.Column<bool>(type: "INTEGER", nullable: false),
@@ -349,7 +282,7 @@ public partial class _20261208125616_InitialCreate : Migration
                 main_account_amount = table.Column<decimal>(type: "TEXT", precision: 13, scale: 4, nullable: false),
                 attachment_type = table.Column<string>(type: "TEXT", nullable: true),
                 attachment_id = table.Column<long>(type: "INTEGER", nullable: true),
-                transaction_type = table.Column<string>(type: "TEXT", maxLength: 13, nullable: false),
+                entry_kind = table.Column<string>(type: "TEXT", maxLength: 5, nullable: false),
                 created_at = table.Column<DateTime>(type: "TEXT", nullable: false),
                 updated_at = table.Column<DateTime>(type: "TEXT", nullable: false),
                 deleted_at = table.Column<DateTime>(type: "TEXT", nullable: true),
@@ -358,43 +291,37 @@ public partial class _20261208125616_InitialCreate : Migration
             },
             constraints: table =>
             {
-                table.PrimaryKey("PK_accounting_transactions", x => x.id);
+                table.PrimaryKey("PK_accounting_entries", x => x.id);
                 table.ForeignKey(
-                    name: "FK_accounting_transactions_accounting_accounts_account_id",
+                    name: "FK_accounting_entries_accounting_accounts_account_id",
                     column: x => x.account_id,
                     principalTable: "accounting_accounts",
                     principalColumn: "id");
                 table.ForeignKey(
-                    name: "FK_accounting_transactions_accounting_currencies_currency_id",
+                    name: "FK_accounting_entries_accounting_currencies_currency_id",
                     column: x => x.currency_id,
                     principalTable: "accounting_currencies",
                     principalColumn: "id");
                 table.ForeignKey(
-                    name: "FK_accounting_transactions_accounting_entities_entity_id",
+                    name: "FK_accounting_entries_accounting_entities_entity_id",
                     column: x => x.entity_id,
                     principalTable: "accounting_entities",
                     principalColumn: "id");
                 table.ForeignKey(
-                    name: "FK_accounting_transactions_accounting_exchange_rates_exchange_rate_id",
+                    name: "FK_accounting_entries_accounting_exchange_rates_exchange_rate_id",
                     column: x => x.exchange_rate_id,
                     principalTable: "accounting_exchange_rates",
                     principalColumn: "id");
             });
 
         migrationBuilder.CreateTable(
-            name: "accounting_line_items",
+            name: "accounting_period_rates",
             columns: table => new
             {
                 id = table.Column<long>(type: "INTEGER", nullable: false)
                     .Annotation("Sqlite:Autoincrement", true),
-                account_id = table.Column<long>(type: "INTEGER", nullable: false),
-                transaction_id = table.Column<long>(type: "INTEGER", nullable: true),
-                narration = table.Column<string>(type: "TEXT", nullable: true),
-                quantity = table.Column<decimal>(type: "TEXT", precision: 13, scale: 4, nullable: false),
-                amount = table.Column<decimal>(type: "TEXT", precision: 13, scale: 4, nullable: false),
-                vat_inclusive = table.Column<bool>(type: "INTEGER", nullable: false),
-                credited = table.Column<bool>(type: "INTEGER", nullable: false),
-                compound_vat = table.Column<bool>(type: "INTEGER", nullable: false),
+                period_id = table.Column<long>(type: "INTEGER", nullable: false),
+                exchange_rate_id = table.Column<long>(type: "INTEGER", nullable: false),
                 created_at = table.Column<DateTime>(type: "TEXT", nullable: false),
                 updated_at = table.Column<DateTime>(type: "TEXT", nullable: false),
                 deleted_at = table.Column<DateTime>(type: "TEXT", nullable: true),
@@ -403,38 +330,156 @@ public partial class _20261208125616_InitialCreate : Migration
             },
             constraints: table =>
             {
-                table.PrimaryKey("PK_accounting_line_items", x => x.id);
+                table.PrimaryKey("PK_accounting_period_rates", x => x.id);
                 table.ForeignKey(
-                    name: "FK_accounting_line_items_accounting_accounts_account_id",
-                    column: x => x.account_id,
-                    principalTable: "accounting_accounts",
-                    principalColumn: "id");
-                table.ForeignKey(
-                    name: "FK_accounting_line_items_accounting_entities_entity_id",
+                    name: "FK_accounting_period_rates_accounting_entities_entity_id",
                     column: x => x.entity_id,
                     principalTable: "accounting_entities",
                     principalColumn: "id");
                 table.ForeignKey(
-                    name: "FK_accounting_line_items_accounting_transactions_transaction_id",
-                    column: x => x.transaction_id,
-                    principalTable: "accounting_transactions",
+                    name: "FK_accounting_period_rates_accounting_exchange_rates_exchange_rate_id",
+                    column: x => x.exchange_rate_id,
+                    principalTable: "accounting_exchange_rates",
+                    principalColumn: "id");
+                table.ForeignKey(
+                    name: "FK_accounting_period_rates_accounting_periods_period_id",
+                    column: x => x.period_id,
+                    principalTable: "accounting_periods",
                     principalColumn: "id");
             });
 
         migrationBuilder.CreateTable(
-            name: "accounting_ledgers",
+            name: "accounting_entry_lines",
             columns: table => new
             {
                 id = table.Column<long>(type: "INTEGER", nullable: false)
                     .Annotation("Sqlite:Autoincrement", true),
-                transaction_id = table.Column<long>(type: "INTEGER", nullable: false),
+                account_id = table.Column<long>(type: "INTEGER", nullable: false),
+                entry_id = table.Column<long>(type: "INTEGER", nullable: true),
+                narration = table.Column<string>(type: "TEXT", nullable: true),
+                quantity = table.Column<decimal>(type: "TEXT", precision: 13, scale: 4, nullable: false),
+                amount = table.Column<decimal>(type: "TEXT", precision: 13, scale: 4, nullable: false),
+                tax_inclusive = table.Column<bool>(type: "INTEGER", nullable: false),
+                credited = table.Column<bool>(type: "INTEGER", nullable: false),
+                compound_tax = table.Column<bool>(type: "INTEGER", nullable: false),
+                created_at = table.Column<DateTime>(type: "TEXT", nullable: false),
+                updated_at = table.Column<DateTime>(type: "TEXT", nullable: false),
+                deleted_at = table.Column<DateTime>(type: "TEXT", nullable: true),
+                destroyed_at = table.Column<DateTime>(type: "TEXT", nullable: true),
+                entity_id = table.Column<long>(type: "INTEGER", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("PK_accounting_entry_lines", x => x.id);
+                table.ForeignKey(
+                    name: "FK_accounting_entry_lines_accounting_accounts_account_id",
+                    column: x => x.account_id,
+                    principalTable: "accounting_accounts",
+                    principalColumn: "id");
+                table.ForeignKey(
+                    name: "FK_accounting_entry_lines_accounting_entities_entity_id",
+                    column: x => x.entity_id,
+                    principalTable: "accounting_entities",
+                    principalColumn: "id");
+                table.ForeignKey(
+                    name: "FK_accounting_entry_lines_accounting_entries_entry_id",
+                    column: x => x.entry_id,
+                    principalTable: "accounting_entries",
+                    principalColumn: "id");
+            });
+
+        migrationBuilder.CreateTable(
+            name: "accounting_settlements",
+            columns: table => new
+            {
+                id = table.Column<long>(type: "INTEGER", nullable: false)
+                    .Annotation("Sqlite:Autoincrement", true),
+                entry_id = table.Column<long>(type: "INTEGER", nullable: false),
+                target_id = table.Column<long>(type: "INTEGER", nullable: false),
+                target_type = table.Column<string>(type: "TEXT", nullable: false),
+                settlement_date = table.Column<DateTime>(type: "TEXT", nullable: false),
+                forex_account_id = table.Column<long>(type: "INTEGER", nullable: true),
+                amount = table.Column<decimal>(type: "TEXT", precision: 13, scale: 4, nullable: false),
+                created_at = table.Column<DateTime>(type: "TEXT", nullable: false),
+                updated_at = table.Column<DateTime>(type: "TEXT", nullable: false),
+                deleted_at = table.Column<DateTime>(type: "TEXT", nullable: true),
+                destroyed_at = table.Column<DateTime>(type: "TEXT", nullable: true),
+                entity_id = table.Column<long>(type: "INTEGER", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("PK_accounting_settlements", x => x.id);
+                table.ForeignKey(
+                    name: "FK_accounting_settlements_accounting_accounts_forex_account_id",
+                    column: x => x.forex_account_id,
+                    principalTable: "accounting_accounts",
+                    principalColumn: "id");
+                table.ForeignKey(
+                    name: "FK_accounting_settlements_accounting_entities_entity_id",
+                    column: x => x.entity_id,
+                    principalTable: "accounting_entities",
+                    principalColumn: "id");
+                table.ForeignKey(
+                    name: "FK_accounting_settlements_accounting_entries_entry_id",
+                    column: x => x.entry_id,
+                    principalTable: "accounting_entries",
+                    principalColumn: "id");
+            });
+
+        migrationBuilder.CreateTable(
+            name: "accounting_translations",
+            columns: table => new
+            {
+                id = table.Column<long>(type: "INTEGER", nullable: false)
+                    .Annotation("Sqlite:Autoincrement", true),
+                period_id = table.Column<long>(type: "INTEGER", nullable: false),
+                entry_id = table.Column<long>(type: "INTEGER", nullable: false),
+                currency_id = table.Column<long>(type: "INTEGER", nullable: false),
+                created_at = table.Column<DateTime>(type: "TEXT", nullable: false),
+                updated_at = table.Column<DateTime>(type: "TEXT", nullable: false),
+                deleted_at = table.Column<DateTime>(type: "TEXT", nullable: true),
+                destroyed_at = table.Column<DateTime>(type: "TEXT", nullable: true),
+                entity_id = table.Column<long>(type: "INTEGER", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("PK_accounting_translations", x => x.id);
+                table.ForeignKey(
+                    name: "FK_accounting_translations_accounting_currencies_currency_id",
+                    column: x => x.currency_id,
+                    principalTable: "accounting_currencies",
+                    principalColumn: "id");
+                table.ForeignKey(
+                    name: "FK_accounting_translations_accounting_entities_entity_id",
+                    column: x => x.entity_id,
+                    principalTable: "accounting_entities",
+                    principalColumn: "id");
+                table.ForeignKey(
+                    name: "FK_accounting_translations_accounting_entries_entry_id",
+                    column: x => x.entry_id,
+                    principalTable: "accounting_entries",
+                    principalColumn: "id");
+                table.ForeignKey(
+                    name: "FK_accounting_translations_accounting_periods_period_id",
+                    column: x => x.period_id,
+                    principalTable: "accounting_periods",
+                    principalColumn: "id");
+            });
+
+        migrationBuilder.CreateTable(
+            name: "accounting_postings",
+            columns: table => new
+            {
+                id = table.Column<long>(type: "INTEGER", nullable: false)
+                    .Annotation("Sqlite:Autoincrement", true),
+                entry_id = table.Column<long>(type: "INTEGER", nullable: false),
                 currency_id = table.Column<long>(type: "INTEGER", nullable: false),
                 posting_date = table.Column<DateTime>(type: "TEXT", nullable: false),
-                line_item_id = table.Column<long>(type: "INTEGER", nullable: true),
-                vat_id = table.Column<long>(type: "INTEGER", nullable: true),
+                line_id = table.Column<long>(type: "INTEGER", nullable: true),
+                tax_id = table.Column<long>(type: "INTEGER", nullable: true),
                 post_account_id = table.Column<long>(type: "INTEGER", nullable: false),
-                folio_account_id = table.Column<long>(type: "INTEGER", nullable: false),
-                entry_type = table.Column<string>(type: "TEXT", nullable: false),
+                counter_account_id = table.Column<long>(type: "INTEGER", nullable: false),
+                side = table.Column<string>(type: "TEXT", nullable: false),
                 amount = table.Column<decimal>(type: "TEXT", precision: 13, scale: 4, nullable: false),
                 rate = table.Column<decimal>(type: "TEXT", precision: 13, scale: 4, nullable: false),
                 hash = table.Column<string>(type: "TEXT", nullable: true),
@@ -446,41 +491,41 @@ public partial class _20261208125616_InitialCreate : Migration
             },
             constraints: table =>
             {
-                table.PrimaryKey("PK_accounting_ledgers", x => x.id);
+                table.PrimaryKey("PK_accounting_postings", x => x.id);
                 table.ForeignKey(
-                    name: "FK_accounting_ledgers_accounting_accounts_folio_account_id",
-                    column: x => x.folio_account_id,
+                    name: "FK_accounting_postings_accounting_accounts_counter_account_id",
+                    column: x => x.counter_account_id,
                     principalTable: "accounting_accounts",
                     principalColumn: "id");
                 table.ForeignKey(
-                    name: "FK_accounting_ledgers_accounting_accounts_post_account_id",
+                    name: "FK_accounting_postings_accounting_accounts_post_account_id",
                     column: x => x.post_account_id,
                     principalTable: "accounting_accounts",
                     principalColumn: "id");
                 table.ForeignKey(
-                    name: "FK_accounting_ledgers_accounting_currencies_currency_id",
+                    name: "FK_accounting_postings_accounting_currencies_currency_id",
                     column: x => x.currency_id,
                     principalTable: "accounting_currencies",
                     principalColumn: "id");
                 table.ForeignKey(
-                    name: "FK_accounting_ledgers_accounting_entities_entity_id",
+                    name: "FK_accounting_postings_accounting_entities_entity_id",
                     column: x => x.entity_id,
                     principalTable: "accounting_entities",
                     principalColumn: "id");
                 table.ForeignKey(
-                    name: "FK_accounting_ledgers_accounting_line_items_line_item_id",
-                    column: x => x.line_item_id,
-                    principalTable: "accounting_line_items",
+                    name: "FK_accounting_postings_accounting_entries_entry_id",
+                    column: x => x.entry_id,
+                    principalTable: "accounting_entries",
                     principalColumn: "id");
                 table.ForeignKey(
-                    name: "FK_accounting_ledgers_accounting_transactions_transaction_id",
-                    column: x => x.transaction_id,
-                    principalTable: "accounting_transactions",
+                    name: "FK_accounting_postings_accounting_entry_lines_line_id",
+                    column: x => x.line_id,
+                    principalTable: "accounting_entry_lines",
                     principalColumn: "id");
                 table.ForeignKey(
-                    name: "FK_accounting_ledgers_accounting_vats_vat_id",
-                    column: x => x.vat_id,
-                    principalTable: "accounting_vats",
+                    name: "FK_accounting_postings_accounting_taxes_tax_id",
+                    column: x => x.tax_id,
+                    principalTable: "accounting_taxes",
                     principalColumn: "id");
             });
 
@@ -500,39 +545,19 @@ public partial class _20261208125616_InitialCreate : Migration
             column: "entity_id");
 
         migrationBuilder.CreateIndex(
-            name: "IX_accounting_applied_vats_line_item_id",
-            table: "accounting_applied_vats",
-            column: "line_item_id");
+            name: "IX_accounting_applied_taxes_line_id",
+            table: "accounting_applied_taxes",
+            column: "line_id");
 
         migrationBuilder.CreateIndex(
-            name: "IX_accounting_applied_vats_vat_id",
-            table: "accounting_applied_vats",
-            column: "vat_id");
+            name: "IX_accounting_applied_taxes_tax_id",
+            table: "accounting_applied_taxes",
+            column: "tax_id");
 
         migrationBuilder.CreateIndex(
-            name: "IX_accounting_assignments_cleared_type_cleared_id",
-            table: "accounting_assignments",
-            columns: new[] { "cleared_type", "cleared_id" });
-
-        migrationBuilder.CreateIndex(
-            name: "IX_accounting_assignments_entity_id",
-            table: "accounting_assignments",
-            column: "entity_id");
-
-        migrationBuilder.CreateIndex(
-            name: "IX_accounting_assignments_forex_account_id",
-            table: "accounting_assignments",
-            column: "forex_account_id");
-
-        migrationBuilder.CreateIndex(
-            name: "IX_accounting_assignments_transaction_id",
-            table: "accounting_assignments",
-            column: "transaction_id");
-
-        migrationBuilder.CreateIndex(
-            name: "IX_accounting_balances_account_id_reporting_period_id",
+            name: "IX_accounting_balances_account_id_period_id",
             table: "accounting_balances",
-            columns: new[] { "account_id", "reporting_period_id" });
+            columns: new[] { "account_id", "period_id" });
 
         migrationBuilder.CreateIndex(
             name: "IX_accounting_balances_currency_id",
@@ -550,49 +575,14 @@ public partial class _20261208125616_InitialCreate : Migration
             column: "exchange_rate_id");
 
         migrationBuilder.CreateIndex(
-            name: "IX_accounting_balances_reporting_period_id",
+            name: "IX_accounting_balances_period_id",
             table: "accounting_balances",
-            column: "reporting_period_id");
+            column: "period_id");
 
         migrationBuilder.CreateIndex(
             name: "IX_accounting_categories_entity_id",
             table: "accounting_categories",
             column: "entity_id");
-
-        migrationBuilder.CreateIndex(
-            name: "IX_accounting_closing_rates_entity_id",
-            table: "accounting_closing_rates",
-            column: "entity_id");
-
-        migrationBuilder.CreateIndex(
-            name: "IX_accounting_closing_rates_exchange_rate_id",
-            table: "accounting_closing_rates",
-            column: "exchange_rate_id");
-
-        migrationBuilder.CreateIndex(
-            name: "IX_accounting_closing_rates_reporting_period_id",
-            table: "accounting_closing_rates",
-            column: "reporting_period_id");
-
-        migrationBuilder.CreateIndex(
-            name: "IX_accounting_closing_transactions_currency_id",
-            table: "accounting_closing_transactions",
-            column: "currency_id");
-
-        migrationBuilder.CreateIndex(
-            name: "IX_accounting_closing_transactions_entity_id",
-            table: "accounting_closing_transactions",
-            column: "entity_id");
-
-        migrationBuilder.CreateIndex(
-            name: "IX_accounting_closing_transactions_reporting_period_id",
-            table: "accounting_closing_transactions",
-            column: "reporting_period_id");
-
-        migrationBuilder.CreateIndex(
-            name: "IX_accounting_closing_transactions_transaction_id",
-            table: "accounting_closing_transactions",
-            column: "transaction_id");
 
         migrationBuilder.CreateIndex(
             name: "IX_accounting_currencies_entity_id",
@@ -610,6 +600,41 @@ public partial class _20261208125616_InitialCreate : Migration
             column: "parent_id");
 
         migrationBuilder.CreateIndex(
+            name: "IX_accounting_entries_account_id",
+            table: "accounting_entries",
+            column: "account_id");
+
+        migrationBuilder.CreateIndex(
+            name: "IX_accounting_entries_currency_id",
+            table: "accounting_entries",
+            column: "currency_id");
+
+        migrationBuilder.CreateIndex(
+            name: "IX_accounting_entries_entity_id_entry_date",
+            table: "accounting_entries",
+            columns: new[] { "entity_id", "entry_date" });
+
+        migrationBuilder.CreateIndex(
+            name: "IX_accounting_entries_exchange_rate_id",
+            table: "accounting_entries",
+            column: "exchange_rate_id");
+
+        migrationBuilder.CreateIndex(
+            name: "IX_accounting_entry_lines_account_id",
+            table: "accounting_entry_lines",
+            column: "account_id");
+
+        migrationBuilder.CreateIndex(
+            name: "IX_accounting_entry_lines_entity_id",
+            table: "accounting_entry_lines",
+            column: "entity_id");
+
+        migrationBuilder.CreateIndex(
+            name: "IX_accounting_entry_lines_entry_id",
+            table: "accounting_entry_lines",
+            column: "entry_id");
+
+        migrationBuilder.CreateIndex(
             name: "IX_accounting_exchange_rates_currency_id",
             table: "accounting_exchange_rates",
             column: "currency_id");
@@ -620,94 +645,114 @@ public partial class _20261208125616_InitialCreate : Migration
             column: "entity_id");
 
         migrationBuilder.CreateIndex(
-            name: "IX_accounting_ledgers_currency_id",
-            table: "accounting_ledgers",
-            column: "currency_id");
-
-        migrationBuilder.CreateIndex(
-            name: "IX_accounting_ledgers_entity_id",
-            table: "accounting_ledgers",
+            name: "IX_accounting_period_rates_entity_id",
+            table: "accounting_period_rates",
             column: "entity_id");
 
         migrationBuilder.CreateIndex(
-            name: "IX_accounting_ledgers_folio_account_id",
-            table: "accounting_ledgers",
-            column: "folio_account_id");
-
-        migrationBuilder.CreateIndex(
-            name: "IX_accounting_ledgers_line_item_id",
-            table: "accounting_ledgers",
-            column: "line_item_id");
-
-        migrationBuilder.CreateIndex(
-            name: "IX_accounting_ledgers_post_account_id_posting_date",
-            table: "accounting_ledgers",
-            columns: new[] { "post_account_id", "posting_date" });
-
-        migrationBuilder.CreateIndex(
-            name: "IX_accounting_ledgers_transaction_id",
-            table: "accounting_ledgers",
-            column: "transaction_id");
-
-        migrationBuilder.CreateIndex(
-            name: "IX_accounting_ledgers_vat_id",
-            table: "accounting_ledgers",
-            column: "vat_id");
-
-        migrationBuilder.CreateIndex(
-            name: "IX_accounting_line_items_account_id",
-            table: "accounting_line_items",
-            column: "account_id");
-
-        migrationBuilder.CreateIndex(
-            name: "IX_accounting_line_items_entity_id",
-            table: "accounting_line_items",
-            column: "entity_id");
-
-        migrationBuilder.CreateIndex(
-            name: "IX_accounting_line_items_transaction_id",
-            table: "accounting_line_items",
-            column: "transaction_id");
-
-        migrationBuilder.CreateIndex(
-            name: "IX_accounting_recycled_objects_entity_id",
-            table: "accounting_recycled_objects",
-            column: "entity_id");
-
-        migrationBuilder.CreateIndex(
-            name: "IX_accounting_reporting_periods_entity_id_calendar_year",
-            table: "accounting_reporting_periods",
-            columns: new[] { "entity_id", "calendar_year" });
-
-        migrationBuilder.CreateIndex(
-            name: "IX_accounting_transactions_account_id",
-            table: "accounting_transactions",
-            column: "account_id");
-
-        migrationBuilder.CreateIndex(
-            name: "IX_accounting_transactions_currency_id",
-            table: "accounting_transactions",
-            column: "currency_id");
-
-        migrationBuilder.CreateIndex(
-            name: "IX_accounting_transactions_entity_id_transaction_date",
-            table: "accounting_transactions",
-            columns: new[] { "entity_id", "transaction_date" });
-
-        migrationBuilder.CreateIndex(
-            name: "IX_accounting_transactions_exchange_rate_id",
-            table: "accounting_transactions",
+            name: "IX_accounting_period_rates_exchange_rate_id",
+            table: "accounting_period_rates",
             column: "exchange_rate_id");
 
         migrationBuilder.CreateIndex(
-            name: "IX_accounting_vats_account_id",
-            table: "accounting_vats",
+            name: "IX_accounting_period_rates_period_id",
+            table: "accounting_period_rates",
+            column: "period_id");
+
+        migrationBuilder.CreateIndex(
+            name: "IX_accounting_periods_entity_id_calendar_year",
+            table: "accounting_periods",
+            columns: new[] { "entity_id", "calendar_year" });
+
+        migrationBuilder.CreateIndex(
+            name: "IX_accounting_postings_counter_account_id",
+            table: "accounting_postings",
+            column: "counter_account_id");
+
+        migrationBuilder.CreateIndex(
+            name: "IX_accounting_postings_currency_id",
+            table: "accounting_postings",
+            column: "currency_id");
+
+        migrationBuilder.CreateIndex(
+            name: "IX_accounting_postings_entity_id",
+            table: "accounting_postings",
+            column: "entity_id");
+
+        migrationBuilder.CreateIndex(
+            name: "IX_accounting_postings_entry_id",
+            table: "accounting_postings",
+            column: "entry_id");
+
+        migrationBuilder.CreateIndex(
+            name: "IX_accounting_postings_line_id",
+            table: "accounting_postings",
+            column: "line_id");
+
+        migrationBuilder.CreateIndex(
+            name: "IX_accounting_postings_post_account_id_posting_date",
+            table: "accounting_postings",
+            columns: new[] { "post_account_id", "posting_date" });
+
+        migrationBuilder.CreateIndex(
+            name: "IX_accounting_postings_tax_id",
+            table: "accounting_postings",
+            column: "tax_id");
+
+        migrationBuilder.CreateIndex(
+            name: "IX_accounting_settlements_entity_id",
+            table: "accounting_settlements",
+            column: "entity_id");
+
+        migrationBuilder.CreateIndex(
+            name: "IX_accounting_settlements_entry_id",
+            table: "accounting_settlements",
+            column: "entry_id");
+
+        migrationBuilder.CreateIndex(
+            name: "IX_accounting_settlements_forex_account_id",
+            table: "accounting_settlements",
+            column: "forex_account_id");
+
+        migrationBuilder.CreateIndex(
+            name: "IX_accounting_settlements_target_type_target_id",
+            table: "accounting_settlements",
+            columns: new[] { "target_type", "target_id" });
+
+        migrationBuilder.CreateIndex(
+            name: "IX_accounting_taxes_account_id",
+            table: "accounting_taxes",
             column: "account_id");
 
         migrationBuilder.CreateIndex(
-            name: "IX_accounting_vats_entity_id",
-            table: "accounting_vats",
+            name: "IX_accounting_taxes_entity_id",
+            table: "accounting_taxes",
             column: "entity_id");
+
+        migrationBuilder.CreateIndex(
+            name: "IX_accounting_tombstones_entity_id",
+            table: "accounting_tombstones",
+            column: "entity_id");
+
+        migrationBuilder.CreateIndex(
+            name: "IX_accounting_translations_currency_id",
+            table: "accounting_translations",
+            column: "currency_id");
+
+        migrationBuilder.CreateIndex(
+            name: "IX_accounting_translations_entity_id",
+            table: "accounting_translations",
+            column: "entity_id");
+
+        migrationBuilder.CreateIndex(
+            name: "IX_accounting_translations_entry_id",
+            table: "accounting_translations",
+            column: "entry_id");
+
+        migrationBuilder.CreateIndex(
+            name: "IX_accounting_translations_period_id",
+            table: "accounting_translations",
+            column: "period_id");
 
         migrationBuilder.AddForeignKey(
             name: "FK_accounting_accounts_accounting_categories_category_id",
@@ -731,31 +776,17 @@ public partial class _20261208125616_InitialCreate : Migration
             principalColumn: "id");
 
         migrationBuilder.AddForeignKey(
-            name: "FK_accounting_applied_vats_accounting_line_items_line_item_id",
-            table: "accounting_applied_vats",
-            column: "line_item_id",
-            principalTable: "accounting_line_items",
+            name: "FK_accounting_applied_taxes_accounting_entry_lines_line_id",
+            table: "accounting_applied_taxes",
+            column: "line_id",
+            principalTable: "accounting_entry_lines",
             principalColumn: "id");
 
         migrationBuilder.AddForeignKey(
-            name: "FK_accounting_applied_vats_accounting_vats_vat_id",
-            table: "accounting_applied_vats",
-            column: "vat_id",
-            principalTable: "accounting_vats",
-            principalColumn: "id");
-
-        migrationBuilder.AddForeignKey(
-            name: "FK_accounting_assignments_accounting_entities_entity_id",
-            table: "accounting_assignments",
-            column: "entity_id",
-            principalTable: "accounting_entities",
-            principalColumn: "id");
-
-        migrationBuilder.AddForeignKey(
-            name: "FK_accounting_assignments_accounting_transactions_transaction_id",
-            table: "accounting_assignments",
-            column: "transaction_id",
-            principalTable: "accounting_transactions",
+            name: "FK_accounting_applied_taxes_accounting_taxes_tax_id",
+            table: "accounting_applied_taxes",
+            column: "tax_id",
+            principalTable: "accounting_taxes",
             principalColumn: "id");
 
         migrationBuilder.AddForeignKey(
@@ -780,10 +811,10 @@ public partial class _20261208125616_InitialCreate : Migration
             principalColumn: "id");
 
         migrationBuilder.AddForeignKey(
-            name: "FK_accounting_balances_accounting_reporting_periods_reporting_period_id",
+            name: "FK_accounting_balances_accounting_periods_period_id",
             table: "accounting_balances",
-            column: "reporting_period_id",
-            principalTable: "accounting_reporting_periods",
+            column: "period_id",
+            principalTable: "accounting_periods",
             principalColumn: "id");
 
         migrationBuilder.AddForeignKey(
@@ -791,55 +822,6 @@ public partial class _20261208125616_InitialCreate : Migration
             table: "accounting_categories",
             column: "entity_id",
             principalTable: "accounting_entities",
-            principalColumn: "id");
-
-        migrationBuilder.AddForeignKey(
-            name: "FK_accounting_closing_rates_accounting_entities_entity_id",
-            table: "accounting_closing_rates",
-            column: "entity_id",
-            principalTable: "accounting_entities",
-            principalColumn: "id");
-
-        migrationBuilder.AddForeignKey(
-            name: "FK_accounting_closing_rates_accounting_exchange_rates_exchange_rate_id",
-            table: "accounting_closing_rates",
-            column: "exchange_rate_id",
-            principalTable: "accounting_exchange_rates",
-            principalColumn: "id");
-
-        migrationBuilder.AddForeignKey(
-            name: "FK_accounting_closing_rates_accounting_reporting_periods_reporting_period_id",
-            table: "accounting_closing_rates",
-            column: "reporting_period_id",
-            principalTable: "accounting_reporting_periods",
-            principalColumn: "id");
-
-        migrationBuilder.AddForeignKey(
-            name: "FK_accounting_closing_transactions_accounting_currencies_currency_id",
-            table: "accounting_closing_transactions",
-            column: "currency_id",
-            principalTable: "accounting_currencies",
-            principalColumn: "id");
-
-        migrationBuilder.AddForeignKey(
-            name: "FK_accounting_closing_transactions_accounting_entities_entity_id",
-            table: "accounting_closing_transactions",
-            column: "entity_id",
-            principalTable: "accounting_entities",
-            principalColumn: "id");
-
-        migrationBuilder.AddForeignKey(
-            name: "FK_accounting_closing_transactions_accounting_reporting_periods_reporting_period_id",
-            table: "accounting_closing_transactions",
-            column: "reporting_period_id",
-            principalTable: "accounting_reporting_periods",
-            principalColumn: "id");
-
-        migrationBuilder.AddForeignKey(
-            name: "FK_accounting_closing_transactions_accounting_transactions_transaction_id",
-            table: "accounting_closing_transactions",
-            column: "transaction_id",
-            principalTable: "accounting_transactions",
             principalColumn: "id");
 
         migrationBuilder.AddForeignKey(
@@ -857,37 +839,37 @@ public partial class _20261208125616_InitialCreate : Migration
             table: "accounting_entities");
 
         migrationBuilder.DropTable(
-            name: "accounting_applied_vats");
-
-        migrationBuilder.DropTable(
-            name: "accounting_assignments");
+            name: "accounting_applied_taxes");
 
         migrationBuilder.DropTable(
             name: "accounting_balances");
 
         migrationBuilder.DropTable(
-            name: "accounting_closing_rates");
+            name: "accounting_period_rates");
 
         migrationBuilder.DropTable(
-            name: "accounting_closing_transactions");
+            name: "accounting_postings");
 
         migrationBuilder.DropTable(
-            name: "accounting_ledgers");
+            name: "accounting_settlements");
 
         migrationBuilder.DropTable(
-            name: "accounting_recycled_objects");
+            name: "accounting_tombstones");
 
         migrationBuilder.DropTable(
-            name: "accounting_reporting_periods");
+            name: "accounting_translations");
 
         migrationBuilder.DropTable(
-            name: "accounting_line_items");
+            name: "accounting_entry_lines");
 
         migrationBuilder.DropTable(
-            name: "accounting_vats");
+            name: "accounting_taxes");
 
         migrationBuilder.DropTable(
-            name: "accounting_transactions");
+            name: "accounting_periods");
+
+        migrationBuilder.DropTable(
+            name: "accounting_entries");
 
         migrationBuilder.DropTable(
             name: "accounting_accounts");

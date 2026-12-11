@@ -23,29 +23,62 @@ public enum AccountType
     Reconciliation,
 }
 
-/// <summary>Transaction types, stored as their two letter code (CS, IN, ...).</summary>
-public enum TransactionType
+/// <summary>Entry kinds, stored as their two letter code (CS, IN, ...).</summary>
+public enum EntryKind
 {
-    CS = 1,
-    IN,
-    CN,
-    RC,
-    CP,
-    BL,
-    DN,
-    PY,
-    CE,
-    JN,
+    CashSale = 1,
+    Invoice,
+    CreditNote,
+    Receipt,
+    CashPurchase,
+    Bill,
+    DebitNote,
+    Payment,
+    Contra,
+    Journal,
+}
+
+/// <summary>The two letter codes under which entry kinds are stored and numbered.</summary>
+public static class EntryKinds
+{
+    /// <summary>The code of an entry kind, for example <c>IN</c> for an invoice.</summary>
+    public static string Code(EntryKind kind) => kind switch
+    {
+        EntryKind.CashSale => "CS",
+        EntryKind.Invoice => "IN",
+        EntryKind.CreditNote => "CN",
+        EntryKind.Receipt => "RC",
+        EntryKind.CashPurchase => "CP",
+        EntryKind.Bill => "BL",
+        EntryKind.DebitNote => "DN",
+        EntryKind.Payment => "PY",
+        EntryKind.Contra => "CE",
+        EntryKind.Journal => "JN",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "There is no code for this entry kind."),
+    };
+
+    internal static EntryKind FromCode(string code)
+    {
+        foreach (var kind in Enum.GetValues<EntryKind>())
+        {
+            if (string.Equals(Code(kind), code, StringComparison.Ordinal))
+            {
+                return kind;
+            }
+        }
+
+        throw new InvalidOperationException($"'{code}' is not a valid {nameof(EntryKind)} code.");
+    }
 }
 
 /// <summary>Debit or credit.</summary>
-public enum EntryType
+public enum Side
 {
     Debit = 1,
     Credit = 2,
 }
 
-/// <summary>Reporting period status.</summary>
+/// <summary>Period status.</summary>
 public enum PeriodStatus
 {
     Open = 1,
@@ -53,9 +86,9 @@ public enum PeriodStatus
     Adjusting,
 }
 
-/// <summary>Kinds of record that can be cleared by an assignment.</summary>
-public static class ClearableType
+/// <summary>Kinds of record that can be cleared by a settlement.</summary>
+public static class SettlementTarget
 {
-    public const string Transaction = "Transaction";
+    public const string Entry = "Entry";
     public const string Balance = "Balance";
 }

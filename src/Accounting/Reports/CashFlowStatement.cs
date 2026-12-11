@@ -44,7 +44,7 @@ public sealed class CashFlowStatement : FinancialStatement
     /// <summary>Loads the movements and works out the results.</summary>
     public async Task GetSectionsAsync(CancellationToken ct = default)
     {
-        await LoadReportingPeriodAsync(EndDate, ct);
+        await LoadPeriodAsync(EndDate, ct);
         Balances.Clear();
         Results.Clear();
 

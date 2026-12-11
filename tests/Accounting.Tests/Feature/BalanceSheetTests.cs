@@ -3,13 +3,13 @@ using Accounting.Data;
 using Accounting.Models;
 using Accounting.Reports;
 using Accounting.Services;
-using Accounting.Transactions;
+using Accounting.Entries;
 
 namespace Accounting.Tests.Feature;
 
 public class BalanceSheetTests
 {
-    private static async Task OpeningBalanceAsync(Harness h, AccountingDbContext db, Account account, EntryType type, decimal value, bool loggedOut)
+    private static async Task OpeningBalanceAsync(Harness h, AccountingDbContext db, Account account, Side type, decimal value, bool loggedOut)
     {
         var rate = await h.ExchangeRateAsync(1m, h.Currency, context: db);
         var balance = new Balance
@@ -17,10 +17,10 @@ public class BalanceSheetTests
             AccountId = account.Id,
             CurrencyId = h.Currency.Id,
             ExchangeRateId = rate.Id,
-            ReportingPeriodId = h.Period.Id,
-            TransactionDate = DateTime.Now.AddYears(-1).AddMonths(-6),
+            PeriodId = h.Period.Id,
+            EntryDate = DateTime.Now.AddYears(-1).AddMonths(-6),
             Reference = "opening",
-            TransactionType = TransactionType.JN,
+            EntryKind = EntryKind.Journal,
             BalanceType = type,
             BalanceValue = value,
         };
@@ -41,49 +41,49 @@ public class BalanceSheetTests
         await using var h = await Harness.CreateAsync();
         var db = loggedOut ? h.AnonymousDb() : h.Db;
 
-        await OpeningBalanceAsync(h, db, await h.AccountAsync(AccountType.Inventory, context: db), EntryType.Debit, 100m, loggedOut);
-        await OpeningBalanceAsync(h, db, await h.AccountAsync(AccountType.CurrentLiability, context: db), EntryType.Credit, 100m, loggedOut);
+        await OpeningBalanceAsync(h, db, await h.AccountAsync(AccountType.Inventory, context: db), Side.Debit, 100m, loggedOut);
+        await OpeningBalanceAsync(h, db, await h.AccountAsync(AccountType.CurrentLiability, context: db), Side.Credit, 100m, loggedOut);
 
-        // A supplier bill: 100 of non current assets plus 16% VAT on the payable
-        var bill = new SupplierBill
+        // A supplier bill: 100 of non current assets plus 16% tax on the payable
+        var bill = new PurchaseBill
         {
             AccountId = (await h.AccountAsync(AccountType.Payable, context: db)).Id,
-            TransactionDate = DateTime.Now,
+            EntryDate = DateTime.Now,
             Narration = "bill",
             EntityId = loggedOut ? h.Entity.Id : 0,
         };
-        var billLine = Harness.LineItem(await h.AccountAsync(AccountType.NonCurrentAsset, context: db), 100m);
-        billLine.AddVat(await h.VatAsync(16, context: db));
-        bill.AddLineItem(billLine);
+        var billLine = Harness.Line(await h.AccountAsync(AccountType.NonCurrentAsset, context: db), 100m);
+        billLine.AddTax(await h.TaxAsync(16, context: db));
+        bill.AddLine(billLine);
         await db.PostAsync(bill);
 
-        // A cash sale in a foreign currency: 200 of revenue plus 16% VAT into a bank account in that currency
+        // A cash sale in a foreign currency: 200 of revenue plus 16% tax into a bank account in that currency
         var currency = await h.CurrencyAsync(context: db);
         var currencyRate = await h.ExchangeRateAsync(1m, currency, context: db);
         var cashSale = new CashSale
         {
             AccountId = (await h.AccountAsync(AccountType.Bank, currency: currency, context: db)).Id,
-            TransactionDate = DateTime.Now,
+            EntryDate = DateTime.Now,
             CurrencyId = currency.Id,
             ExchangeRateId = currencyRate.Id,
             Narration = "sale",
             EntityId = loggedOut ? h.Entity.Id : 0,
         };
-        var saleLine = Harness.LineItem(await h.AccountAsync(AccountType.OperatingRevenue, context: db), 200m);
-        saleLine.AddVat(await h.VatAsync(16, context: db));
-        cashSale.AddLineItem(saleLine);
+        var saleLine = Harness.Line(await h.AccountAsync(AccountType.OperatingRevenue, context: db), 200m);
+        saleLine.AddTax(await h.TaxAsync(16, context: db));
+        cashSale.AddLine(saleLine);
         await db.PostAsync(cashSale);
 
         // A journal entry debiting equity 70 and crediting reconciliation 70
         var journal = new JournalEntry
         {
             AccountId = (await h.AccountAsync(AccountType.Equity, context: db)).Id,
-            TransactionDate = DateTime.Now,
+            EntryDate = DateTime.Now,
             Narration = "journal",
             Credited = false,
             EntityId = loggedOut ? h.Entity.Id : 0,
         };
-        journal.AddLineItem(Harness.LineItem(await h.AccountAsync(AccountType.Reconciliation, context: db), 70m));
+        journal.AddLine(Harness.Line(await h.AccountAsync(AccountType.Reconciliation, context: db), 70m));
         await db.PostAsync(journal);
 
         var balanceSheet = new BalanceSheet(db, h.Entity);

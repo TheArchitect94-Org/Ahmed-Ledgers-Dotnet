@@ -4,31 +4,31 @@ using Accounting.Data;
 using Accounting.Exceptions;
 using Accounting.Models;
 using Accounting.Support;
-using Accounting.Transactions;
+using Accounting.Entries;
 
 namespace Accounting.Services;
 
-/// <summary>A foreign currency used by the transactions of a reporting period.</summary>
-public sealed record TransactionCurrency(long CurrencyId, string CurrencyCode);
+/// <summary>A foreign currency used by the entries of a period.</summary>
+public sealed record EntryCurrency(long CurrencyId, string CurrencyCode);
 
-public sealed record TranslationLine(string Currency, decimal ClosingRate, decimal CurrencyBalance, decimal LocalBalance,
+public sealed record TranslationLine(string Currency, decimal PeriodRate, decimal CurrencyBalance, decimal LocalBalance,
     decimal ForeignBalance, decimal Translation, bool Posted);
 
-public static class Translations
+public static class Revaluation
 {
-    /// <summary>The foreign currencies (any currency other than the reporting currency) of the transactions dated in the period, in currency id order, optionally only those of one account.</summary>
-    public static async Task<IReadOnlyList<TransactionCurrency>> TransactionCurrenciesAsync(this AccountingDbContext db, ReportingPeriod period,
+    /// <summary>The foreign currencies (any currency other than the reporting currency) of the entries dated in the period, in currency id order, optionally only those of one account.</summary>
+    public static async Task<IReadOnlyList<EntryCurrency>> EntryCurrenciesAsync(this AccountingDbContext db, Period period,
         long? accountId = null, CancellationToken ct = default)
     {
         var entity = await db.RequireEntityAsync(period.EntityId, ct);
         var reportingCurrency = entity.CurrencyId ?? throw new MissingReportingCurrency(entity.Name);
-        var start = Periods.YearStart(period.CalendarYear, entity.YearStart);
-        var end = Periods.EndOfDay(Periods.PeriodEnd(start, entity.YearStart));
+        var start = PeriodMath.YearStart(period.CalendarYear, entity.YearStart);
+        var end = PeriodMath.EndOfDay(PeriodMath.PeriodEnd(start, entity.YearStart));
 
-        var query = db.Unscoped<Transaction>()
+        var query = db.Unscoped<Entry>()
             .Where(t => t.EntityId == entity.Id
-                        && t.TransactionDate >= start
-                        && t.TransactionDate <= end
+                        && t.EntryDate >= start
+                        && t.EntryDate <= end
                         && t.CurrencyId != reportingCurrency);
         if (accountId is { } account)
         {
@@ -44,11 +44,11 @@ public static class Translations
             .Where(c => currencyIds.Contains(c.Id))
             .ToDictionaryAsync(c => c.Id, c => c.CurrencyCode, ct);
 
-        return currencyIds.Select(id => new TransactionCurrency(id, codes[id])).ToList();
+        return currencyIds.Select(id => new EntryCurrency(id, codes[id])).ToList();
     }
 
     /// <summary>Prepares the forex translation of the period's foreign currency balances at the end of the period.</summary>
-    public static async Task<List<JournalEntry>> PrepareBalancesTranslationAsync(this AccountingDbContext db, ReportingPeriod period,
+    public static async Task<List<JournalEntry>> PrepareBalancesTranslationAsync(this AccountingDbContext db, Period period,
         long forexAccountId, long? accountId = null, CancellationToken ct = default)
     {
         var forex = await db.Unscoped<Account>().FirstOrDefaultAsync(a => a.Id == forexAccountId, ct)
@@ -67,12 +67,12 @@ public static class Translations
         var reportingCurrency = entity.CurrencyId ?? throw new MissingReportingCurrency(entity.Name);
 
         var rates = new Dictionary<long, decimal>();
-        foreach (var currency in await db.TransactionCurrenciesAsync(period, null, ct))
+        foreach (var currency in await db.EntryCurrenciesAsync(period, null, ct))
         {
-            rates[currency.CurrencyId] = await ClosingRateOfAsync(db, period.Id, currency.CurrencyId, ct);
+            rates[currency.CurrencyId] = await PeriodRateOfAsync(db, period.Id, currency.CurrencyId, ct);
         }
 
-        var periodEnd = Periods.PeriodEnd(Periods.YearStart(period.CalendarYear, entity.YearStart), entity.YearStart);
+        var periodEnd = PeriodMath.PeriodEnd(PeriodMath.YearStart(period.CalendarYear, entity.YearStart), entity.YearStart);
         var accounts = await db.Unscoped<Account>()
             .Where(a => a.EntityId == entity.Id
                         && a.CurrencyId != reportingCurrency
@@ -94,7 +94,7 @@ public static class Translations
                 continue;
             }
 
-            foreach (var currency in await db.TransactionCurrenciesAsync(period, account.Id, ct))
+            foreach (var currency in await db.EntryCurrenciesAsync(period, account.Id, ct))
             {
                 var balances = await db.ClosingBalanceAsync(account, periodEnd, currency.CurrencyId, ct);
                 var localBalance = balances[reportingCurrency];
@@ -111,39 +111,39 @@ public static class Translations
     }
 
     /// <summary>The period's translations, grouped by account name.</summary>
-    public static async Task<Dictionary<string, List<TranslationLine>>> GetTranslationsAsync(this AccountingDbContext db, ReportingPeriod period,
+    public static async Task<Dictionary<string, List<TranslationLine>>> GetTranslationsAsync(this AccountingDbContext db, Period period,
         CancellationToken ct = default)
     {
         var result = new Dictionary<string, List<TranslationLine>>();
-        var closings = await db.Unscoped<ClosingTransaction>()
-            .Where(c => c.ReportingPeriodId == period.Id)
+        var closings = await db.Unscoped<Translation>()
+            .Where(c => c.PeriodId == period.Id)
             .OrderBy(c => c.Id)
             .ToListAsync(ct);
 
         foreach (var closing in closings)
         {
-            var transaction = await db.Unscoped<Transaction>()
+            var entry = await db.Unscoped<Entry>()
                 .Include(t => t.Account)
-                .Include(t => t.LineItems)
-                .FirstOrDefaultAsync(t => t.Id == closing.TransactionId, ct);
-            if (transaction?.Account is not { } account)
+                .Include(t => t.Lines)
+                .FirstOrDefaultAsync(t => t.Id == closing.EntryId, ct);
+            if (entry?.Account is not { } account)
             {
                 continue;
             }
 
-            var balances = await db.ClosingBalanceAsync(account, transaction.TransactionDate, closing.CurrencyId, ct);
-            var closingRate = await ClosingRateOfAsync(db, period.Id, closing.CurrencyId, ct);
-            var credited = transaction.Credited ? -1m : 1m;
+            var balances = await db.ClosingBalanceAsync(account, entry.EntryDate, closing.CurrencyId, ct);
+            var periodRate = await PeriodRateOfAsync(db, period.Id, closing.CurrencyId, ct);
+            var credited = entry.Credited ? -1m : 1m;
             var currencyBalance = balances.GetValueOrDefault(closing.CurrencyId);
 
             var line = new TranslationLine(
-                transaction.Reference ?? "",
-                closingRate,
+                entry.Reference ?? "",
+                periodRate,
                 currencyBalance,
-                balances.GetValueOrDefault(transaction.CurrencyId),
-                currencyBalance * closingRate,
-                await db.GetAmountAsync(transaction, ct) * credited,
-                await db.IsPostedAsync(transaction.Id, ct));
+                balances.GetValueOrDefault(entry.CurrencyId),
+                currencyBalance * periodRate,
+                await db.GetAmountAsync(entry, ct) * credited,
+                await db.IsPostedAsync(entry.Id, ct));
 
             if (!result.TryGetValue(account.Name, out var lines))
             {
@@ -157,33 +157,33 @@ public static class Translations
         return result;
     }
 
-    /// <summary>Posts the period's translation journal entries to the ledger.</summary>
-    public static async Task PostTranslationsAsync(this AccountingDbContext db, ReportingPeriod period, CancellationToken ct = default)
+    /// <summary>Posts the period's translation journal entries to the general ledger.</summary>
+    public static async Task PostTranslationsAsync(this AccountingDbContext db, Period period, CancellationToken ct = default)
     {
-        var transactionIds = await db.Unscoped<ClosingTransaction>()
-            .Where(c => c.ReportingPeriodId == period.Id)
+        var entryIds = await db.Unscoped<Translation>()
+            .Where(c => c.PeriodId == period.Id)
             .OrderBy(c => c.Id)
-            .Select(c => c.TransactionId)
+            .Select(c => c.EntryId)
             .ToListAsync(ct);
 
-        foreach (var id in transactionIds)
+        foreach (var id in entryIds)
         {
-            var transaction = await db.Unscoped<Transaction>()
-                .Include(t => t.LineItems)
+            var entry = await db.Unscoped<Entry>()
+                .Include(t => t.Lines)
                 .FirstOrDefaultAsync(t => t.Id == id, ct);
-            if (transaction is not null)
+            if (entry is not null)
             {
-                await db.PostAsync(transaction, ct);
+                await db.PostAsync(entry, ct);
             }
         }
     }
 
     // ---- Helpers ----------------------------------------------------------------------------------------------------
 
-    private static async Task<decimal> ClosingRateOfAsync(AccountingDbContext db, long periodId, long currencyId, CancellationToken ct)
+    private static async Task<decimal> PeriodRateOfAsync(AccountingDbContext db, long periodId, long currencyId, CancellationToken ct)
     {
-        var rate = await db.Unscoped<ClosingRate>()
-            .Where(c => c.ReportingPeriodId == periodId && c.ExchangeRate!.CurrencyId == currencyId)
+        var rate = await db.Unscoped<PeriodRate>()
+            .Where(c => c.PeriodId == periodId && c.ExchangeRate!.CurrencyId == currencyId)
             .Select(c => (decimal?)c.ExchangeRate!.Rate)
             .FirstOrDefaultAsync(ct);
         if (rate is { } value)
@@ -192,11 +192,11 @@ public static class Translations
         }
 
         var currency = await db.Unscoped<Currency>().FirstAsync(c => c.Id == currencyId, ct);
-        throw new MissingClosingRate(currency.CurrencyCode);
+        throw new MissingPeriodRate(currency.CurrencyCode);
     }
 
     private static async Task<JournalEntry> BalanceAccountAsync(AccountingDbContext db, long forexAccountId, Account account, decimal localBalance,
-        decimal foreignBalance, DateTime closingDate, ReportingPeriod period, Entity entity, TransactionCurrency currency, CancellationToken ct)
+        decimal foreignBalance, DateTime closingDate, Period period, Entity entity, EntryCurrency currency, CancellationToken ct)
     {
         var difference = foreignBalance - localBalance;
         var isAsset = db.AccountingOptions.StatementSections[Statements.Assets].Contains(account.AccountType);
@@ -206,13 +206,13 @@ public static class Translations
         var journal = new JournalEntry
         {
             AccountId = account.Id,
-            TransactionDate = closingDate,
+            EntryDate = closingDate,
             Narration = $"{currency.CurrencyCode} {period.CalendarYear} Forex Balance Translation",
             Reference = currency.CurrencyCode,
             Credited = credited,
             EntityId = entity.Id,
         };
-        journal.AddLineItem(new LineItem
+        journal.AddLine(new EntryLine
         {
             AccountId = forexAccountId,
             Amount = Math.Abs(difference),
@@ -222,10 +222,10 @@ public static class Translations
         db.Add(journal);
         await db.SaveChangesAsync(ct);
 
-        db.ClosingTransactions.Add(new ClosingTransaction
+        db.Translations.Add(new Translation
         {
-            ReportingPeriodId = period.Id,
-            TransactionId = journal.Id,
+            PeriodId = period.Id,
+            EntryId = journal.Id,
             CurrencyId = currency.CurrencyId,
             EntityId = entity.Id,
         });

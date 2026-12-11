@@ -5,94 +5,94 @@ using Accounting.Exceptions;
 using Accounting.Models;
 using Accounting.Services;
 using Accounting.Support;
-using Accounting.Transactions;
+using Accounting.Entries;
 
 namespace Accounting.Tests.Unit;
 
-public class ReportingPeriodTests
+public class PeriodTests
 {
-    private static async Task ClosingRateAsync(Harness h, AccountingDbContext db, ReportingPeriod period, Currency currency, decimal rate)
+    private static async Task PeriodRateAsync(Harness h, AccountingDbContext db, Period period, Currency currency, decimal rate)
     {
         var exchangeRate = await h.ExchangeRateAsync(rate, currency, context: db);
-        db.ClosingRates.Add(new ClosingRate { ReportingPeriodId = period.Id, ExchangeRateId = exchangeRate.Id });
+        db.PeriodRates.Add(new PeriodRate { PeriodId = period.Id, ExchangeRateId = exchangeRate.Id });
         await db.SaveChangesAsync();
     }
 
-    private static async Task<ClientReceipt> ReceiptAsync(Harness h, AccountingDbContext db, Account receivable, Currency currency, decimal rate, decimal amount)
+    private static async Task<SalesReceipt> ReceiptAsync(Harness h, AccountingDbContext db, Account receivable, Currency currency, decimal rate, decimal amount)
     {
-        var receipt = new ClientReceipt
+        var receipt = new SalesReceipt
         {
             AccountId = receivable.Id,
-            TransactionDate = DateTime.Now,
+            EntryDate = DateTime.Now,
             Narration = "receipt",
             ExchangeRateId = (await h.ExchangeRateAsync(rate, currency, context: db)).Id,
             CurrencyId = currency.Id,
         };
-        receipt.AddLineItem(Harness.LineItem(await h.AccountAsync(AccountType.Bank, "Bank " + Guid.NewGuid().ToString("N")[..6], currency, db), amount));
+        receipt.AddLine(Harness.Line(await h.AccountAsync(AccountType.Bank, "Bank " + Guid.NewGuid().ToString("N")[..6], currency, db), amount));
         await db.PostAsync(receipt);
         return receipt;
     }
 
-    private static async Task<ClientInvoice> InvoiceAsync(Harness h, AccountingDbContext db, Account receivable, Currency currency, decimal rate, decimal amount)
+    private static async Task<SalesInvoice> InvoiceAsync(Harness h, AccountingDbContext db, Account receivable, Currency currency, decimal rate, decimal amount)
     {
-        var invoice = new ClientInvoice
+        var invoice = new SalesInvoice
         {
             AccountId = receivable.Id,
-            TransactionDate = DateTime.Now,
+            EntryDate = DateTime.Now,
             Narration = "invoice",
             ExchangeRateId = (await h.ExchangeRateAsync(rate, currency, context: db)).Id,
             CurrencyId = currency.Id,
         };
-        invoice.AddLineItem(Harness.LineItem(await h.AccountAsync(AccountType.OperatingRevenue, context: db), amount));
+        invoice.AddLine(Harness.Line(await h.AccountAsync(AccountType.OperatingRevenue, context: db), amount));
         await db.PostAsync(invoice);
         return invoice;
     }
 
     private static async Task PaymentAsync(Harness h, AccountingDbContext db, Account payable, Currency currency, decimal rate, decimal amount)
     {
-        var payment = new SupplierPayment
+        var payment = new PurchasePayment
         {
             AccountId = payable.Id,
-            TransactionDate = DateTime.Now,
+            EntryDate = DateTime.Now,
             Narration = "payment",
             ExchangeRateId = (await h.ExchangeRateAsync(rate, currency, context: db)).Id,
             CurrencyId = currency.Id,
         };
-        payment.AddLineItem(Harness.LineItem(await h.AccountAsync(AccountType.Bank, "Bank " + Guid.NewGuid().ToString("N")[..6], currency, db), amount));
+        payment.AddLine(Harness.Line(await h.AccountAsync(AccountType.Bank, "Bank " + Guid.NewGuid().ToString("N")[..6], currency, db), amount));
         await db.PostAsync(payment);
     }
 
     private static async Task BillAsync(Harness h, AccountingDbContext db, Account payable, Currency currency, decimal rate, decimal amount,
         Currency? lineCurrency = null)
     {
-        var bill = new SupplierBill
+        var bill = new PurchaseBill
         {
             AccountId = payable.Id,
-            TransactionDate = DateTime.Now,
+            EntryDate = DateTime.Now,
             Narration = "bill",
             ExchangeRateId = (await h.ExchangeRateAsync(rate, currency, context: db)).Id,
             CurrencyId = currency.Id,
         };
-        bill.AddLineItem(Harness.LineItem(await h.AccountAsync(AccountType.NonCurrentAsset, currency: lineCurrency, context: db), amount));
+        bill.AddLine(Harness.Line(await h.AccountAsync(AccountType.NonCurrentAsset, currency: lineCurrency, context: db), amount));
         await db.PostAsync(bill);
     }
 
     [Fact]
-    public async Task ReportingPeriodRelationships()
+    public async Task PeriodRelationships()
     {
         await using var h = await Harness.CreateAsync();
         var db = h.Db;
 
-        var period = new ReportingPeriod { PeriodCount = 1, CalendarYear = DateTime.Now.Year, EntityId = h.Entity.Id };
-        db.ReportingPeriods.Add(period);
+        var period = new Period { PeriodCount = 1, CalendarYear = DateTime.Now.Year, EntityId = h.Entity.Id };
+        db.Periods.Add(period);
         await db.SaveChangesAsync();
 
-        var last = await db.ReportingPeriods.OrderBy(p => p.Id).LastAsync();
+        var last = await db.Periods.OrderBy(p => p.Id).LastAsync();
         Assert.Equal(period.CalendarYear, last.CalendarYear);
     }
 
     [Fact]
-    public async Task ReportingPeriodEntityScope()
+    public async Task PeriodEntityScope()
     {
         await using var h = await Harness.CreateAsync();
         var other = new Entity { Name = "Other entity" };
@@ -101,39 +101,39 @@ public class ReportingPeriodTests
 
         await using var otherDb = h.ContextFor(other.Id);
 
-        Assert.Equal(0, await otherDb.ReportingPeriods.CountAsync());
-        Assert.Equal(1, await h.Db.ReportingPeriods.CountAsync());
+        Assert.Equal(0, await otherDb.Periods.CountAsync());
+        Assert.Equal(1, await h.Db.Periods.CountAsync());
     }
 
     [Fact]
-    public async Task ReportingPeriodRecycling()
+    public async Task PeriodRecycling()
     {
         await using var h = await Harness.CreateAsync();
         var db = h.Db;
 
-        var period = new ReportingPeriod { PeriodCount = 1, CalendarYear = DateTime.Now.Year };
+        var period = new Period { PeriodCount = 1, CalendarYear = DateTime.Now.Year };
 
         Assert.Equal(Microsoft.EntityFrameworkCore.EntityState.Detached, db.Entry(period).State);
-        Assert.Empty(await db.RecycledObjects.ToListAsync());
+        Assert.Empty(await db.Tombstones.ToListAsync());
     }
 
     [Fact]
-    public async Task ReportingPeriodDates()
+    public async Task PeriodDates()
     {
         await using var h = await Harness.CreateAsync();
         var db = h.Db;
         var entity = await db.RequireEntityAsync(h.Entity.Id);
 
-        Assert.Equal(DateTime.Now.Year, Periods.Year(DateTime.Now, entity.YearStart));
-        Assert.Equal(2025, Periods.Year(new DateTime(2025, 6, 25), entity.YearStart));
-        Assert.Equal(new DateTime(2025, 1, 1), Periods.PeriodStart(new DateTime(2025, 6, 25), entity.YearStart));
+        Assert.Equal(DateTime.Now.Year, PeriodMath.Year(DateTime.Now, entity.YearStart));
+        Assert.Equal(2025, PeriodMath.Year(new DateTime(2025, 6, 25), entity.YearStart));
+        Assert.Equal(new DateTime(2025, 1, 1), PeriodMath.PeriodStart(new DateTime(2025, 6, 25), entity.YearStart));
 
         entity.YearStart = 4;
         await db.SaveChangesAsync();
 
-        Assert.Equal(2024, Periods.Year(new DateTime(2025, 3, 25), entity.YearStart));
-        Assert.Equal(new DateTime(2024, 4, 1), Periods.PeriodStart(new DateTime(2025, 3, 25), entity.YearStart));
-        Assert.Equal(new DateTime(2025, 3, 31), Periods.PeriodEnd(new DateTime(2025, 3, 25), entity.YearStart));
+        Assert.Equal(2024, PeriodMath.Year(new DateTime(2025, 3, 25), entity.YearStart));
+        Assert.Equal(new DateTime(2024, 4, 1), PeriodMath.PeriodStart(new DateTime(2025, 3, 25), entity.YearStart));
+        Assert.Equal(new DateTime(2025, 3, 31), PeriodMath.PeriodEnd(new DateTime(2025, 3, 25), entity.YearStart));
     }
 
     [Fact]
@@ -143,12 +143,12 @@ public class ReportingPeriodTests
         var db = h.Db;
         var entity = await db.RequireEntityAsync(h.Entity.Id);
 
-        var ex = await Assert.ThrowsAsync<MissingReportingPeriod>(() => db.GetPeriodAsync(new DateTime(1970, 1, 1), entity));
-        Assert.Contains("has no reporting period defined for the year", ex.Message);
+        var ex = await Assert.ThrowsAsync<MissingPeriod>(() => db.GetPeriodAsync(new DateTime(1970, 1, 1), entity));
+        Assert.Contains("has no period defined for the year", ex.Message);
     }
 
     [Fact]
-    public async Task TransactionCurrencies()
+    public async Task EntryCurrencies()
     {
         await using var h = await Harness.CreateAsync();
         var db = h.Db;
@@ -160,13 +160,13 @@ public class ReportingPeriodTests
         var invoice = await InvoiceAsync(h, db, receivable, currency1, 100m, 100m);
 
         var forex = await h.AccountAsync(AccountType.NonOperatingRevenue, "Forex", context: db);
-        db.Assignments.Add(new Assignment
+        db.Settlements.Add(new Settlement
         {
             EntityId = h.Entity.Id,
-            AssignmentDate = DateTime.Now,
-            TransactionId = receipt.Id,
-            ClearedId = invoice.Id,
-            ClearedType = ClearableType.Transaction,
+            SettlementDate = DateTime.Now,
+            EntryId = receipt.Id,
+            TargetId = invoice.Id,
+            TargetType = SettlementTarget.Entry,
             Amount = 100m,
             ForexAccountId = forex.Id,
         });
@@ -180,16 +180,16 @@ public class ReportingPeriodTests
         await PaymentAsync(h, db, payable, currency2, 100m, 50m);
         await BillAsync(h, db, payable, currency2, 110m, 100m);
 
-        var currencies = await db.TransactionCurrenciesAsync(period);
+        var currencies = await db.EntryCurrenciesAsync(period);
         Assert.Equal(2, currencies.Count);
         Assert.Equal(currency1.Id, currencies[0].CurrencyId);
         Assert.Equal(currency2.Id, currencies[1].CurrencyId);
 
-        var receivableCurrencies = await db.TransactionCurrenciesAsync(period, receivable.Id);
+        var receivableCurrencies = await db.EntryCurrenciesAsync(period, receivable.Id);
         Assert.Single(receivableCurrencies);
         Assert.Equal(currency1.Id, receivableCurrencies[0].CurrencyId);
 
-        var payableCurrencies = await db.TransactionCurrenciesAsync(period, payable.Id);
+        var payableCurrencies = await db.EntryCurrenciesAsync(period, payable.Id);
         Assert.Single(payableCurrencies);
         Assert.Equal(currency2.Id, payableCurrencies[0].CurrencyId);
     }
@@ -215,7 +215,7 @@ public class ReportingPeriodTests
         var forex = await h.AccountAsync(AccountType.Equity, context: db);
 
         var ex = await Assert.ThrowsAsync<InvalidPeriodStatus>(() => db.PrepareBalancesTranslationAsync(h.Period, forex.Id));
-        Assert.Contains("Reporting Period must have Adjusting status to translate foreign balances", ex.Message);
+        Assert.Contains("Period must have Adjusting status to translate foreign balances", ex.Message);
     }
 
     [Fact]
@@ -224,14 +224,14 @@ public class ReportingPeriodTests
         await using var h = await Harness.CreateAsync();
         var db = h.Db;
         var forex = await h.AccountAsync(AccountType.Equity, context: db);
-        db.AccountingOptions.ReportingPeriodStatusNames[Accounting.PeriodStatus.Adjusting] = "Translating";
+        db.AccountingOptions.PeriodStatusNames[Accounting.PeriodStatus.Adjusting] = "Translating";
 
         var ex = await Assert.ThrowsAsync<InvalidPeriodStatus>(() => db.PrepareBalancesTranslationAsync(h.Period, forex.Id));
-        Assert.Equal("Reporting Period must have Translating status to translate foreign balances", ex.Message);
+        Assert.Equal("Period must have Translating status to translate foreign balances", ex.Message);
     }
 
     [Fact]
-    public async Task MissingClosingRate()
+    public async Task MissingPeriodRate()
     {
         await using var h = await Harness.CreateAsync();
         var db = h.Db;
@@ -244,8 +244,8 @@ public class ReportingPeriodTests
         var receivable = await h.AccountAsync(AccountType.Receivable, "Receivable 1", currency1, db);
         await ReceiptAsync(h, db, receivable, currency1, 110m, 100m);
 
-        var ex = await Assert.ThrowsAsync<MissingClosingRate>(() => db.PrepareBalancesTranslationAsync(adjusting, forex.Id));
-        Assert.Contains($"Closing Rate for {currency1.CurrencyCode} is missing", ex.Message);
+        var ex = await Assert.ThrowsAsync<MissingPeriodRate>(() => db.PrepareBalancesTranslationAsync(adjusting, forex.Id));
+        Assert.Contains($"Period Rate for {currency1.CurrencyCode} is missing", ex.Message);
     }
 
     [Fact]
@@ -257,7 +257,7 @@ public class ReportingPeriodTests
         var adjusting = Harness.AdjustingCopy(h.Period);
 
         var currency1 = await h.CurrencyAsync(context: db);
-        await ClosingRateAsync(h, db, h.Period, currency1, 100m);
+        await PeriodRateAsync(h, db, h.Period, currency1, 100m);
 
         // Receivables
         var account1 = await h.AccountAsync(AccountType.Receivable, "Receivable 1", currency1, db);
@@ -265,10 +265,10 @@ public class ReportingPeriodTests
         await ReceiptAsync(h, db, account1, currency1, 110m, 100m);
         await ReceiptAsync(h, db, account2, currency1, 90m, 100m);
 
-        var transactions = await db.PrepareBalancesTranslationAsync(adjusting, forex.Id);
+        var entries = await db.PrepareBalancesTranslationAsync(adjusting, forex.Id);
 
-        await AssertTranslationAsync(db, transactions[0], account1.Id, credited: true, amount: 1000m, currency1.CurrencyCode, h.Period.CalendarYear);
-        await AssertTranslationAsync(db, transactions[1], account2.Id, credited: false, amount: 1000m, currency1.CurrencyCode, h.Period.CalendarYear);
+        await AssertTranslationAsync(db, entries[0], account1.Id, credited: true, amount: 1000m, currency1.CurrencyCode, h.Period.CalendarYear);
+        await AssertTranslationAsync(db, entries[1], account2.Id, credited: false, amount: 1000m, currency1.CurrencyCode, h.Period.CalendarYear);
 
         // Payables
         var account3 = await h.AccountAsync(AccountType.Payable, "Payable 3", currency1, db);
@@ -276,10 +276,10 @@ public class ReportingPeriodTests
         await BillAsync(h, db, account3, currency1, 110m, 100m, currency1);
         await BillAsync(h, db, account4, currency1, 90m, 100m, currency1);
 
-        transactions = await db.PrepareBalancesTranslationAsync(adjusting, forex.Id);
+        entries = await db.PrepareBalancesTranslationAsync(adjusting, forex.Id);
 
-        await AssertTranslationAsync(db, transactions[0], account3.Id, credited: false, amount: 1000m, currency1.CurrencyCode, h.Period.CalendarYear);
-        await AssertTranslationAsync(db, transactions[1], account4.Id, credited: true, amount: 1000m, currency1.CurrencyCode, h.Period.CalendarYear);
+        await AssertTranslationAsync(db, entries[0], account3.Id, credited: false, amount: 1000m, currency1.CurrencyCode, h.Period.CalendarYear);
+        await AssertTranslationAsync(db, entries[1], account4.Id, credited: true, amount: 1000m, currency1.CurrencyCode, h.Period.CalendarYear);
     }
 
     private static async Task AssertTranslationAsync(AccountingDbContext db, JournalEntry translation, long accountId, bool credited, decimal amount,
@@ -293,7 +293,7 @@ public class ReportingPeriodTests
     }
 
     [Fact]
-    public async Task ClosingTransactions()
+    public async Task Translations()
     {
         await using var h = await Harness.CreateAsync();
         var db = h.Db;
@@ -301,7 +301,7 @@ public class ReportingPeriodTests
         var forex = await h.AccountAsync(AccountType.Equity, context: db);
 
         var currency1 = await h.CurrencyAsync(context: db);
-        await ClosingRateAsync(h, db, period, currency1, 100m);
+        await PeriodRateAsync(h, db, period, currency1, 100m);
 
         // Receivables
         var account1 = await h.AccountAsync(AccountType.Receivable, "Receivable 1", currency1, db);
@@ -316,8 +316,8 @@ public class ReportingPeriodTests
         await BillAsync(h, db, account4, currency1, 90m, 100m, currency1);
 
         var currency2 = await h.CurrencyAsync(context: db);
-        var closingRate2 = await h.ExchangeRateAsync(100m, currency2, context: db);
-        db.ClosingRates.Add(new ClosingRate { ReportingPeriodId = period.Id, ExchangeRateId = closingRate2.Id });
+        var periodRate2 = await h.ExchangeRateAsync(100m, currency2, context: db);
+        db.PeriodRates.Add(new PeriodRate { PeriodId = period.Id, ExchangeRateId = periodRate2.Id });
         await db.SaveChangesAsync();
 
         await ReceiptAsync(h, db, account1, currency2, 90m, 100m);
@@ -325,42 +325,42 @@ public class ReportingPeriodTests
         var adjusting = Harness.AdjustingCopy(period);
         await db.PrepareBalancesTranslationAsync(adjusting, forex.Id);
 
-        var transactions = await db.GetTranslationsAsync(adjusting);
+        var entries = await db.GetTranslationsAsync(adjusting);
 
         Assert.Equal(
             [
                 new TranslationLine(currency1.CurrencyCode, 100m, -100m, -11000m, -10000m, -1000m, false),
                 new TranslationLine(currency2.CurrencyCode, 100m, -100m, -9000m, -10000m, 1000m, false),
             ],
-            transactions[account1.Name]);
+            entries[account1.Name]);
         Assert.Equal(
             [new TranslationLine(currency1.CurrencyCode, 100m, -100m, -9000m, -10000m, 1000m, false)],
-            transactions[account2.Name]);
+            entries[account2.Name]);
         Assert.Equal(
             [new TranslationLine(currency1.CurrencyCode, 100m, -100m, -11000m, -10000m, 1000m, false)],
-            transactions[account3.Name]);
+            entries[account3.Name]);
         Assert.Equal(
             [new TranslationLine(currency1.CurrencyCode, 100m, -100m, -9000m, -10000m, -1000m, false)],
-            transactions[account4.Name]);
+            entries[account4.Name]);
 
         await db.PostTranslationsAsync(adjusting);
 
-        transactions = await db.GetTranslationsAsync(adjusting);
+        entries = await db.GetTranslationsAsync(adjusting);
 
         Assert.Equal(
             [
                 new TranslationLine(currency1.CurrencyCode, 100m, -100m, -11000m, -10000m, -1000m, true),
                 new TranslationLine(currency2.CurrencyCode, 100m, -100m, -9000m, -10000m, 1000m, true),
             ],
-            transactions[account1.Name]);
+            entries[account1.Name]);
         Assert.Equal(
             [new TranslationLine(currency1.CurrencyCode, 100m, -100m, -9000m, -10000m, 1000m, true)],
-            transactions[account2.Name]);
+            entries[account2.Name]);
         Assert.Equal(
             [new TranslationLine(currency1.CurrencyCode, 100m, -100m, -11000m, -10000m, 1000m, true)],
-            transactions[account3.Name]);
+            entries[account3.Name]);
         Assert.Equal(
             [new TranslationLine(currency1.CurrencyCode, 100m, -100m, -9000m, -10000m, -1000m, true)],
-            transactions[account4.Name]);
+            entries[account4.Name]);
     }
 }

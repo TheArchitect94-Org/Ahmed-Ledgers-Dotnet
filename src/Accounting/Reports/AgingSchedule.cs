@@ -66,9 +66,9 @@ public sealed class AgingSchedule
         {
             var accountBalances = Brackets.ToDictionary(b => b.Label, _ => 0m);
             var schedule = new AccountSchedule(Db, account, CurrencyId, EndDate);
-            await schedule.GetTransactionsAsync(ct);
+            await schedule.GetEntriesAsync(ct);
 
-            foreach (var line in schedule.Transactions.Where(l => l.UnclearedAmount > 0))
+            foreach (var line in schedule.Entries.Where(l => l.UnclearedAmount > 0))
             {
                 var bracket = BracketFor(line.Age).Label;
                 Balances[bracket] += line.UnclearedAmount;

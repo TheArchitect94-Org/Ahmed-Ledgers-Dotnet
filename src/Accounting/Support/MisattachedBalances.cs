@@ -5,17 +5,17 @@ using Accounting.Services;
 
 namespace Accounting.Support;
 
-/// <summary>A balance attached to the reporting period of the year it was entered in instead of the one it belongs to.</summary>
-public sealed record MisattachedBalance(Balance Balance, ReportingPeriod From, ReportingPeriod? To, string? Blocked);
+/// <summary>A balance attached to the period of the year it was entered in instead of the one it belongs to.</summary>
+public sealed record MisattachedBalance(Balance Balance, Period From, Period? To, string? Blocked);
 
-/// <summary>Finds and moves balances attached to the wrong reporting period.</summary>
+/// <summary>Finds and moves balances attached to the wrong period.</summary>
 public static class MisattachedBalances
 {
     /// <summary>The reason a finding is blocked when its period, or the period it would move to, is closed.</summary>
-    public const string ClosedPeriod = "Reporting Period is closed";
+    public const string ClosedPeriod = "Period is closed";
 
     /// <summary>The reason a finding is blocked when the period it would move to does not exist.</summary>
-    public const string MissingPeriod = "Reporting Period does not exist";
+    public const string MissingPeriod = "Period does not exist";
 
     /// <summary>The misattached balances of the entity, or of every entity when none is given.</summary>
     public static async Task<List<MisattachedBalance>> FindAsync(this AccountingDbContext db, Entity? entity = null, CancellationToken ct = default)
@@ -38,24 +38,24 @@ public static class MisattachedBalances
     {
         var repairable = findings.Where(f => f.Blocked is null).ToList();
 
-        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await using var dbTransaction = await db.Database.BeginTransactionAsync(ct);
         foreach (var finding in repairable)
         {
             var balance = finding.Balance;
             var code = balance.Currency!.CurrencyCode;
-            var generatedFrom = $"{balance.AccountId}{code}{finding.From.CalendarYear}";
-            var transactionNo = balance.TransactionNo == generatedFrom
+            var defaultNumber = $"{balance.AccountId}{code}{finding.From.CalendarYear}";
+            var number = balance.Number == defaultNumber
                 ? $"{balance.AccountId}{code}{finding.To!.CalendarYear}"
-                : balance.TransactionNo;
+                : balance.Number;
 
             await db.Unscoped<Balance>()
                 .Where(b => b.Id == balance.Id)
                 .ExecuteUpdateAsync(s => s
-                    .SetProperty(b => b.ReportingPeriodId, finding.To!.Id)
-                    .SetProperty(b => b.TransactionNo, transactionNo), ct);
+                    .SetProperty(b => b.PeriodId, finding.To!.Id)
+                    .SetProperty(b => b.Number, number), ct);
         }
 
-        await transaction.CommitAsync(ct);
+        await dbTransaction.CommitAsync(ct);
         return repairable.Count;
     }
 
@@ -67,7 +67,7 @@ public static class MisattachedBalances
         }
 
         // Read without tracking: a balance this context tracked would come back with its values as they were in memory
-        var periods = await db.Unscoped<ReportingPeriod>()
+        var periods = await db.Unscoped<Period>()
             .AsNoTracking()
             .Where(p => p.EntityId == entity.Id)
             .ToDictionaryAsync(p => p.Id, ct);
@@ -83,7 +83,7 @@ public static class MisattachedBalances
         var findings = new List<MisattachedBalance>();
         foreach (var balance in balances)
         {
-            if (!periods.TryGetValue(balance.ReportingPeriodId, out var from)
+            if (!periods.TryGetValue(balance.PeriodId, out var from)
                 || balance.CreatedAt.Month >= entity.YearStart
                 || from.CalendarYear != balance.CreatedAt.Year)
             {
@@ -97,7 +97,7 @@ public static class MisattachedBalances
         return findings;
     }
 
-    private static string? Blocked(ReportingPeriod from, ReportingPeriod? to)
+    private static string? Blocked(Period from, Period? to)
     {
         if (to is null)
         {

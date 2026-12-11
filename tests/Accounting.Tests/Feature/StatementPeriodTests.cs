@@ -9,44 +9,44 @@ public class StatementPeriodTests
     private static DateTime YearWithoutAPeriod => new(DateTime.Now.Year - 10, 6, 30);
 
     [Fact]
-    public async Task IncomeStatementWithoutAReportingPeriod()
+    public async Task IncomeStatementWithoutAPeriod()
     {
         await using var h = await Harness.CreateAsync();
         var statement = new IncomeStatement(h.Db, h.Entity, null, YearWithoutAPeriod);
 
-        var error = await Assert.ThrowsAsync<MissingReportingPeriod>(() => statement.GetSectionsAsync());
-        Assert.Equal($"Entity 'Test Entity' has no reporting period defined for the year {YearWithoutAPeriod.Year}", error.Message);
+        var error = await Assert.ThrowsAsync<MissingPeriod>(() => statement.GetSectionsAsync());
+        Assert.Equal($"Entity 'Test Entity' has no period defined for the year {YearWithoutAPeriod.Year}", error.Message);
     }
 
     [Fact]
-    public async Task BalanceSheetWithoutAReportingPeriod()
+    public async Task BalanceSheetWithoutAPeriod()
     {
         await using var h = await Harness.CreateAsync();
         var statement = new BalanceSheet(h.Db, h.Entity, YearWithoutAPeriod);
 
-        await Assert.ThrowsAsync<MissingReportingPeriod>(() => statement.GetSectionsAsync());
+        await Assert.ThrowsAsync<MissingPeriod>(() => statement.GetSectionsAsync());
     }
 
     [Fact]
-    public async Task CashFlowStatementWithoutAReportingPeriod()
+    public async Task CashFlowStatementWithoutAPeriod()
     {
         await using var h = await Harness.CreateAsync();
         var statement = new CashFlowStatement(h.Db, h.Entity, null, YearWithoutAPeriod);
 
-        await Assert.ThrowsAsync<MissingReportingPeriod>(() => statement.GetSectionsAsync());
+        await Assert.ThrowsAsync<MissingPeriod>(() => statement.GetSectionsAsync());
     }
 
     [Fact]
-    public async Task TrialBalanceWithoutAReportingPeriod()
+    public async Task TrialBalanceWithoutAPeriod()
     {
         await using var h = await Harness.CreateAsync();
         var statement = new TrialBalance(h.Db, h.Entity, YearWithoutAPeriod.Year);
 
-        await Assert.ThrowsAsync<MissingReportingPeriod>(() => statement.GetSectionsAsync());
+        await Assert.ThrowsAsync<MissingPeriod>(() => statement.GetSectionsAsync());
     }
 
     [Fact]
-    public async Task StatementsWithAReportingPeriodKeepIt()
+    public async Task StatementsWithAPeriodKeepIt()
     {
         await using var h = await Harness.CreateAsync();
 
@@ -55,7 +55,7 @@ public class StatementPeriodTests
         var cashFlow = new CashFlowStatement(h.Db, h.Entity);
         await cashFlow.GetSectionsAsync();
 
-        Assert.Equal(h.Period.Id, incomeStatement.ReportingPeriod?.Id);
-        Assert.Equal(h.Period.Id, cashFlow.ReportingPeriod?.Id);
+        Assert.Equal(h.Period.Id, incomeStatement.Period?.Id);
+        Assert.Equal(h.Period.Id, cashFlow.Period?.Id);
     }
 }

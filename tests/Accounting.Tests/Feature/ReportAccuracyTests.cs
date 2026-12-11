@@ -3,7 +3,7 @@ using Accounting.Data;
 using Accounting.Models;
 using Accounting.Reports;
 using Accounting.Services;
-using Accounting.Transactions;
+using Accounting.Entries;
 
 namespace Accounting.Tests.Feature;
 
@@ -12,7 +12,7 @@ public class ReportAccuracyTests
     private static async Task<Harness> CreateAsync()
     {
         var h = await Harness.CreateAsync();
-        h.Db.ReportingPeriods.Add(new ReportingPeriod { CalendarYear = 2024, PeriodCount = 1, EntityId = h.Entity.Id });
+        h.Db.Periods.Add(new Period { CalendarYear = 2024, PeriodCount = 1, EntityId = h.Entity.Id });
         await h.Db.SaveChangesAsync();
         return h;
     }
@@ -37,35 +37,35 @@ public class ReportAccuracyTests
         var journal = new JournalEntry
         {
             AccountId = account.Id,
-            TransactionDate = date,
+            EntryDate = date,
             Narration = "journal",
             Credited = credited,
         };
-        journal.AddLineItem(Harness.LineItem(await AccountOfAsync(h, lineType), amount));
+        journal.AddLine(Harness.Line(await AccountOfAsync(h, lineType), amount));
         await h.Db.PostAsync(journal);
     }
 
-    private static async Task<ClientInvoice> PostInvoiceAsync(Harness h, Account client)
+    private static async Task<SalesInvoice> PostInvoiceAsync(Harness h, Account client)
     {
-        var invoice = new ClientInvoice { AccountId = client.Id, TransactionDate = new DateTime(2024, 3, 10), Narration = "invoice" };
-        invoice.AddLineItem(Harness.LineItem(await AccountOfAsync(h, AccountType.OperatingRevenue), 100m));
+        var invoice = new SalesInvoice { AccountId = client.Id, EntryDate = new DateTime(2024, 3, 10), Narration = "invoice" };
+        invoice.AddLine(Harness.Line(await AccountOfAsync(h, AccountType.OperatingRevenue), 100m));
         await h.Db.PostAsync(invoice);
         return invoice;
     }
 
-    private static async Task ClearInvoiceAsync(Harness h, Account client, ClientInvoice invoice)
+    private static async Task ClearInvoiceAsync(Harness h, Account client, SalesInvoice invoice)
     {
-        var receipt = new ClientReceipt { AccountId = client.Id, TransactionDate = new DateTime(2024, 8, 1), Narration = "receipt" };
-        receipt.AddLineItem(Harness.LineItem(await AccountOfAsync(h, AccountType.Bank), 100m));
+        var receipt = new SalesReceipt { AccountId = client.Id, EntryDate = new DateTime(2024, 8, 1), Narration = "receipt" };
+        receipt.AddLine(Harness.Line(await AccountOfAsync(h, AccountType.Bank), 100m));
         await h.Db.PostAsync(receipt);
 
-        h.Db.Assignments.Add(new Assignment
+        h.Db.Settlements.Add(new Settlement
         {
             EntityId = h.Entity.Id,
-            AssignmentDate = new DateTime(2024, 8, 1),
-            TransactionId = receipt.Id,
-            ClearedId = invoice.Id,
-            ClearedType = ClearableType.Transaction,
+            SettlementDate = new DateTime(2024, 8, 1),
+            EntryId = receipt.Id,
+            TargetId = invoice.Id,
+            TargetType = SettlementTarget.Entry,
             Amount = 100m,
         });
         await h.Db.SaveChangesAsync();
@@ -87,10 +87,10 @@ public class ReportAccuracyTests
         await PostInvoiceAsync(h, client);
 
         var schedule = new AccountSchedule(h.Db, client, null, new DateTime(2024, 10, 31));
-        await schedule.GetTransactionsAsync();
+        await schedule.GetEntriesAsync();
 
         var statement = new AccountStatement(h.Db, client, null, null, new DateTime(2024, 10, 31));
-        await statement.GetTransactionsAsync();
+        await statement.GetEntriesAsync();
 
         var incomeStatement = new IncomeStatement(h.Db, h.Entity, endDate: new DateTime(2024, 12, 31));
         await incomeStatement.GetSectionsAsync();
@@ -98,8 +98,8 @@ public class ReportAccuracyTests
         var aging = new AgingSchedule(h.Db, h.Entity, AccountType.Receivable, new DateTime(2024, 10, 31));
         await aging.GetSectionsAsync();
 
-        Assert.Single(schedule.Transactions);
-        Assert.Single(statement.Transactions);
+        Assert.Single(schedule.Entries);
+        Assert.Single(statement.Entries);
         Assert.Equal(100m, incomeStatement.Results[Statements.NetProfit]);
         Assert.Equal(100m, aging.Balances.Values.Sum());
     }
@@ -113,12 +113,12 @@ public class ReportAccuracyTests
         await ClearInvoiceAsync(h, client, invoice);
 
         var before = new AccountSchedule(h.Db, client, null, new DateTime(2024, 7, 31));
-        await before.GetTransactionsAsync();
+        await before.GetEntriesAsync();
         Assert.Equal(100m, before.UnclearedAmount);
         Assert.Equal(0m, before.AmountCleared);
 
         var onTheDay = new AccountSchedule(h.Db, client, null, new DateTime(2024, 8, 1));
-        await onTheDay.GetTransactionsAsync();
+        await onTheDay.GetEntriesAsync();
         Assert.Equal(0m, onTheDay.UnclearedAmount);
 
         var aging = new AgingSchedule(h.Db, h.Entity, AccountType.Receivable, new DateTime(2024, 7, 31));
@@ -196,11 +196,11 @@ public class ReportAccuracyTests
             AccountId = account.Id,
             CurrencyId = h.Currency.Id,
             ExchangeRateId = rate.Id,
-            ReportingPeriodId = h.Period.Id,
-            TransactionDate = DateTime.Now.AddYears(-1),
+            PeriodId = h.Period.Id,
+            EntryDate = DateTime.Now.AddYears(-1),
             Reference = "opening",
-            TransactionType = TransactionType.JN,
-            BalanceType = EntryType.Debit,
+            EntryKind = EntryKind.Journal,
+            BalanceType = Side.Debit,
             BalanceValue = 500m,
         });
         await h.Db.SaveChangesAsync();

@@ -4,7 +4,7 @@ using Accounting.Exceptions;
 using Accounting.Models;
 using Accounting.Reports;
 using Accounting.Services;
-using Accounting.Transactions;
+using Accounting.Entries;
 
 namespace Accounting.Tests.Feature;
 
@@ -16,7 +16,7 @@ public class AccountScheduleTests
         return (int)(now - now.AddYears(-1)).TotalDays;
     }
 
-    private static async Task<Balance> OpeningAsync(Harness h, Account account, EntryType type, decimal value, Currency? currency = null,
+    private static async Task<Balance> OpeningAsync(Harness h, Account account, Side type, decimal value, Currency? currency = null,
         decimal rate = 1m)
     {
         var balanceCurrency = currency ?? h.Currency;
@@ -26,10 +26,10 @@ public class AccountScheduleTests
             AccountId = account.Id,
             CurrencyId = balanceCurrency.Id,
             ExchangeRateId = exchangeRate.Id,
-            ReportingPeriodId = h.Period.Id,
-            TransactionDate = DateTime.Now.AddYears(-1),
+            PeriodId = h.Period.Id,
+            EntryDate = DateTime.Now.AddYears(-1),
             Reference = "opening",
-            TransactionType = TransactionType.JN,
+            EntryKind = EntryKind.Journal,
             BalanceType = type,
             BalanceValue = value,
         };
@@ -38,37 +38,37 @@ public class AccountScheduleTests
         return balance;
     }
 
-    private static async Task<LineItem> LineAsync(Harness h, AccountType type, decimal amount, bool vat = false)
+    private static async Task<EntryLine> LineAsync(Harness h, AccountType type, decimal amount, bool tax = false)
     {
-        var line = Harness.LineItem(await h.AccountAsync(type), amount);
-        if (vat)
+        var line = Harness.Line(await h.AccountAsync(type), amount);
+        if (tax)
         {
-            line.AddVat(await h.VatAsync(16));
+            line.AddTax(await h.TaxAsync(16));
         }
 
         return line;
     }
 
-    private static async Task AssignAsync(Harness h, Transaction by, long clearedId, string clearedType, decimal amount)
+    private static async Task AssignAsync(Harness h, Entry by, long targetId, string clearedType, decimal amount)
     {
-        h.Db.Assignments.Add(new Assignment
+        h.Db.Settlements.Add(new Settlement
         {
             EntityId = h.Entity.Id,
-            TransactionId = by.Id,
-            ClearedId = clearedId,
-            ClearedType = clearedType,
+            EntryId = by.Id,
+            TargetId = targetId,
+            TargetType = clearedType,
             Amount = amount,
         });
         await h.Db.SaveChangesAsync();
     }
 
-    private static async Task PostInCurrencyAsync(Harness h, Transaction transaction, LineItem line, Currency currency, ExchangeRate rate)
+    private static async Task PostInCurrencyAsync(Harness h, Entry entry, EntryLine line, Currency currency, ExchangeRate rate)
     {
-        transaction.TransactionDate = DateTime.Now;
-        transaction.CurrencyId = currency.Id;
-        transaction.ExchangeRateId = rate.Id;
-        transaction.AddLineItem(line);
-        await h.Db.PostAsync(transaction);
+        entry.EntryDate = DateTime.Now;
+        entry.CurrencyId = currency.Id;
+        entry.ExchangeRateId = rate.Id;
+        entry.AddLine(line);
+        await h.Db.PostAsync(entry);
     }
 
     [Fact]
@@ -77,7 +77,7 @@ public class AccountScheduleTests
         await using var h = await Harness.CreateAsync();
 
         var error = Assert.Throws<MissingAccount>(() => new AccountSchedule(h.Db, null));
-        Assert.Equal("Account Schedule Transactions require an Account", error.Message);
+        Assert.Equal("Account Schedule Entries require an Account", error.Message);
     }
 
     [Fact]
@@ -98,36 +98,36 @@ public class AccountScheduleTests
         var rate = await h.ExchangeRateAsync(1m, currency);
         var account = await h.AccountAsync(AccountType.Receivable, currency: currency);
 
-        var balance = await OpeningAsync(h, account, EntryType.Debit, 50m, currency);
+        var balance = await OpeningAsync(h, account, Side.Debit, 50m, currency);
 
         // A receipt of 100 in the currency, clearing 15 of the opening balance
-        var receipt = new ClientReceipt { AccountId = account.Id, TransactionDate = DateTime.Now, Narration = "receipt" };
-        await PostInCurrencyAsync(h, receipt, Harness.LineItem(await h.AccountAsync(AccountType.Bank, currency: currency), 100m), currency, rate);
-        await AssignAsync(h, receipt, balance.Id, ClearableType.Balance, 15m);
+        var receipt = new SalesReceipt { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "receipt" };
+        await PostInCurrencyAsync(h, receipt, Harness.Line(await h.AccountAsync(AccountType.Bank, currency: currency), 100m), currency, rate);
+        await AssignAsync(h, receipt, balance.Id, SettlementTarget.Balance, 15m);
 
-        // An invoice of 100 with VAT, cleared 50 by a credit note of 50 with VAT
-        var invoice = new ClientInvoice { AccountId = account.Id, TransactionDate = DateTime.Now, Narration = "invoice" };
-        await PostInCurrencyAsync(h, invoice, await LineAsync(h, AccountType.OperatingRevenue, 100m, vat: true), currency, rate);
+        // An invoice of 100 with tax, cleared 50 by a credit note of 50 with tax
+        var invoice = new SalesInvoice { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "invoice" };
+        await PostInCurrencyAsync(h, invoice, await LineAsync(h, AccountType.OperatingRevenue, 100m, tax: true), currency, rate);
 
-        var creditNote = new CreditNote { AccountId = account.Id, TransactionDate = DateTime.Now, Narration = "credit note" };
-        await PostInCurrencyAsync(h, creditNote, await LineAsync(h, AccountType.OperatingRevenue, 50m, vat: true), currency, rate);
-        await AssignAsync(h, creditNote, invoice.Id, ClearableType.Transaction, 50m);
+        var creditNote = new CreditNote { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "credit note" };
+        await PostInCurrencyAsync(h, creditNote, await LineAsync(h, AccountType.OperatingRevenue, 50m, tax: true), currency, rate);
+        await AssignAsync(h, creditNote, invoice.Id, SettlementTarget.Entry, 50m);
 
         // A journal debiting the account 75, cleared 30 by a credit journal of 30 (a credit journal is not part of the schedule)
-        var debitJournal = new JournalEntry { AccountId = account.Id, TransactionDate = DateTime.Now, Narration = "debit journal", Credited = false };
+        var debitJournal = new JournalEntry { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "debit journal", Credited = false };
         await PostInCurrencyAsync(h, debitJournal, await LineAsync(h, AccountType.OtherExpense, 75m), currency, rate);
 
-        var creditJournal = new JournalEntry { AccountId = account.Id, TransactionDate = DateTime.Now, Narration = "credit journal" };
+        var creditJournal = new JournalEntry { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "credit journal" };
         await PostInCurrencyAsync(h, creditJournal, await LineAsync(h, AccountType.OtherExpense, 30m), currency, rate);
-        await AssignAsync(h, creditJournal, debitJournal.Id, ClearableType.Transaction, 30m);
+        await AssignAsync(h, creditJournal, debitJournal.Id, SettlementTarget.Entry, 30m);
 
         var schedule = new AccountSchedule(h.Db, account, currency.Id);
-        await schedule.GetTransactionsAsync();
+        await schedule.GetEntriesAsync();
 
-        Assert.Equal(3, schedule.Transactions.Count);
-        AssertLine(schedule.Transactions[0], balance.Id, isBalance: true, "Journal Entry", originalAmount: 50m, cleared: 15m, uncleared: 35m);
-        AssertLine(schedule.Transactions[1], invoice.Id, false, "Client Invoice", 116m, 50m, 66m);
-        AssertLine(schedule.Transactions[2], debitJournal.Id, false, "Journal Entry", 75m, 30m, 45m);
+        Assert.Equal(3, schedule.Entries.Count);
+        AssertLine(schedule.Entries[0], balance.Id, isBalance: true, "Journal Entry", originalAmount: 50m, cleared: 15m, uncleared: 35m);
+        AssertLine(schedule.Entries[1], invoice.Id, false, "Client Invoice", 116m, 50m, 66m);
+        AssertLine(schedule.Entries[2], debitJournal.Id, false, "Journal Entry", 75m, 30m, 45m);
 
         Assert.Equal(241m, schedule.OriginalAmount);
         Assert.Equal(95m, schedule.AmountCleared);
@@ -144,36 +144,36 @@ public class AccountScheduleTests
         var rate = await h.ExchangeRateAsync(1m, currency);
         var account = await h.AccountAsync(AccountType.Payable, currency: currency);
 
-        var balance = await OpeningAsync(h, account, EntryType.Credit, 60m, currency);
+        var balance = await OpeningAsync(h, account, Side.Credit, 60m, currency);
 
         // A payment of 100 in the currency, clearing 24 of the opening balance
-        var payment = new SupplierPayment { AccountId = account.Id, TransactionDate = DateTime.Now, Narration = "payment" };
-        await PostInCurrencyAsync(h, payment, Harness.LineItem(await h.AccountAsync(AccountType.Bank, currency: currency), 100m), currency, rate);
-        await AssignAsync(h, payment, balance.Id, ClearableType.Balance, 24m);
+        var payment = new PurchasePayment { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "payment" };
+        await PostInCurrencyAsync(h, payment, Harness.Line(await h.AccountAsync(AccountType.Bank, currency: currency), 100m), currency, rate);
+        await AssignAsync(h, payment, balance.Id, SettlementTarget.Balance, 24m);
 
-        // A bill of 300 with VAT, cleared 85 by a debit note of 175 with VAT
-        var bill = new SupplierBill { AccountId = account.Id, TransactionDate = DateTime.Now, Narration = "bill" };
-        await PostInCurrencyAsync(h, bill, await LineAsync(h, AccountType.DirectExpense, 300m, vat: true), currency, rate);
+        // A bill of 300 with tax, cleared 85 by a debit note of 175 with tax
+        var bill = new PurchaseBill { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "bill" };
+        await PostInCurrencyAsync(h, bill, await LineAsync(h, AccountType.DirectExpense, 300m, tax: true), currency, rate);
 
-        var debitNote = new DebitNote { AccountId = account.Id, TransactionDate = DateTime.Now, Narration = "debit note" };
-        await PostInCurrencyAsync(h, debitNote, await LineAsync(h, AccountType.OverheadExpense, 175m, vat: true), currency, rate);
-        await AssignAsync(h, debitNote, bill.Id, ClearableType.Transaction, 85m);
+        var debitNote = new DebitNote { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "debit note" };
+        await PostInCurrencyAsync(h, debitNote, await LineAsync(h, AccountType.OverheadExpense, 175m, tax: true), currency, rate);
+        await AssignAsync(h, debitNote, bill.Id, SettlementTarget.Entry, 85m);
 
-        // A debit journal of 180 on a payable (not part of the schedule), cleared 112.8 by a credit journal of 240 with VAT
-        var debitJournal = new JournalEntry { AccountId = account.Id, TransactionDate = DateTime.Now, Narration = "debit journal", Credited = false };
+        // A debit journal of 180 on a payable (not part of the schedule), cleared 112.8 by a credit journal of 240 with tax
+        var debitJournal = new JournalEntry { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "debit journal", Credited = false };
         await PostInCurrencyAsync(h, debitJournal, await LineAsync(h, AccountType.OtherExpense, 180m), currency, rate);
 
-        var creditJournal = new JournalEntry { AccountId = account.Id, TransactionDate = DateTime.Now, Narration = "credit journal" };
-        await PostInCurrencyAsync(h, creditJournal, await LineAsync(h, AccountType.OtherExpense, 240m, vat: true), currency, rate);
-        await AssignAsync(h, debitJournal, creditJournal.Id, ClearableType.Transaction, 112.8m);
+        var creditJournal = new JournalEntry { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "credit journal" };
+        await PostInCurrencyAsync(h, creditJournal, await LineAsync(h, AccountType.OtherExpense, 240m, tax: true), currency, rate);
+        await AssignAsync(h, debitJournal, creditJournal.Id, SettlementTarget.Entry, 112.8m);
 
         var schedule = new AccountSchedule(h.Db, account, currency.Id);
-        await schedule.GetTransactionsAsync();
+        await schedule.GetEntriesAsync();
 
-        Assert.Equal(3, schedule.Transactions.Count);
-        AssertLine(schedule.Transactions[0], balance.Id, isBalance: true, "Journal Entry", 60m, 24m, 36m);
-        AssertLine(schedule.Transactions[1], bill.Id, false, "Supplier Bill", 348m, 85m, 263m);
-        AssertLine(schedule.Transactions[2], creditJournal.Id, false, "Journal Entry", 278.4m, 112.8m, 165.6m);
+        Assert.Equal(3, schedule.Entries.Count);
+        AssertLine(schedule.Entries[0], balance.Id, isBalance: true, "Journal Entry", 60m, 24m, 36m);
+        AssertLine(schedule.Entries[1], bill.Id, false, "Supplier Bill", 348m, 85m, 263m);
+        AssertLine(schedule.Entries[2], creditJournal.Id, false, "Journal Entry", 278.4m, 112.8m, 165.6m);
 
         Assert.Equal(686.4m, schedule.OriginalAmount);
         Assert.Equal(221.8m, schedule.AmountCleared);
@@ -193,40 +193,40 @@ public class AccountScheduleTests
         var rate = await h.ExchangeRateAsync(105m, foreign);
         var baseRate = await h.ExchangeRateAsync(1m, h.Currency);
 
-        // Reporting currency: an opening balance of 60 cleared 24 by a payment; a bill of 300 with VAT cleared 85 by a note
-        var balance1 = await OpeningAsync(h, account, EntryType.Credit, 60m);
-        var payment1 = new SupplierPayment { AccountId = account.Id, TransactionDate = DateTime.Now, Narration = "payment" };
-        await PostInCurrencyAsync(h, payment1, Harness.LineItem(await h.AccountAsync(AccountType.Bank), 100m), h.Currency, baseRate);
-        await AssignAsync(h, payment1, balance1.Id, ClearableType.Balance, 24m);
+        // Reporting currency: an opening balance of 60 cleared 24 by a payment; a bill of 300 with tax cleared 85 by a note
+        var balance1 = await OpeningAsync(h, account, Side.Credit, 60m);
+        var payment1 = new PurchasePayment { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "payment" };
+        await PostInCurrencyAsync(h, payment1, Harness.Line(await h.AccountAsync(AccountType.Bank), 100m), h.Currency, baseRate);
+        await AssignAsync(h, payment1, balance1.Id, SettlementTarget.Balance, 24m);
 
-        var bill1 = new SupplierBill { AccountId = account.Id, TransactionDate = DateTime.Now, Narration = "bill" };
-        await PostInCurrencyAsync(h, bill1, await LineAsync(h, AccountType.DirectExpense, 300m, vat: true), h.Currency, baseRate);
+        var bill1 = new PurchaseBill { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "bill" };
+        await PostInCurrencyAsync(h, bill1, await LineAsync(h, AccountType.DirectExpense, 300m, tax: true), h.Currency, baseRate);
 
-        var note1 = new DebitNote { AccountId = account.Id, TransactionDate = DateTime.Now, Narration = "debit note" };
-        await PostInCurrencyAsync(h, note1, await LineAsync(h, AccountType.OverheadExpense, 175m, vat: true), h.Currency, baseRate);
-        await AssignAsync(h, note1, bill1.Id, ClearableType.Transaction, 85m);
+        var note1 = new DebitNote { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "debit note" };
+        await PostInCurrencyAsync(h, note1, await LineAsync(h, AccountType.OverheadExpense, 175m, tax: true), h.Currency, baseRate);
+        await AssignAsync(h, note1, bill1.Id, SettlementTarget.Entry, 85m);
 
         // Foreign currency: the same shapes in the foreign currency at 105
-        var balance2 = await OpeningAsync(h, account, EntryType.Credit, 60m, foreign, 105m);
-        var payment2 = new SupplierPayment { AccountId = account.Id, TransactionDate = DateTime.Now, Narration = "payment" };
-        await PostInCurrencyAsync(h, payment2, Harness.LineItem(await h.AccountAsync(AccountType.Bank, currency: foreign), 100m), foreign, rate);
-        await AssignAsync(h, payment2, balance2.Id, ClearableType.Balance, 24m);
+        var balance2 = await OpeningAsync(h, account, Side.Credit, 60m, foreign, 105m);
+        var payment2 = new PurchasePayment { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "payment" };
+        await PostInCurrencyAsync(h, payment2, Harness.Line(await h.AccountAsync(AccountType.Bank, currency: foreign), 100m), foreign, rate);
+        await AssignAsync(h, payment2, balance2.Id, SettlementTarget.Balance, 24m);
 
-        var bill2 = new SupplierBill { AccountId = account.Id, TransactionDate = DateTime.Now, Narration = "foreign bill" };
-        await PostInCurrencyAsync(h, bill2, await LineAsync(h, AccountType.DirectExpense, 300m, vat: true), foreign, rate);
+        var bill2 = new PurchaseBill { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "foreign bill" };
+        await PostInCurrencyAsync(h, bill2, await LineAsync(h, AccountType.DirectExpense, 300m, tax: true), foreign, rate);
 
-        var note2 = new DebitNote { AccountId = account.Id, TransactionDate = DateTime.Now, Narration = "foreign debit note" };
-        await PostInCurrencyAsync(h, note2, await LineAsync(h, AccountType.OverheadExpense, 175m, vat: true), foreign, rate);
-        await AssignAsync(h, note2, bill2.Id, ClearableType.Transaction, 85m);
+        var note2 = new DebitNote { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "foreign debit note" };
+        await PostInCurrencyAsync(h, note2, await LineAsync(h, AccountType.OverheadExpense, 175m, tax: true), foreign, rate);
+        await AssignAsync(h, note2, bill2.Id, SettlementTarget.Entry, 85m);
 
         // All currencies: amounts in the reporting currency
         var all = new AccountSchedule(h.Db, account);
-        await all.GetTransactionsAsync();
-        Assert.Equal(4, all.Transactions.Count);
-        AssertLine(all.Transactions[0], balance1.Id, isBalance: true, "Journal Entry", 60m, 24m, 36m);
-        AssertLine(all.Transactions[1], balance2.Id, isBalance: true, "Journal Entry", 6300m, 2520m, 3780m);
-        AssertLine(all.Transactions[2], bill1.Id, false, "Supplier Bill", 348m, 85m, 263m);
-        AssertLine(all.Transactions[3], bill2.Id, false, "Supplier Bill", 36540m, 8925m, 27615m);
+        await all.GetEntriesAsync();
+        Assert.Equal(4, all.Entries.Count);
+        AssertLine(all.Entries[0], balance1.Id, isBalance: true, "Journal Entry", 60m, 24m, 36m);
+        AssertLine(all.Entries[1], balance2.Id, isBalance: true, "Journal Entry", 6300m, 2520m, 3780m);
+        AssertLine(all.Entries[2], bill1.Id, false, "Supplier Bill", 348m, 85m, 263m);
+        AssertLine(all.Entries[3], bill2.Id, false, "Supplier Bill", 36540m, 8925m, 27615m);
         Assert.Equal(43248m, all.OriginalAmount);
         Assert.Equal(11554m, all.AmountCleared);
         Assert.Equal(31694m, all.UnclearedAmount);
@@ -235,10 +235,10 @@ public class AccountScheduleTests
 
         // Reporting currency only
         var reporting = new AccountSchedule(h.Db, account, h.Currency.Id);
-        await reporting.GetTransactionsAsync();
-        Assert.Equal(2, reporting.Transactions.Count);
-        AssertLine(reporting.Transactions[0], balance1.Id, isBalance: true, "Journal Entry", 60m, 24m, 36m);
-        AssertLine(reporting.Transactions[1], bill1.Id, false, "Supplier Bill", 348m, 85m, 263m);
+        await reporting.GetEntriesAsync();
+        Assert.Equal(2, reporting.Entries.Count);
+        AssertLine(reporting.Entries[0], balance1.Id, isBalance: true, "Journal Entry", 60m, 24m, 36m);
+        AssertLine(reporting.Entries[1], bill1.Id, false, "Supplier Bill", 348m, 85m, 263m);
         Assert.Equal(408m, reporting.OriginalAmount);
         Assert.Equal(109m, reporting.AmountCleared);
         Assert.Equal(299m, reporting.UnclearedAmount);
@@ -247,10 +247,10 @@ public class AccountScheduleTests
 
         // Foreign currency only
         var inForeign = new AccountSchedule(h.Db, account, foreign.Id);
-        await inForeign.GetTransactionsAsync();
-        Assert.Equal(2, inForeign.Transactions.Count);
-        AssertLine(inForeign.Transactions[0], balance2.Id, isBalance: true, "Journal Entry", 60m, 24m, 36m);
-        AssertLine(inForeign.Transactions[1], bill2.Id, false, "Supplier Bill", 348m, 85m, 263m);
+        await inForeign.GetEntriesAsync();
+        Assert.Equal(2, inForeign.Entries.Count);
+        AssertLine(inForeign.Entries[0], balance2.Id, isBalance: true, "Journal Entry", 60m, 24m, 36m);
+        AssertLine(inForeign.Entries[1], bill2.Id, false, "Supplier Bill", 348m, 85m, 263m);
         Assert.Equal(408m, inForeign.OriginalAmount);
         Assert.Equal(109m, inForeign.AmountCleared);
         Assert.Equal(299m, inForeign.UnclearedAmount);
@@ -263,7 +263,7 @@ public class AccountScheduleTests
     {
         Assert.Equal(id, line.Id);
         Assert.Equal(isBalance, line.IsBalance);
-        Assert.Equal(type, line.TransactionType);
+        Assert.Equal(type, line.EntryKind);
         Assert.Equal(originalAmount, line.OriginalAmount);
         Assert.Equal(cleared, line.AmountCleared);
         Assert.Equal(uncleared, line.UnclearedAmount);

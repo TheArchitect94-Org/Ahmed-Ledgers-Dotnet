@@ -56,10 +56,10 @@ public class CommandLineTests
         await db.SaveChangesAsync();
 
         entity.CurrencyId = reporting.Id;
-        var period = new ReportingPeriod { CalendarYear = DateTime.Now.Year, PeriodCount = 1, EntityId = entity.Id };
+        var period = new Period { CalendarYear = DateTime.Now.Year, PeriodCount = 1, EntityId = entity.Id };
         var rate = new ExchangeRate { CurrencyId = foreign.Id, ValidFrom = DateTime.Now.AddDays(-1), Rate = 2m, EntityId = entity.Id };
         var account = new Account { Name = name + " receivable", AccountType = AccountType.Receivable, CurrencyId = foreign.Id, EntityId = entity.Id };
-        db.ReportingPeriods.Add(period);
+        db.Periods.Add(period);
         db.ExchangeRates.Add(rate);
         db.Accounts.Add(account);
         await db.SaveChangesAsync();
@@ -69,10 +69,10 @@ public class CommandLineTests
             AccountId = account.Id,
             CurrencyId = foreign.Id,
             ExchangeRateId = rate.Id,
-            ReportingPeriodId = period.Id,
-            TransactionDate = new DateTime(DateTime.Now.Year - 1, 12, 31),
+            PeriodId = period.Id,
+            EntryDate = new DateTime(DateTime.Now.Year - 1, 12, 31),
             Reference = "opening",
-            BalanceType = EntryType.Debit,
+            BalanceType = Side.Debit,
             BalanceValue = 100m,
             EntityId = entity.Id,
         };

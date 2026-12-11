@@ -19,7 +19,7 @@ public class EntityMismatchTests
         ["section balances"],
         ["opening balances"],
         ["monthly results"],
-        ["reporting period"],
+        ["period"],
     ];
 
     private static async Task Call(string name, AccountingDbContext db, Entity entity)
@@ -50,7 +50,7 @@ public class EntityMismatchTests
             case "monthly results":
                 await IncomeStatement.GetResultsAsync(db, entity, DateTime.Now.Month, DateTime.Now.Year);
                 break;
-            case "reporting period":
+            case "period":
                 await db.GetPeriodAsync(DateTime.Now, entity);
                 break;
             default:
@@ -71,7 +71,7 @@ public class EntityMismatchTests
         other.CurrencyId = currency.Id;
         await anonymous.SaveChangesAsync();
 
-        anonymous.ReportingPeriods.Add(new ReportingPeriod { CalendarYear = DateTime.Now.Year, PeriodCount = 1, EntityId = other.Id });
+        anonymous.Periods.Add(new Period { CalendarYear = DateTime.Now.Year, PeriodCount = 1, EntityId = other.Id });
         await anonymous.SaveChangesAsync();
         return other;
     }

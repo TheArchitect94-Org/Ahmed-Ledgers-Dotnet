@@ -28,8 +28,8 @@ public class EntityTests
         entity.CurrencyId = currency.Id;
         await db.SaveChangesAsync();
 
-        var period = new ReportingPeriod { CalendarYear = DateTime.Now.Year, PeriodCount = 1, EntityId = entity.Id };
-        db.ReportingPeriods.Add(period);
+        var period = new Period { CalendarYear = DateTime.Now.Year, PeriodCount = 1, EntityId = entity.Id };
+        db.Periods.Add(period);
 
         var currency2 = new Currency { Name = "Test Currency 2", CurrencyCode = "TS2", EntityId = entity.Id };
         db.Currencies.Add(currency2);
@@ -44,7 +44,7 @@ public class EntityTests
         Assert.Equal(currency.Name, (await db.Entities.Include(e => e.Currency).SingleAsync(e => e.Id == entity.Id)).Currency!.Name);
         Assert.Equal(entity.Name, (await db.Currencies.Include(c => c.Entity).SingleAsync(c => c.Id == currency.Id)).Entity!.Name);
 
-        var current = await db.GetCurrentReportingPeriodAsync(entity);
+        var current = await db.GetCurrentPeriodAsync(entity);
         Assert.Equal(period.CalendarYear, current.CalendarYear);
         Assert.Equal(1m, (await db.GetDefaultRateAsync(entity)).Rate);
         Assert.Equal($"Entity: {entity.Name}", Labels.Entity(entity, withType: true));
@@ -73,12 +73,12 @@ public class EntityTests
         db.Remove(entity);
         await db.SaveChangesAsync();
 
-        var recycled = await db.RecycledObjects.SingleAsync();
-        Assert.Equal(entity.Id, recycled.RecyclableId);
-        Assert.Equal(typeof(Entity).FullName, recycled.RecyclableType);
+        var recycled = await db.Tombstones.SingleAsync();
+        Assert.Equal(entity.Id, recycled.SubjectId);
+        Assert.Equal(typeof(Entity).FullName, recycled.SubjectType);
 
         Assert.True(await db.RestoreAsync(entity));
-        Assert.Empty(await db.RecycledObjects.ToListAsync());
+        Assert.Empty(await db.Tombstones.ToListAsync());
         Assert.Null(entity.DeletedAt);
 
         // Force delete: the entity is destroyed, and cannot be restored

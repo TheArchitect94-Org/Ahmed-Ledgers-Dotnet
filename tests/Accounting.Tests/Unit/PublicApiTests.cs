@@ -1,7 +1,7 @@
 using Accounting.Data;
 using Accounting.Models;
 using Accounting.Services;
-using Accounting.Transactions;
+using Accounting.Entries;
 
 namespace Accounting.Tests.Unit;
 
@@ -10,23 +10,23 @@ public class PublicApiTests
     [Fact]
     public void ExpectedMembersArePublic()
     {
-        Assert.True(typeof(Assignment).GetField("Assignables")!.IsPublic);
-        Assert.True(typeof(Assignment).GetField("Clearables")!.IsPublic);
+        Assert.True(typeof(Settlement).GetField("Assignables")!.IsPublic);
+        Assert.True(typeof(Settlement).GetField("Clearables")!.IsPublic);
         Assert.True(typeof(Account).GetField("Purchasables")!.IsPublic);
-        Assert.True(typeof(AccountingPipeline).GetMethod("TransactionNumberAsync")!.IsPublic);
+        Assert.True(typeof(AccountingPipeline).GetMethod("EntryNumberAsync")!.IsPublic);
     }
 
     [Fact]
-    public async Task TransactionNumberAsyncGivesTheNextNumber()
+    public async Task EntryNumberAsyncGivesTheNextNumber()
     {
         await using var h = await Harness.CreateAsync();
         var bank = await h.AccountAsync(AccountType.Bank);
         var revenue = await h.AccountAsync(AccountType.OperatingRevenue, "Revenue");
-        var first = new JournalEntry { AccountId = bank.Id, TransactionDate = DateTime.Now, Narration = "journal" };
-        first.AddLineItem(Harness.LineItem(revenue, 10));
+        var first = new JournalEntry { AccountId = bank.Id, EntryDate = DateTime.Now, Narration = "journal" };
+        first.AddLine(Harness.Line(revenue, 10));
         await h.Db.PostAsync(first);
 
-        var next = await AccountingPipeline.TransactionNumberAsync(h.Db, TransactionType.JN, DateTime.Now);
-        Assert.Equal(first.TransactionNo[..^4] + "0002", next);
+        var next = await AccountingPipeline.EntryNumberAsync(h.Db, EntryKind.Journal, DateTime.Now);
+        Assert.Equal(first.Number[..^4] + "0002", next);
     }
 }

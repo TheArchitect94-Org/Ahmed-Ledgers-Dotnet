@@ -58,7 +58,7 @@ public static class Entities
 
         var rate = new ExchangeRate
         {
-            ValidFrom = Periods.ToSecond(now),
+            ValidFrom = PeriodMath.ToSecond(now),
             CurrencyId = await db.ReportingCurrencyIdAsync(entity, ct),
             Rate = 1m,
             EntityId = entity.Id,
@@ -87,40 +87,40 @@ public static class Entities
         }
     }
 
-    /// <summary>The reporting period that contains <paramref name="date"/>.</summary>
-    public static async Task<ReportingPeriod> GetPeriodAsync(this AccountingDbContext db, DateTime date, Entity entity, CancellationToken ct = default)
+    /// <summary>The period that contains <paramref name="date"/>.</summary>
+    public static async Task<Period> GetPeriodAsync(this AccountingDbContext db, DateTime date, Entity entity, CancellationToken ct = default)
     {
         db.RequireUserEntity(entity);
-        var year = Periods.Year(date, entity.YearStart);
-        return await db.Unscoped<ReportingPeriod>()
+        var year = PeriodMath.Year(date, entity.YearStart);
+        return await db.Unscoped<Period>()
                    .FirstOrDefaultAsync(p => p.EntityId == entity.Id && p.CalendarYear == year, ct)
-               ?? throw new MissingReportingPeriod(entity.Name, year);
+               ?? throw new MissingPeriod(entity.Name, year);
     }
 
-    /// <summary>The reporting period of the year containing <paramref name="date"/>.</summary>
-    public static async Task<ReportingPeriod> FindOrAddPeriodAsync(this AccountingDbContext db, DateTime date, Entity entity, CancellationToken ct = default)
+    /// <summary>The period of the year containing <paramref name="date"/>.</summary>
+    public static async Task<Period> FindOrAddPeriodAsync(this AccountingDbContext db, DateTime date, Entity entity, CancellationToken ct = default)
     {
-        var year = Periods.Year(date, entity.YearStart);
-        var existing = await db.Unscoped<ReportingPeriod>()
+        var year = PeriodMath.Year(date, entity.YearStart);
+        var existing = await db.Unscoped<Period>()
             .FirstOrDefaultAsync(p => p.EntityId == entity.Id && p.CalendarYear == year, ct);
         if (existing is not null)
         {
             return existing;
         }
 
-        var count = await db.Unscoped<ReportingPeriod>().IgnoreQueryFilters()
+        var count = await db.Unscoped<Period>().IgnoreQueryFilters()
             .CountAsync(p => p.EntityId == entity.Id, ct);
-        var period = new ReportingPeriod
+        var period = new Period
         {
             CalendarYear = year,
             PeriodCount = count + 1,
             EntityId = entity.Id,
         };
-        db.ReportingPeriods.Add(period);
+        db.Periods.Add(period);
         return period;
     }
 
-    public static async Task<ReportingPeriod> GetCurrentReportingPeriodAsync(this AccountingDbContext db, Entity entity, CancellationToken ct = default)
+    public static async Task<Period> GetCurrentPeriodAsync(this AccountingDbContext db, Entity entity, CancellationToken ct = default)
     {
         var period = await db.FindOrAddPeriodAsync(DateTime.Now, entity, ct);
         if (db.Entry(period).State == Microsoft.EntityFrameworkCore.EntityState.Added)
@@ -171,9 +171,9 @@ public static class Entities
         return region?.CurrencySymbol ?? currencyCode;
     }
 
-    /// <summary>The first day of the entity's reporting period containing <paramref name="date"/>.</summary>
-    public static DateTime PeriodStartFor(this Entity entity, DateTime date) => Periods.PeriodStart(date, entity.YearStart);
+    /// <summary>The first day of the entity's period containing <paramref name="date"/>.</summary>
+    public static DateTime PeriodStartFor(this Entity entity, DateTime date) => PeriodMath.PeriodStart(date, entity.YearStart);
 
-    /// <summary>The last day of the entity's reporting period containing <paramref name="date"/>.</summary>
-    public static DateTime PeriodEndFor(this Entity entity, DateTime date) => Periods.PeriodEnd(date, entity.YearStart);
+    /// <summary>The last day of the entity's period containing <paramref name="date"/>.</summary>
+    public static DateTime PeriodEndFor(this Entity entity, DateTime date) => PeriodMath.PeriodEnd(date, entity.YearStart);
 }

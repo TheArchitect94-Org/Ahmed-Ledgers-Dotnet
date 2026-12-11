@@ -35,16 +35,16 @@ public sealed record OpeningBalances(decimal Debit, decimal Credit, IReadOnlyLis
 /// <summary>The total closing balance of a category's accounts.</summary>
 public sealed record CategoryBalances(decimal Total, IReadOnlyList<(Account Account, decimal Balance)> Accounts);
 
-/// <summary>A transaction that touched an account, and its contribution to the account in the reporting currency.</summary>
-public sealed record TransactionLine(Transaction Transaction, decimal Amount, decimal Contribution);
+/// <summary>An entry that touched an account, and its contribution to the account in the reporting currency.</summary>
+public sealed record EntryRow(Entry Entry, decimal Amount, decimal Contribution);
 
-/// <summary>The transactions of an account and their total contribution.</summary>
-public sealed record AccountTransactions(decimal Total, IReadOnlyList<TransactionLine> Transactions);
+/// <summary>The entries of an account and their total contribution.</summary>
+public sealed record AccountEntries(decimal Total, IReadOnlyList<EntryRow> Entries);
 
-/// <summary>Account balances from ledger rows and opening balances.</summary>
+/// <summary>Account balances from posting rows and opening balances.</summary>
 public static class AccountBalances
 {
-    /// <summary>The opening balance of the account in a reporting period.</summary>
+    /// <summary>The opening balance of the account in a period.</summary>
     public static async Task<Dictionary<long, decimal>> OpeningBalanceAsync(this AccountingDbContext db, Account account,
         int? year = null, long? currencyId = null, CancellationToken ct = default)
     {
@@ -52,7 +52,7 @@ public static class AccountBalances
         return await OpeningBalanceForAsync(db, account, entity, year, currencyId, ct);
     }
 
-    /// <summary>The current balance of the account over a period, both days included, from its ledger rows.</summary>
+    /// <summary>The current balance of the account over a period, both days included, from its posting rows.</summary>
     public static async Task<Dictionary<long, decimal>> CurrentBalanceAsync(this AccountingDbContext db, Account account,
         DateTime? startDate = null, DateTime? endDate = null, long? currencyId = null, CancellationToken ct = default)
     {
@@ -68,7 +68,7 @@ public static class AccountBalances
         var entity = await db.RequireEntityAsync(account.EntityId, ct);
         var end = endDate ?? entity.PeriodEndFor(DateTime.Now);
         var start = entity.PeriodStartFor(end);
-        var year = Periods.Year(end, entity.YearStart);
+        var year = PeriodMath.Year(end, entity.YearStart);
 
         var balances = await OpeningBalanceForAsync(db, account, entity, year, currencyId, ct);
         var movement = await CurrentBalanceForAsync(db, account, entity, start, end, currencyId, ct);
@@ -125,9 +125,9 @@ public static class AccountBalances
         var start = startDate?.Date ?? entity.PeriodStartFor(end);
         var periodStart = entity.PeriodStartFor(start);
 
-        // A section that starts in a year with no reporting period has no opening balances
-        var year = Periods.Year(start, entity.YearStart);
-        var hasOpeningBalances = await db.Unscoped<ReportingPeriod>()
+        // A section that starts in a year with no period has no opening balances
+        var year = PeriodMath.Year(start, entity.YearStart);
+        var hasOpeningBalances = await db.Unscoped<Period>()
             .AnyAsync(p => p.EntityId == entity.Id && p.CalendarYear == year, ct);
 
         var accounts = await db.Unscoped<Account>()
@@ -149,7 +149,7 @@ public static class AccountBalances
             var movement = (await CurrentBalanceForAsync(db, account, entity, start, end, null, ct))[reportingCurrency];
             var closing = fullBalance ? opening + movement : movement;
 
-            // Movements show the other way round in a statement
+            // Movements show with the opposite sign in a statement
             var shownMovement = -movement;
             if (closing == 0 && shownMovement == 0)
             {
@@ -182,28 +182,28 @@ public static class AccountBalances
         return new SectionBalances(sectionOpening, sectionMovement, sectionClosing, categories);
     }
 
-    /// <summary>The transactions that touched the account (through any of its ledger rows) between two dates.</summary>
-    public static async Task<AccountTransactions> GetTransactionsAsync(this AccountingDbContext db, Account account,
+    /// <summary>The entries that touched the account (through any of its posting rows) between two dates.</summary>
+    public static async Task<AccountEntries> GetEntriesAsync(this AccountingDbContext db, Account account,
         DateTime? startDate = null, DateTime? endDate = null, long? currencyId = null, CancellationToken ct = default)
     {
         var entity = await db.RequireEntityAsync(account.EntityId, ct);
         var end = endDate ?? DateTime.Now;
         var start = startDate ?? entity.PeriodStartFor(end);
-        var last = Periods.EndOfDay(end);
+        var last = PeriodMath.EndOfDay(end);
 
-        var linked = db.Unscoped<Ledger>()
-            .Where(l => l.PostAccountId == account.Id || l.FolioAccountId == account.Id)
-            .Select(l => l.TransactionId);
-        var transactions = await db.Unscoped<Transaction>()
+        var linked = db.Unscoped<Posting>()
+            .Where(l => l.PostAccountId == account.Id || l.CounterAccountId == account.Id)
+            .Select(l => l.EntryId);
+        var entries = await db.Unscoped<Entry>()
             .Where(t => t.EntityId == account.EntityId
-                        && t.TransactionDate >= start
-                        && t.TransactionDate <= last
+                        && t.EntryDate >= start
+                        && t.EntryDate <= last
                         && (currencyId == null || t.CurrencyId == currencyId)
                         && linked.Contains(t.Id))
-            .OrderBy(t => t.TransactionDate).ThenBy(t => t.Id)
+            .OrderBy(t => t.EntryDate).ThenBy(t => t.Id)
             .ToListAsync(ct);
 
-        return await ToAccountTransactionsAsync(db, account, transactions, ct);
+        return await ToAccountEntriesAsync(db, account, entries, ct);
     }
 
     public static async Task<CategoryBalances> CategoryBalancesAsync(this AccountingDbContext db, Category category,
@@ -213,7 +213,7 @@ public static class AccountBalances
         var reportingCurrency = ReportingCurrency(entity);
         var end = endDate ?? DateTime.Now;
         var periodStart = entity.PeriodStartFor(end);
-        var year = Periods.Year(end, entity.YearStart);
+        var year = PeriodMath.Year(end, entity.YearStart);
         var start = startDate ?? periodStart;
 
         var accounts = await db.Unscoped<Account>()
@@ -241,28 +241,28 @@ public static class AccountBalances
         return new CategoryBalances(total, balances);
     }
 
-    /// <summary>The transactions the account had closed (carried forward) at the end of a year.</summary>
-    public static async Task<AccountTransactions> ClosingTransactionsAsync(this AccountingDbContext db, Account account,
+    /// <summary>The entries the account had closed (carried forward) at the end of a year.</summary>
+    public static async Task<AccountEntries> TranslationsAsync(this AccountingDbContext db, Account account,
         int? year = null, CancellationToken ct = default)
     {
         var entity = await db.RequireEntityAsync(account.EntityId, ct);
-        var label = year ?? Periods.Year(DateTime.Now, entity.YearStart);
-        var closedIds = ClosedTransactionIds(db, account.Id, label);
+        var label = year ?? PeriodMath.Year(DateTime.Now, entity.YearStart);
+        var closedIds = ClosedEntryIds(db, account.Id, label);
 
-        var transactions = await db.Unscoped<Transaction>()
+        var entries = await db.Unscoped<Entry>()
             .Where(t => closedIds.Contains(t.Id))
-            .OrderBy(t => t.TransactionDate).ThenBy(t => t.Id)
+            .OrderBy(t => t.EntryDate).ThenBy(t => t.Id)
             .ToListAsync(ct);
 
-        return await ToAccountTransactionsAsync(db, account, transactions, ct);
+        return await ToAccountEntriesAsync(db, account, entries, ct);
     }
 
-    /// <summary>Whether the account has closing transactions in a year.</summary>
+    /// <summary>Whether the account has translations in a year.</summary>
     public static async Task<bool> IsClosedAsync(this AccountingDbContext db, Account account, int? year = null, CancellationToken ct = default)
     {
         var entity = await db.RequireEntityAsync(account.EntityId, ct);
-        var label = year ?? Periods.Year(DateTime.Now, entity.YearStart);
-        return await ClosedTransactionIds(db, account.Id, label).AnyAsync(ct);
+        var label = year ?? PeriodMath.Year(DateTime.Now, entity.YearStart);
+        return await ClosedEntryIds(db, account.Id, label).AnyAsync(ct);
     }
 
     // ---- Helpers ---------------------------------------------------------------------------------------------------
@@ -277,8 +277,8 @@ public static class AccountBalances
             balances[requested] = 0m;
         }
 
-        var label = year ?? Periods.Year(DateTime.Now, entity.YearStart);
-        var period = await db.Unscoped<ReportingPeriod>()
+        var label = year ?? PeriodMath.Year(DateTime.Now, entity.YearStart);
+        var period = await db.Unscoped<Period>()
             .FirstOrDefaultAsync(p => p.EntityId == entity.Id && p.CalendarYear == label, ct);
         if (period is null)
         {
@@ -287,7 +287,7 @@ public static class AccountBalances
 
         var query = db.Unscoped<Balance>()
             .Include(b => b.ExchangeRate)
-            .Where(b => b.AccountId == account.Id && b.ReportingPeriodId == period.Id);
+            .Where(b => b.AccountId == account.Id && b.PeriodId == period.Id);
         if (currencyId is { } filter)
         {
             query = query.Where(b => b.CurrencyId == filter);
@@ -295,7 +295,7 @@ public static class AccountBalances
 
         foreach (var each in await query.ToListAsync(ct))
         {
-            var sign = each.BalanceType == EntryType.Debit ? 1m : -1m;
+            var sign = each.BalanceType == Side.Debit ? 1m : -1m;
             if (currencyId is { } foreignCurrency && foreignCurrency != reportingCurrency)
             {
                 balances[foreignCurrency] += sign * each.BalanceValue / each.ExchangeRate!.Rate;
@@ -311,9 +311,9 @@ public static class AccountBalances
         DateTime startDate, DateTime endDate, long? currencyId, CancellationToken ct)
     {
         var reportingCurrency = ReportingCurrency(entity);
-        var last = Periods.EndOfDay(endDate);
+        var last = PeriodMath.EndOfDay(endDate);
 
-        var query = db.Unscoped<Ledger>()
+        var query = db.Unscoped<Posting>()
             .Where(l => l.PostAccountId == account.Id && l.PostingDate >= startDate && l.PostingDate <= last);
         if (currencyId is { } filter)
         {
@@ -321,14 +321,14 @@ public static class AccountBalances
         }
 
         var totals = await query
-            .GroupBy(l => l.EntryType)
+            .GroupBy(l => l.Side)
             .Select(g => new { Type = g.Key, Local = g.Sum(l => l.Amount), Foreign = g.Sum(l => l.Amount / l.Rate) })
             .ToListAsync(ct);
 
         decimal local = 0m, foreign = 0m;
         foreach (var total in totals)
         {
-            var sign = total.Type == EntryType.Debit ? 1m : -1m;
+            var sign = total.Type == Side.Debit ? 1m : -1m;
             local += sign * total.Local;
             foreign += sign * total.Foreign;
         }
@@ -342,42 +342,42 @@ public static class AccountBalances
         return balances;
     }
 
-    /// <summary>The contribution of one transaction to an account: debits less credits of its ledger rows.</summary>
-    public static async Task<decimal> ContributionAsync(this AccountingDbContext db, Account account, long transactionId,
+    /// <summary>The contribution of one entry to an account: debits less credits of its posting rows.</summary>
+    public static async Task<decimal> ContributionAsync(this AccountingDbContext db, Account account, long entryId,
         long? currencyId = null, CancellationToken ct = default)
     {
         var inCurrency = currencyId is not null;
-        var rows = await db.Unscoped<Ledger>()
-            .Where(l => l.PostAccountId == account.Id && l.TransactionId == transactionId)
-            .GroupBy(l => l.EntryType)
+        var rows = await db.Unscoped<Posting>()
+            .Where(l => l.PostAccountId == account.Id && l.EntryId == entryId)
+            .GroupBy(l => l.Side)
             .Select(g => new { Type = g.Key, Amount = inCurrency ? g.Sum(l => l.Amount / l.Rate) : g.Sum(l => l.Amount) })
             .ToListAsync(ct);
 
-        return rows.Sum(r => r.Type == EntryType.Debit ? r.Amount : -r.Amount);
+        return rows.Sum(r => r.Type == Side.Debit ? r.Amount : -r.Amount);
     }
 
-    private static async Task<AccountTransactions> ToAccountTransactionsAsync(AccountingDbContext db, Account account,
-        IReadOnlyList<Transaction> transactions, CancellationToken ct)
+    private static async Task<AccountEntries> ToAccountEntriesAsync(AccountingDbContext db, Account account,
+        IReadOnlyList<Entry> entries, CancellationToken ct)
     {
-        var lines = new List<TransactionLine>(transactions.Count);
+        var lines = new List<EntryRow>(entries.Count);
         decimal total = 0m;
-        foreach (var transaction in transactions)
+        foreach (var entry in entries)
         {
-            var amount = Math.Abs(await db.ContributionAsync(account, transaction.Id, null, ct));
-            var contribution = transaction.Credited ? -amount : amount;
-            lines.Add(new TransactionLine(transaction, amount, contribution));
+            var amount = Math.Abs(await db.ContributionAsync(account, entry.Id, null, ct));
+            var contribution = entry.Credited ? -amount : amount;
+            lines.Add(new EntryRow(entry, amount, contribution));
             total += contribution;
         }
 
-        return new AccountTransactions(total, lines);
+        return new AccountEntries(total, lines);
     }
 
-    private static IQueryable<long> ClosedTransactionIds(AccountingDbContext db, long accountId, int year) =>
-        db.Unscoped<ClosingTransaction>()
-            .Where(c => c.ReportingPeriod!.CalendarYear == year
-                        && c.Transaction!.AccountId == accountId
-                        && c.Transaction!.DeletedAt == null)
-            .Select(c => c.TransactionId);
+    private static IQueryable<long> ClosedEntryIds(AccountingDbContext db, long accountId, int year) =>
+        db.Unscoped<Translation>()
+            .Where(c => c.Period!.CalendarYear == year
+                        && c.Entry!.AccountId == accountId
+                        && c.Entry!.DeletedAt == null)
+            .Select(c => c.EntryId);
 
     private static long ReportingCurrency(Entity entity) => entity.CurrencyId ?? throw new MissingReportingCurrency(entity.Name);
 

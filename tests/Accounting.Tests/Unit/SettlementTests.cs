@@ -3,29 +3,29 @@ using Accounting.Data;
 using Accounting.Exceptions;
 using Accounting.Models;
 using Accounting.Services;
-using Accounting.Transactions;
+using Accounting.Entries;
 using Microsoft.EntityFrameworkCore;
 
 namespace Accounting.Tests.Unit;
 
-public class AssignmentTests
+public class SettlementTests
 {
-    private static async Task<Assignment> AssignAsync(Harness h, Transaction transaction, Transaction cleared, decimal amount,
-        Account? forex = null, long? clearedId = null, string? clearedType = null)
+    private static async Task<Settlement> AssignAsync(Harness h, Entry entry, Entry cleared, decimal amount,
+        Account? forex = null, long? targetId = null, string? clearedType = null)
     {
-        var assignment = new Assignment
+        var settlement = new Settlement
         {
             EntityId = h.Entity.Id,
-            AssignmentDate = DateTime.Now,
-            TransactionId = transaction.Id,
-            ClearedId = clearedId ?? cleared.Id,
-            ClearedType = clearedType ?? ClearableType.Transaction,
+            SettlementDate = DateTime.Now,
+            EntryId = entry.Id,
+            TargetId = targetId ?? cleared.Id,
+            TargetType = clearedType ?? SettlementTarget.Entry,
             ForexAccountId = forex?.Id,
             Amount = amount,
         };
-        h.Db.Assignments.Add(assignment);
+        h.Db.Settlements.Add(settlement);
         await h.Db.SaveChangesAsync();
-        return assignment;
+        return settlement;
     }
 
     private static async Task<JournalEntry> PostedJournalAsync(Harness h, Account account, decimal amount, bool credited = true,
@@ -34,83 +34,83 @@ public class AssignmentTests
         var journal = new JournalEntry
         {
             AccountId = account.Id,
-            TransactionDate = DateTime.Now,
+            EntryDate = DateTime.Now,
             Narration = "journal",
             Credited = credited,
             CurrencyId = currency?.Id ?? h.Currency.Id,
             ExchangeRateId = rate?.Id ?? (await h.ExchangeRateAsync(1m)).Id,
         };
-        journal.AddLineItem(Harness.LineItem(await h.AccountAsync(AccountType.OperatingExpense), amount));
+        journal.AddLine(Harness.Line(await h.AccountAsync(AccountType.OperatingExpense), amount));
         await h.Db.PostAsync(journal);
         return journal;
     }
 
     [Fact]
-    public async Task AssignmentRelationships()
+    public async Task SettlementRelationships()
     {
         await using var h = await Harness.CreateAsync();
         var account = await h.AccountAsync(AccountType.Receivable);
-        var transaction = await PostedJournalAsync(h, account, 50, credited: true);
+        var entry = await PostedJournalAsync(h, account, 50, credited: true);
         var cleared = await PostedJournalAsync(h, account, 50, credited: false);
 
-        var assignment = await AssignAsync(h, transaction, cleared, 50);
-        var loaded = await h.Db.Assignments
-            .Include(a => a.Transaction)
-            .FirstAsync(a => a.Id == assignment.Id);
-        var clearedLoaded = await h.Db.Transactions.FirstAsync(t => t.Id == cleared.Id);
+        var settlement = await AssignAsync(h, entry, cleared, 50);
+        var loaded = await h.Db.Settlements
+            .Include(a => a.Entry)
+            .FirstAsync(a => a.Id == settlement.Id);
+        var clearedLoaded = await h.Db.Entries.FirstAsync(t => t.Id == cleared.Id);
 
-        Assert.Equal(transaction.TransactionNo, loaded.Transaction!.TransactionNo);
-        Assert.Equal(cleared.TransactionNo, clearedLoaded.TransactionNo);
+        Assert.Equal(entry.Number, loaded.Entry!.Number);
+        Assert.Equal(cleared.Number, clearedLoaded.Number);
     }
 
     [Fact]
-    public async Task AssignmentEntityScope()
+    public async Task SettlementEntityScope()
     {
         await using var h = await Harness.CreateAsync();
         var account = await h.AccountAsync(AccountType.Receivable);
         var currency = await h.CurrencyAsync();
-        var transaction = await PostedJournalAsync(h, account, 100, credited: true, currency: currency);
+        var entry = await PostedJournalAsync(h, account, 100, credited: true, currency: currency);
         var cleared = await PostedJournalAsync(h, account, 50, credited: false, currency: currency);
-        await AssignAsync(h, transaction, cleared, 50);
+        await AssignAsync(h, entry, cleared, 50);
 
-        Assert.Single(await h.Db.Assignments.ToListAsync());
+        Assert.Single(await h.Db.Settlements.ToListAsync());
 
-        // A user of another entity sees none of this entity's assignments
+        // A user of another entity sees none of this entity's settlements
         var other = await h.Db.Entities.AsNoTracking().FirstAsync();
         await using var stranger = h.ContextFor(other.Id + 1000);
-        Assert.Empty(await stranger.Assignments.ToListAsync());
+        Assert.Empty(await stranger.Settlements.ToListAsync());
     }
 
     [Fact]
-    public async Task AssignmentAndClearance()
+    public async Task SettlementAndClearance()
     {
         await using var h = await Harness.CreateAsync();
         var account = await h.AccountAsync(AccountType.Receivable);
-        var transaction = await PostedJournalAsync(h, account, 125, credited: true);
+        var entry = await PostedJournalAsync(h, account, 125, credited: true);
         var cleared = await PostedJournalAsync(h, account, 100, credited: false);
-        await AssignAsync(h, transaction, cleared, 50);
+        await AssignAsync(h, entry, cleared, 50);
 
-        Assert.Equal(75m, await h.Db.GetBalanceAsync(transaction));
-        Assert.Equal(50m, await h.Db.GetClearedAmountAsync(ClearableType.Transaction, cleared.Id));
+        Assert.Equal(75m, await h.Db.GetBalanceAsync(entry));
+        Assert.Equal(50m, await h.Db.GetClearedAmountAsync(SettlementTarget.Entry, cleared.Id));
 
         var cleared2 = await PostedJournalAsync(h, account, 100, credited: false);
-        await AssignAsync(h, transaction, cleared2, 15);
+        await AssignAsync(h, entry, cleared2, 15);
 
-        Assert.Equal(60m, await h.Db.GetBalanceAsync(transaction));
-        Assert.Equal(50m, await h.Db.GetClearedAmountAsync(ClearableType.Transaction, cleared.Id));
-        Assert.Equal(15m, await h.Db.GetClearedAmountAsync(ClearableType.Transaction, cleared2.Id));
+        Assert.Equal(60m, await h.Db.GetBalanceAsync(entry));
+        Assert.Equal(50m, await h.Db.GetClearedAmountAsync(SettlementTarget.Entry, cleared.Id));
+        Assert.Equal(15m, await h.Db.GetClearedAmountAsync(SettlementTarget.Entry, cleared2.Id));
 
-        var transaction2 = await PostedJournalAsync(h, account, 40, credited: true);
-        await AssignAsync(h, transaction2, cleared, 35);
+        var entry2 = await PostedJournalAsync(h, account, 40, credited: true);
+        await AssignAsync(h, entry2, cleared, 35);
 
-        Assert.Equal(5m, await h.Db.GetBalanceAsync(transaction2));
-        Assert.Equal(85m, await h.Db.GetClearedAmountAsync(ClearableType.Transaction, cleared.Id));
+        Assert.Equal(5m, await h.Db.GetBalanceAsync(entry2));
+        Assert.Equal(85m, await h.Db.GetClearedAmountAsync(SettlementTarget.Entry, cleared.Id));
 
         var balance = new Balance
         {
             AccountId = account.Id,
-            TransactionNo = "JN01/0001",
-            TransactionDate = DateTime.Now.AddYears(-1).AddMonths(-6),
+            Number = "JN01/0001",
+            EntryDate = DateTime.Now.AddYears(-1).AddMonths(-6),
             ExchangeRateId = (await h.ExchangeRateAsync(1m)).Id,
             CurrencyId = h.Currency.Id,
             BalanceValue = 80m,
@@ -119,44 +119,44 @@ public class AssignmentTests
         h.Db.Balances.Add(balance);
         await h.Db.SaveChangesAsync();
 
-        await AssignAsync(h, transaction, cleared, 35, clearedId: balance.Id, clearedType: ClearableType.Balance);
+        await AssignAsync(h, entry, cleared, 35, targetId: balance.Id, clearedType: SettlementTarget.Balance);
 
-        Assert.Equal(25m, await h.Db.GetBalanceAsync(transaction));
-        Assert.Equal(35m, await h.Db.GetClearedAmountAsync(ClearableType.Balance, balance.Id));
+        Assert.Equal(25m, await h.Db.GetBalanceAsync(entry));
+        Assert.Equal(35m, await h.Db.GetClearedAmountAsync(SettlementTarget.Balance, balance.Id));
     }
 
     [Fact]
     public async Task ForeignBalanceOverClearance()
     {
         await using var h = await Harness.CreateAsync();
-        var (transaction, balance) = await ForeignBalanceAsync(h);
+        var (entry, balance) = await ForeignBalanceAsync(h);
 
-        await Assert.ThrowsAsync<OverClearance>(() => AssignAsync(h, transaction, transaction, 150, clearedId: balance.Id, clearedType: ClearableType.Balance));
+        await Assert.ThrowsAsync<OverClearance>(() => AssignAsync(h, entry, entry, 150, targetId: balance.Id, clearedType: SettlementTarget.Balance));
     }
 
     [Fact]
     public async Task ForeignBalanceClearance()
     {
         await using var h = await Harness.CreateAsync();
-        var (transaction, balance) = await ForeignBalanceAsync(h);
+        var (entry, balance) = await ForeignBalanceAsync(h);
 
-        await AssignAsync(h, transaction, transaction, 100, clearedId: balance.Id, clearedType: ClearableType.Balance);
+        await AssignAsync(h, entry, entry, 100, targetId: balance.Id, clearedType: SettlementTarget.Balance);
 
-        Assert.Equal(50m, await h.Db.GetBalanceAsync(transaction));
-        Assert.Equal(100m, await h.Db.GetClearedAmountAsync(ClearableType.Balance, balance.Id));
+        Assert.Equal(50m, await h.Db.GetBalanceAsync(entry));
+        Assert.Equal(100m, await h.Db.GetClearedAmountAsync(SettlementTarget.Balance, balance.Id));
     }
 
-    private static async Task<(JournalEntry Transaction, Balance Balance)> ForeignBalanceAsync(Harness h)
+    private static async Task<(JournalEntry Entry, Balance Balance)> ForeignBalanceAsync(Harness h)
     {
         var account = await h.AccountAsync(AccountType.Receivable);
         var foreign = await h.CurrencyAsync("EUR");
         var rate = await h.ExchangeRateAsync(2m, foreign);
-        var transaction = await PostedJournalAsync(h, account, 150, credited: true, currency: foreign, rate: rate);
+        var entry = await PostedJournalAsync(h, account, 150, credited: true, currency: foreign, rate: rate);
         var balance = new Balance
         {
             AccountId = account.Id,
-            TransactionNo = "JN01/0001",
-            TransactionDate = DateTime.Now.AddYears(-1).AddMonths(-6),
+            Number = "JN01/0001",
+            EntryDate = DateTime.Now.AddYears(-1).AddMonths(-6),
             ExchangeRateId = rate.Id,
             CurrencyId = foreign.Id,
             BalanceValue = 100m,
@@ -164,7 +164,7 @@ public class AssignmentTests
         };
         h.Db.Balances.Add(balance);
         await h.Db.SaveChangesAsync();
-        return (transaction, balance);
+        return (entry, balance);
     }
 
     [Fact]
@@ -175,26 +175,26 @@ public class AssignmentTests
         var currency = await h.CurrencyAsync();
         var bank = await h.AccountAsync(AccountType.Bank, "Bank", currency);
 
-        var receipt = new ClientReceipt
+        var receipt = new SalesReceipt
         {
             AccountId = account.Id,
-            TransactionDate = DateTime.Now,
+            EntryDate = DateTime.Now,
             Narration = "receipt",
             ExchangeRateId = (await h.ExchangeRateAsync(110m)).Id,
             CurrencyId = currency.Id,
         };
-        receipt.AddLineItem(Harness.LineItem(bank, 100));
+        receipt.AddLine(Harness.Line(bank, 100));
         await h.Db.PostAsync(receipt);
 
-        var invoice = new ClientInvoice
+        var invoice = new SalesInvoice
         {
             AccountId = account.Id,
-            TransactionDate = DateTime.Now,
+            EntryDate = DateTime.Now,
             Narration = "invoice",
             ExchangeRateId = (await h.ExchangeRateAsync(100m)).Id,
             CurrencyId = currency.Id,
         };
-        invoice.AddLineItem(Harness.LineItem(await h.AccountAsync(AccountType.OperatingRevenue), 100));
+        invoice.AddLine(Harness.Line(await h.AccountAsync(AccountType.OperatingRevenue), 100));
         await h.Db.PostAsync(invoice);
 
         var forex = await h.AccountAsync(AccountType.NonOperatingRevenue, "Forex");
@@ -205,26 +205,26 @@ public class AssignmentTests
         var payable = await h.AccountAsync(AccountType.Payable);
         var currency2 = await h.CurrencyAsync();
         var bank2 = await h.AccountAsync(AccountType.Bank, "Bank 2", currency2);
-        var payment = new SupplierPayment
+        var payment = new PurchasePayment
         {
             AccountId = payable.Id,
-            TransactionDate = DateTime.Now,
+            EntryDate = DateTime.Now,
             Narration = "payment",
             ExchangeRateId = (await h.ExchangeRateAsync(100m)).Id,
             CurrencyId = currency2.Id,
         };
-        payment.AddLineItem(Harness.LineItem(bank2, 50));
+        payment.AddLine(Harness.Line(bank2, 50));
         await h.Db.PostAsync(payment);
 
-        var bill = new SupplierBill
+        var bill = new PurchaseBill
         {
             AccountId = payable.Id,
-            TransactionDate = DateTime.Now,
+            EntryDate = DateTime.Now,
             Narration = "bill",
             ExchangeRateId = (await h.ExchangeRateAsync(110m)).Id,
             CurrencyId = currency2.Id,
         };
-        bill.AddLineItem(Harness.LineItem(await h.AccountAsync(AccountType.NonCurrentAsset), 100));
+        bill.AddLine(Harness.Line(await h.AccountAsync(AccountType.NonCurrentAsset), 100));
         await h.Db.PostAsync(bill);
 
         var forex2 = await h.AccountAsync(AccountType.NonOperatingRevenue, "Forex 2");
@@ -241,26 +241,26 @@ public class AssignmentTests
         var currency = await h.CurrencyAsync();
         var bank = await h.AccountAsync(AccountType.Bank, "Bank", currency);
 
-        var receipt = new ClientReceipt
+        var receipt = new SalesReceipt
         {
             AccountId = account.Id,
-            TransactionDate = DateTime.Now,
+            EntryDate = DateTime.Now,
             Narration = "receipt",
             ExchangeRateId = (await h.ExchangeRateAsync(0.0000600m)).Id,
             CurrencyId = currency.Id,
         };
-        receipt.AddLineItem(Harness.LineItem(bank, 10000000));
+        receipt.AddLine(Harness.Line(bank, 10000000));
         await h.Db.PostAsync(receipt);
 
-        var invoice = new ClientInvoice
+        var invoice = new SalesInvoice
         {
             AccountId = account.Id,
-            TransactionDate = DateTime.Now,
+            EntryDate = DateTime.Now,
             Narration = "invoice",
             ExchangeRateId = (await h.ExchangeRateAsync(0.0000578m)).Id,
             CurrencyId = currency.Id,
         };
-        invoice.AddLineItem(Harness.LineItem(await h.AccountAsync(AccountType.OperatingRevenue), 10000000));
+        invoice.AddLine(Harness.Line(await h.AccountAsync(AccountType.OperatingRevenue), 10000000));
         await h.Db.PostAsync(invoice);
 
         var forex = await h.AccountAsync(AccountType.NonOperatingRevenue, "Forex");
@@ -275,26 +275,26 @@ public class AssignmentTests
         await using var h = await Harness.CreateAsync();
         var account = await h.AccountAsync(AccountType.Receivable);
 
-        var receipt = new ClientReceipt
+        var receipt = new SalesReceipt
         {
             AccountId = account.Id,
-            TransactionDate = DateTime.Now,
+            EntryDate = DateTime.Now,
             Narration = "receipt",
             ExchangeRateId = (await h.ExchangeRateAsync(100m, await h.CurrencyAsync())).Id,
         };
         receipt.CurrencyId = receipt.ExchangeRateId;
-        receipt.AddLineItem(Harness.LineItem(await h.AccountAsync(AccountType.Bank), 50));
+        receipt.AddLine(Harness.Line(await h.AccountAsync(AccountType.Bank), 50));
         await h.Db.PostAsync(receipt);
 
-        var invoice = new ClientInvoice
+        var invoice = new SalesInvoice
         {
             AccountId = account.Id,
-            TransactionDate = DateTime.Now,
+            EntryDate = DateTime.Now,
             Narration = "invoice",
             ExchangeRateId = (await h.ExchangeRateAsync(110m)).Id,
             CurrencyId = h.Currency.Id,
         };
-        invoice.AddLineItem(Harness.LineItem(await h.AccountAsync(AccountType.OperatingRevenue), 100));
+        invoice.AddLine(Harness.Line(await h.AccountAsync(AccountType.OperatingRevenue), 100));
         await h.Db.PostAsync(invoice);
 
         var forex = await h.AccountAsync(AccountType.NonOperatingRevenue, "Forex");
@@ -303,26 +303,26 @@ public class AssignmentTests
 
         var payable = await h.AccountAsync(AccountType.Payable);
         var currency = await h.CurrencyAsync();
-        var payment = new SupplierPayment
+        var payment = new PurchasePayment
         {
             AccountId = payable.Id,
-            TransactionDate = DateTime.Now,
+            EntryDate = DateTime.Now,
             Narration = "payment",
             ExchangeRateId = (await h.ExchangeRateAsync(110m)).Id,
             CurrencyId = currency.Id,
         };
-        payment.AddLineItem(Harness.LineItem(await h.AccountAsync(AccountType.Bank, "Bank", currency), 100));
+        payment.AddLine(Harness.Line(await h.AccountAsync(AccountType.Bank, "Bank", currency), 100));
         await h.Db.PostAsync(payment);
 
-        var bill = new SupplierBill
+        var bill = new PurchaseBill
         {
             AccountId = payable.Id,
-            TransactionDate = DateTime.Now,
+            EntryDate = DateTime.Now,
             Narration = "bill",
             ExchangeRateId = (await h.ExchangeRateAsync(100m)).Id,
             CurrencyId = currency.Id,
         };
-        bill.AddLineItem(Harness.LineItem(await h.AccountAsync(AccountType.NonCurrentAsset), 100));
+        bill.AddLine(Harness.Line(await h.AccountAsync(AccountType.NonCurrentAsset), 100));
         await h.Db.PostAsync(bill);
 
         var forex2 = await h.AccountAsync(AccountType.NonOperatingRevenue, "Forex 2");
@@ -335,11 +335,11 @@ public class AssignmentTests
     {
         await using var h = await Harness.CreateAsync();
         var account = await h.AccountAsync(AccountType.Receivable);
-        var transaction = await PostedJournalAsync(h, account, 125, credited: true);
+        var entry = await PostedJournalAsync(h, account, 125, credited: true);
         var cleared = await PostedJournalAsync(h, account, 100, credited: false);
 
-        var ex = await Assert.ThrowsAsync<InsufficientBalance>(() => AssignAsync(h, transaction, cleared, 300));
-        Assert.Equal("Journal Entry Transaction does not have sufficient balance to clear 300 of the Journal Entry", ex.Message);
+        var ex = await Assert.ThrowsAsync<InsufficientBalance>(() => AssignAsync(h, entry, cleared, 300));
+        Assert.Equal("Journal Entry Entry does not have sufficient balance to clear 300 of the Journal Entry", ex.Message);
     }
 
     [Fact]
@@ -347,11 +347,11 @@ public class AssignmentTests
     {
         await using var h = await Harness.CreateAsync();
         var account = await h.AccountAsync(AccountType.Receivable);
-        var transaction = await PostedJournalAsync(h, account, 125, credited: true);
+        var entry = await PostedJournalAsync(h, account, 125, credited: true);
         var cleared = await PostedJournalAsync(h, account, 100, credited: false);
 
-        var ex = await Assert.ThrowsAsync<OverClearance>(() => AssignAsync(h, transaction, cleared, 125));
-        Assert.Equal("Journal Entry Transaction amount remaining to be cleared is less than 125", ex.Message);
+        var ex = await Assert.ThrowsAsync<OverClearance>(() => AssignAsync(h, entry, cleared, 125));
+        Assert.Equal("Journal Entry Entry amount remaining to be cleared is less than 125", ex.Message);
     }
 
     [Fact]
@@ -359,61 +359,61 @@ public class AssignmentTests
     {
         await using var h = await Harness.CreateAsync();
         var account = await h.AccountAsync(AccountType.Receivable);
-        var transaction = await PostedJournalAsync(h, account, 125, credited: true);
+        var entry = await PostedJournalAsync(h, account, 125, credited: true);
 
-        var ex = await Assert.ThrowsAsync<SelfClearance>(() => AssignAsync(h, transaction, transaction, 125));
-        Assert.Equal("Transaction cannot be used to clear itself", ex.Message);
+        var ex = await Assert.ThrowsAsync<SelfClearance>(() => AssignAsync(h, entry, entry, 125));
+        Assert.Equal("Entry cannot be used to clear itself", ex.Message);
     }
 
     [Fact]
-    public async Task UnassignableTransaction()
+    public async Task UnassignableEntry()
     {
         await using var h = await Harness.CreateAsync();
         var account = await h.AccountAsync(AccountType.Receivable);
-        var invoice = new ClientInvoice { AccountId = account.Id, TransactionDate = DateTime.Now, Narration = "invoice" };
-        invoice.AddLineItem(Harness.LineItem(await h.AccountAsync(AccountType.OperatingRevenue), 125));
+        var invoice = new SalesInvoice { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "invoice" };
+        invoice.AddLine(Harness.Line(await h.AccountAsync(AccountType.OperatingRevenue), 125));
         await h.Db.PostAsync(invoice);
         var cleared = await PostedJournalAsync(h, account, 100, credited: true);
 
-        var ex = await Assert.ThrowsAsync<UnassignableTransaction>(() => AssignAsync(h, invoice, cleared, 50));
+        var ex = await Assert.ThrowsAsync<UnassignableEntry>(() => AssignAsync(h, invoice, cleared, 50));
         Assert.Equal(
-            "Client Invoice Transaction cannot have assignments. Assignment Transaction must be one of: "
+            "Client Invoice Entry cannot have settlements. Settlement Entry must be one of: "
                 + "Client Receipt, Supplier Payment, Credit Note, Debit Note, Journal Entry",
             ex.Message);
     }
 
     [Fact]
-    public async Task UnclearableTransaction()
+    public async Task UnclearableEntry()
     {
         await using var h = await Harness.CreateAsync();
         var account = await h.AccountAsync(AccountType.Receivable);
-        var transaction = await PostedJournalAsync(h, account, 125, credited: false);
+        var entry = await PostedJournalAsync(h, account, 125, credited: false);
 
         var currency = h.Currency;
-        var receipt = new ClientReceipt { AccountId = account.Id, TransactionDate = DateTime.Now, Narration = "receipt", CurrencyId = currency.Id };
-        receipt.AddLineItem(Harness.LineItem(await h.AccountAsync(AccountType.Bank, "Bank"), 100));
+        var receipt = new SalesReceipt { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "receipt", CurrencyId = currency.Id };
+        receipt.AddLine(Harness.Line(await h.AccountAsync(AccountType.Bank, "Bank"), 100));
         await h.Db.PostAsync(receipt);
 
-        var ex = await Assert.ThrowsAsync<UnclearableTransaction>(() => AssignAsync(h, transaction, receipt, 50));
+        var ex = await Assert.ThrowsAsync<UnclearableEntry>(() => AssignAsync(h, entry, receipt, 50));
         Assert.Equal(
-            "Client Receipt Transaction cannot be cleared. Transaction to be cleared must be one of: "
+            "Client Receipt Entry cannot be cleared. Entry to be cleared must be one of: "
                 + "Client Invoice, Supplier Bill, Journal Entry",
             ex.Message);
     }
 
     [Fact]
-    public async Task UnpostedAssignment()
+    public async Task UnpostedSettlement()
     {
         await using var h = await Harness.CreateAsync();
         var account = await h.AccountAsync(AccountType.Receivable);
-        var transaction = new JournalEntry { AccountId = account.Id, TransactionDate = DateTime.Now, Narration = "journal", Credited = false };
-        transaction.AddLineItem(Harness.LineItem(await h.AccountAsync(AccountType.OperatingExpense), 125));
-        h.Db.Transactions.Add(transaction);
+        var entry = new JournalEntry { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "journal", Credited = false };
+        entry.AddLine(Harness.Line(await h.AccountAsync(AccountType.OperatingExpense), 125));
+        h.Db.Entries.Add(entry);
         await h.Db.SaveChangesAsync();
         var cleared = await PostedJournalAsync(h, account, 100, credited: false);
 
-        var ex = await Assert.ThrowsAsync<UnpostedAssignment>(() => AssignAsync(h, transaction, cleared, 50));
-        Assert.Equal("An Unposted Transaction cannot be Assigned or Cleared", ex.Message);
+        var ex = await Assert.ThrowsAsync<UnpostedSettlement>(() => AssignAsync(h, entry, cleared, 50));
+        Assert.Equal("An Unposted Entry cannot be Settled or Cleared", ex.Message);
     }
 
     [Fact]
@@ -421,15 +421,15 @@ public class AssignmentTests
     {
         await using var h = await Harness.CreateAsync();
         var account = await h.AccountAsync(AccountType.Receivable);
-        var transaction = await PostedJournalAsync(h, account, 125, credited: false);
+        var entry = await PostedJournalAsync(h, account, 125, credited: false);
 
         var account2 = await h.AccountAsync(AccountType.Receivable, "Other receivable");
-        var cleared = new JournalEntry { AccountId = account2.Id, TransactionDate = DateTime.Now, Narration = "journal" };
-        cleared.AddLineItem(Harness.LineItem(await h.AccountAsync(AccountType.Bank, "Bank"), 100));
+        var cleared = new JournalEntry { AccountId = account2.Id, EntryDate = DateTime.Now, Narration = "journal" };
+        cleared.AddLine(Harness.Line(await h.AccountAsync(AccountType.Bank, "Bank"), 100));
         await h.Db.PostAsync(cleared);
 
-        var ex = await Assert.ThrowsAsync<InvalidClearanceAccount>(() => AssignAsync(h, transaction, cleared, 100));
-        Assert.Equal("Assignment and Clearance Main Account must be the same", ex.Message);
+        var ex = await Assert.ThrowsAsync<InvalidClearanceAccount>(() => AssignAsync(h, entry, cleared, 100));
+        Assert.Equal("Settlement and Clearance Main Account must be the same", ex.Message);
     }
 
     [Fact]
@@ -438,15 +438,15 @@ public class AssignmentTests
         await using var h = await Harness.CreateAsync();
         var account = await h.AccountAsync(AccountType.Receivable);
         var currency = await h.CurrencyAsync();
-        var transaction = await PostedJournalAsync(h, account, 125, credited: false);
+        var entry = await PostedJournalAsync(h, account, 125, credited: false);
 
         var currency2 = await h.CurrencyAsync();
-        var cleared = new JournalEntry { AccountId = account.Id, TransactionDate = DateTime.Now, Narration = "journal", CurrencyId = currency2.Id };
-        cleared.AddLineItem(Harness.LineItem(await h.AccountAsync(AccountType.Bank, "Bank", currency2), 100));
+        var cleared = new JournalEntry { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "journal", CurrencyId = currency2.Id };
+        cleared.AddLine(Harness.Line(await h.AccountAsync(AccountType.Bank, "Bank", currency2), 100));
         await h.Db.PostAsync(cleared);
 
-        var ex = await Assert.ThrowsAsync<InvalidClearanceCurrency>(() => AssignAsync(h, transaction, cleared, 100));
-        Assert.Equal("Assignment and Clearance Currency must be the same", ex.Message);
+        var ex = await Assert.ThrowsAsync<InvalidClearanceCurrency>(() => AssignAsync(h, entry, cleared, 100));
+        Assert.Equal("Settlement and Clearance Currency must be the same", ex.Message);
     }
 
     [Fact]
@@ -454,23 +454,23 @@ public class AssignmentTests
     {
         await using var h = await Harness.CreateAsync();
         var account = await h.AccountAsync(AccountType.Receivable);
-        var transaction = await PostedJournalAsync(h, account, 125, credited: true);
+        var entry = await PostedJournalAsync(h, account, 125, credited: true);
         var cleared = await PostedJournalAsync(h, account, 100, credited: true);
 
-        var ex = await Assert.ThrowsAsync<InvalidClearanceEntry>(() => AssignAsync(h, transaction, cleared, 100));
-        Assert.Equal("Transaction Entry increases the Main Account outstanding balance instead of reducing it", ex.Message);
+        var ex = await Assert.ThrowsAsync<InvalidClearanceEntry>(() => AssignAsync(h, entry, cleared, 100));
+        Assert.Equal("Entry increases the Main Account outstanding balance instead of reducing it", ex.Message);
     }
 
     [Fact]
-    public async Task AssignmentNegativeAmount()
+    public async Task SettlementNegativeAmount()
     {
         await using var h = await Harness.CreateAsync();
         var account = await h.AccountAsync(AccountType.Receivable);
-        var transaction = await PostedJournalAsync(h, account, 125, credited: false);
+        var entry = await PostedJournalAsync(h, account, 125, credited: false);
         var cleared = await PostedJournalAsync(h, account, 100, credited: true);
 
-        var ex = await Assert.ThrowsAsync<NegativeAmount>(() => AssignAsync(h, transaction, cleared, -50));
-        Assert.Equal("Assignment Amount cannot be negative", ex.Message);
+        var ex = await Assert.ThrowsAsync<NegativeAmount>(() => AssignAsync(h, entry, cleared, -50));
+        Assert.Equal("Settlement Amount cannot be negative", ex.Message);
     }
 
     [Fact]
@@ -479,14 +479,14 @@ public class AssignmentTests
         await using var h = await Harness.CreateAsync(options => options.AccountNames[AccountType.NonOperatingRevenue] = "Forex Revenue");
         var account = await h.AccountAsync(AccountType.Receivable);
         var currency = await h.CurrencyAsync();
-        var transaction = await PostedJournalAsync(h, account, 125, credited: false, currency: currency);
+        var entry = await PostedJournalAsync(h, account, 125, credited: false, currency: currency);
 
         var rate = await h.ExchangeRateAsync(10m, currency);
-        var cleared = new JournalEntry { AccountId = account.Id, TransactionDate = DateTime.Now, Narration = "journal", ExchangeRateId = rate.Id };
-        cleared.AddLineItem(Harness.LineItem(await h.AccountAsync(AccountType.OperatingExpense), 50));
+        var cleared = new JournalEntry { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "journal", ExchangeRateId = rate.Id };
+        cleared.AddLine(Harness.Line(await h.AccountAsync(AccountType.OperatingExpense), 50));
         await h.Db.PostAsync(cleared);
 
-        var ex = await Assert.ThrowsAsync<MissingForexAccount>(() => AssignAsync(h, transaction, cleared, 10));
+        var ex = await Assert.ThrowsAsync<MissingForexAccount>(() => AssignAsync(h, entry, cleared, 10));
         Assert.StartsWith("A Forex Differences Account of type 'Forex Revenue' is required", ex.Message);
     }
 
@@ -496,60 +496,60 @@ public class AssignmentTests
         await using var h = await Harness.CreateAsync();
         var account = await h.AccountAsync(AccountType.Receivable);
         var currency = await h.CurrencyAsync();
-        var transaction = await PostedJournalAsync(h, account, 125, credited: false, currency: currency);
+        var entry = await PostedJournalAsync(h, account, 125, credited: false, currency: currency);
 
         var rate = await h.ExchangeRateAsync(10m, currency);
-        var cleared = new JournalEntry { AccountId = account.Id, TransactionDate = DateTime.Now, Narration = "journal", ExchangeRateId = rate.Id };
-        cleared.AddLineItem(Harness.LineItem(await h.AccountAsync(AccountType.OperatingExpense), 50));
+        var cleared = new JournalEntry { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "journal", ExchangeRateId = rate.Id };
+        cleared.AddLine(Harness.Line(await h.AccountAsync(AccountType.OperatingExpense), 50));
         await h.Db.PostAsync(cleared);
 
-        var ex = await Assert.ThrowsAsync<MissingForexAccount>(() => AssignAsync(h, transaction, cleared, 10));
+        var ex = await Assert.ThrowsAsync<MissingForexAccount>(() => AssignAsync(h, entry, cleared, 10));
         Assert.Equal(
-            "A Forex Differences Account of type 'Non Operating Revenue' is required for Assignment Transactions with different exchange rates",
+            "A Forex Differences Account of type 'Non Operating Revenue' is required for Settlement Entries with different exchange rates",
             ex.Message);
     }
 
     [Fact]
-    public async Task ClearingAssignedTransaction()
+    public async Task ClearingSettledEntry()
     {
         await using var h = await Harness.CreateAsync();
         var account = await h.AccountAsync(AccountType.Receivable);
-        var transaction = await PostedJournalAsync(h, account, 125, credited: false);
+        var entry = await PostedJournalAsync(h, account, 125, credited: false);
         var cleared = await PostedJournalAsync(h, account, 100, credited: true);
-        await AssignAsync(h, transaction, cleared, 50);
+        await AssignAsync(h, entry, cleared, 50);
 
-        var transaction2 = await PostedJournalAsync(h, account, 125, credited: true);
+        var entry2 = await PostedJournalAsync(h, account, 125, credited: true);
 
-        var ex = await Assert.ThrowsAsync<MixedAssignment>(() => AssignAsync(h, transaction2, transaction, 50));
-        Assert.Equal("A Transaction that has been Assigned cannot be Cleared", ex.Message);
+        var ex = await Assert.ThrowsAsync<MixedSettlement>(() => AssignAsync(h, entry2, entry, 50));
+        Assert.Equal("An Entry that has been Settled cannot be Cleared", ex.Message);
     }
 
     [Fact]
-    public async Task AssigningClearedTransaction()
+    public async Task AssigningClearedEntry()
     {
         await using var h = await Harness.CreateAsync();
         var account = await h.AccountAsync(AccountType.Receivable);
-        var transaction = await PostedJournalAsync(h, account, 125, credited: false);
+        var entry = await PostedJournalAsync(h, account, 125, credited: false);
         var cleared = await PostedJournalAsync(h, account, 100, credited: true);
-        await AssignAsync(h, transaction, cleared, 50);
+        await AssignAsync(h, entry, cleared, 50);
 
         var cleared2 = await PostedJournalAsync(h, account, 100, credited: false);
 
-        var ex = await Assert.ThrowsAsync<MixedAssignment>(() => AssignAsync(h, cleared, cleared2, 50));
-        Assert.Equal("A Transaction that has been Cleared cannot be Assigned", ex.Message);
+        var ex = await Assert.ThrowsAsync<MixedSettlement>(() => AssignAsync(h, cleared, cleared2, 50));
+        Assert.Equal("An Entry that has been Cleared cannot be Settled", ex.Message);
     }
 
     [Fact]
-    public async Task AssignmentCompoundTransaction()
+    public async Task SettlementCompoundEntry()
     {
         await using var h = await Harness.CreateAsync();
         var account = await h.AccountAsync(AccountType.Receivable);
         var currency = await h.CurrencyAsync();
         var rate = await h.ExchangeRateAsync(1m, currency);
-        var transaction = new JournalEntry
+        var entry = new JournalEntry
         {
             AccountId = account.Id,
-            TransactionDate = DateTime.Now,
+            EntryDate = DateTime.Now,
             Narration = "journal",
             ExchangeRateId = rate.Id,
             CurrencyId = currency.Id,
@@ -557,30 +557,30 @@ public class AssignmentTests
             Compound = true,
             MainAccountAmount = 125,
         };
-        var line = Harness.LineItem(await h.AccountAsync(AccountType.OperatingExpense), 125);
+        var line = Harness.Line(await h.AccountAsync(AccountType.OperatingExpense), 125);
         line.Credited = true;
-        transaction.AddLineItem(line);
-        await h.Db.PostAsync(transaction);
+        entry.AddLine(line);
+        await h.Db.PostAsync(entry);
 
         var cleared = await PostedJournalAsync(h, account, 100, credited: true, currency: currency, rate: null);
 
-        var ex = await Assert.ThrowsAsync<InvalidTransaction>(() => AssignAsync(h, transaction, cleared, 50));
-        Assert.Equal("Compound Journal Entry Transactions can be neither Assigned nor Cleared", ex.Message);
+        var ex = await Assert.ThrowsAsync<InvalidEntry>(() => AssignAsync(h, entry, cleared, 50));
+        Assert.Equal("Compound Journal Entries can be neither Settled nor Cleared", ex.Message);
     }
 
     [Fact]
-    public async Task TransactionBulkClearance()
+    public async Task EntryBulkClearance()
     {
         await using var h = await Harness.CreateAsync();
         var account = await h.AccountAsync(AccountType.Receivable);
-        var transaction = await PostedJournalAsync(h, account, 125, credited: true);
+        var entry = await PostedJournalAsync(h, account, 125, credited: true);
         var cleared = await PostedJournalAsync(h, account, 75, credited: false);
         var cleared2 = await PostedJournalAsync(h, account, 25, credited: false);
 
-        await h.Db.BulkAssignAsync(transaction);
+        await h.Db.BulkAssignAsync(entry);
 
-        Assert.Equal(25m, await h.Db.GetBalanceAsync(transaction));
-        Assert.Equal(75m, await h.Db.GetClearedAmountAsync(ClearableType.Transaction, cleared.Id));
-        Assert.Equal(25m, await h.Db.GetClearedAmountAsync(ClearableType.Transaction, cleared2.Id));
+        Assert.Equal(25m, await h.Db.GetBalanceAsync(entry));
+        Assert.Equal(75m, await h.Db.GetClearedAmountAsync(SettlementTarget.Entry, cleared.Id));
+        Assert.Equal(25m, await h.Db.GetClearedAmountAsync(SettlementTarget.Entry, cleared2.Id));
     }
 }

@@ -7,27 +7,27 @@ public abstract class AccountingException : Exception
     protected AccountingException(string text, string? detail) : base(detail is null ? text : text + " " + detail) { }
 }
 
-/// <summary>A transaction other than a journal entry was saved to an adjusting reporting period.</summary>
-public sealed class AdjustingReportingPeriod(string journalEntryLabel, string? message = null) : AccountingException(
-    "Only " + journalEntryLabel + " Transactions can be posted to a reporting period whose status is ADJUSTING", message);
+/// <summary>An entry other than a journal entry was saved to an adjusting period.</summary>
+public sealed class AdjustingPeriod(string journalEntryLabel, string? message = null) : AccountingException(
+    "Only " + journalEntryLabel + " Entries can be posted to a period whose status is ADJUSTING", message);
 
-public sealed class ClosedReportingPeriod(int year, string? message = null) : AccountingException(
-    "Transaction cannot be saved because the Reporting Period for " + year + " is closed", message);
+public sealed class ClosedPeriod(int year, string? message = null) : AccountingException(
+    "Entry cannot be saved because the Period for " + year + " is closed", message);
 
-public sealed class DuplicateClosingRate(string currencyCode, int year, string? message = null) : AccountingException(
-    "A Closing Rate already exists for " + currencyCode + " for " + year, message);
+public sealed class DuplicatePeriodRate(string currencyCode, int year, string? message = null) : AccountingException(
+    "A Period Rate already exists for " + currencyCode + " for " + year, message);
 
 public sealed class EntityMismatch(string entityName, string? message = null) : AccountingException(
     "Entity '" + entityName + "' is not the Entity of the logged in User", message);
 
 public sealed class HangingClearances(string? message = null) : AccountingException(
-    "Transaction cannot be deleted because it has been used to to Clear other Transactions", message);
+    "Entry cannot be deleted because it has been used to to Clear other Entries", message);
 
-public sealed class HangingTransactions(string? message = null) : AccountingException(
-    "Account cannot be deleted because it has existing Transactions/Balances in the current Reporting Period", message);
+public sealed class HangingEntries(string? message = null) : AccountingException(
+    "Account cannot be deleted because it has existing Entries/Balances in the current Period", message);
 
-public sealed class InsufficientBalance(string transactionType, decimal amount, string clearedType, string? message = null) : AccountingException(
-    transactionType + " Transaction does not have sufficient balance to clear " + amount + " of the " + clearedType, message);
+public sealed class InsufficientBalance(string entryKind, decimal amount, string clearedType, string? message = null) : AccountingException(
+    entryKind + " Entry does not have sufficient balance to clear " + amount + " of the " + clearedType, message);
 
 public sealed class InvalidAccountClassBalance(string? message = null) : AccountingException(
     "Income Statement Accounts cannot have Opening Balances", message);
@@ -49,10 +49,10 @@ public sealed class InvalidAccountType : AccountingException
 }
 
 public sealed class InvalidBalanceDate(string? message = null) : AccountingException(
-    "Transaction date must be earlier than the first day of the Balance's Reporting Period", message);
+    "Entry date must be earlier than the first day of the Balance's Period", message);
 
-public sealed class InvalidBalanceTransaction(string transactionCodes, string? message = null) : AccountingException(
-    "Opening Balance Transaction must be one of: " + transactionCodes, message);
+public sealed class InvalidBalanceEntry(string entryCodes, string? message = null) : AccountingException(
+    "Opening Balance Entry must be one of: " + entryCodes, message);
 
 public sealed class InvalidBalanceType(string balanceTypeLabels, string? message = null) : AccountingException(
     "Opening Balance Type must be one of: " + balanceTypeLabels, message);
@@ -61,50 +61,50 @@ public sealed class InvalidCategoryType(string accountTypeLabel, string category
     "Cannot assign " + accountTypeLabel + " Account to " + categoryTypeLabel + " Category", message);
 
 public sealed class InvalidClearanceAccount(string? message = null) : AccountingException(
-    "Assignment and Clearance Main Account must be the same", message);
+    "Settlement and Clearance Main Account must be the same", message);
 
 public sealed class InvalidClearanceCurrency(string? message = null) : AccountingException(
-    "Assignment and Clearance Currency must be the same", message);
+    "Settlement and Clearance Currency must be the same", message);
 
 public sealed class InvalidClearanceEntry(string? message = null) : AccountingException(
-    "Transaction Entry increases the Main Account outstanding balance instead of reducing it", message);
+    "Entry increases the Main Account outstanding balance instead of reducing it", message);
 
 public sealed class InvalidCurrency(string changeType, string accountName, string? message = null) : AccountingException(
     changeType + " Currency must be the same as the " + accountName + " Account Currency", message);
 
 public sealed class InvalidPeriodStatus(string adjustingLabel, string? message = null) : AccountingException(
-    "Reporting Period must have " + adjustingLabel + " status to translate foreign balances", message);
+    "Period must have " + adjustingLabel + " status to translate foreign balances", message);
 
-public sealed class InvalidTransaction(string? message = null) : AccountingException(
-    "Compound Journal Entry Transactions can be neither Assigned nor Cleared", message);
+public sealed class InvalidEntry(string? message = null) : AccountingException(
+    "Compound Journal Entries can be neither Settled nor Cleared", message);
 
-public sealed class InvalidTransactionDate(string? message = null) : AccountingException(
-    "Transaction date cannot be at the beginning of the first day of the Reporting Period. Use a Balance object instead", message);
+public sealed class InvalidEntryDate(string? message = null) : AccountingException(
+    "Entry date cannot be at the beginning of the first day of the Period. Use a Balance object instead", message);
 
-public sealed class InvalidTransactionType(string? message = null) : AccountingException(
-    "Transaction Type cannot be edited", message);
+public sealed class InvalidEntryKind(string? message = null) : AccountingException(
+    "Entry Kind cannot be edited", message);
 
-public sealed class LineItemAccount(string transactionType, string accountTypeLabels, string? message = null) : AccountingException(
-    transactionType + " LineItem Account must be of type " + accountTypeLabels, message);
+public sealed class LineAccount(string entryKind, string accountTypeLabels, string? message = null) : AccountingException(
+    entryKind + " Line Account must be of type " + accountTypeLabels, message);
 
-public sealed class MainAccount(string transactionType, string accountTypeLabel, string? message = null) : AccountingException(
-    transactionType + " Main Account must be of type " + accountTypeLabel, message);
+public sealed class MainAccount(string entryKind, string accountTypeLabel, string? message = null) : AccountingException(
+    entryKind + " Main Account must be of type " + accountTypeLabel, message);
 
 public sealed class MissingAccount(string statementType, string? message = null) : AccountingException(
-    statementType + " Transactions require an Account", message);
+    statementType + " Entries require an Account", message);
 
 public sealed class MissingAccountType(string? message = null) : AccountingException(
     "Account type is Required", message);
 
-public sealed class MissingClosingRate(string currencyCode, string? message = null) : AccountingException(
-    "Closing Rate for " + currencyCode + " is missing", message);
+public sealed class MissingPeriodRate(string currencyCode, string? message = null) : AccountingException(
+    "Period Rate for " + currencyCode + " is missing", message);
 
-/// <summary>An assignment with different exchange rates has no forex account.</summary>
+/// <summary>A settlement with different exchange rates has no forex account.</summary>
 public sealed class MissingForexAccount(string accountTypeLabel, string? message = null) : AccountingException(
-    "A Forex Differences Account of type '" + accountTypeLabel + "' is required for Assignment Transactions with different exchange rates", message);
+    "A Forex Differences Account of type '" + accountTypeLabel + "' is required for Settlement Entries with different exchange rates", message);
 
-public sealed class MissingLineItem(string? message = null) : AccountingException(
-    "A Transaction must have at least one LineItem to be posted", message);
+public sealed class MissingLine(string? message = null) : AccountingException(
+    "An Entry must have at least one EntryLine to be posted", message);
 
 public sealed class MissingMainAccountAmount(string? message = null) : AccountingException(
     "Compund Journal Entries must have a Main Account Amount", message);
@@ -112,53 +112,53 @@ public sealed class MissingMainAccountAmount(string? message = null) : Accountin
 public sealed class MissingReportingCurrency(string entityName, string? message = null) : AccountingException(
     "Entity '" + entityName + "' has no Reporting Currency defined", message);
 
-public sealed class MissingReportingPeriod(string entityName, int year, string? message = null) : AccountingException(
-    "Entity '" + entityName + "' has no reporting period defined for the year " + year, message);
+public sealed class MissingPeriod(string entityName, int year, string? message = null) : AccountingException(
+    "Entity '" + entityName + "' has no period defined for the year " + year, message);
 
-public sealed class MissingVatAccount(decimal vatRate, string? message = null) : AccountingException(
-    vatRate + "% VAT requires a Vat Account", message);
+public sealed class MissingTaxAccount(decimal taxRate, string? message = null) : AccountingException(
+    taxRate + "% tax requires a Tax Account", message);
 
-public sealed class MixedAssignment(string previous, string current, string? message = null) : AccountingException(
-    "A Transaction that has been " + previous + " cannot be " + current, message);
+public sealed class MixedSettlement(string previous, string current, string? message = null) : AccountingException(
+    "An Entry that has been " + previous + " cannot be " + current, message);
 
-public sealed class MultipleVatError(string error, string? message = null) : AccountingException(
+public sealed class MultipleTaxError(string error, string? message = null) : AccountingException(
     error, message);
 
 public sealed class NegativeAmount(string modelType, string? message = null) : AccountingException(
     modelType + " Amount cannot be negative", message);
 
 public sealed class NegativeQuantity(string? message = null) : AccountingException(
-    "LineItem Quantity cannot be negative", message);
+    "EntryLine Quantity cannot be negative", message);
 
 public sealed class OverClearance(string clearedType, decimal amount, string? message = null) : AccountingException(
-    clearedType + " Transaction amount remaining to be cleared is less than " + amount, message);
+    clearedType + " Entry amount remaining to be cleared is less than " + amount, message);
 
-public sealed class PostedTransaction(string action, string? message = null) : AccountingException(
-    "Cannot " + action + " a posted Transaction", message);
+public sealed class PostedEntry(string action, string? message = null) : AccountingException(
+    "Cannot " + action + " a posted Entry", message);
 
-public sealed class RedundantTransaction(string? message = null) : AccountingException(
-    "A Transaction Main Account cannot be one of the Line Item Accounts", message);
+public sealed class RedundantEntry(string? message = null) : AccountingException(
+    "An Entry Main Account cannot be one of the Line Accounts", message);
 
 public sealed class SelfClearance(string? message = null) : AccountingException(
-    "Transaction cannot be used to clear itself", message);
+    "Entry cannot be used to clear itself", message);
 
-public sealed class UnassignableTransaction(string transactionType, string assignableCodes, string? message = null) : AccountingException(
-    transactionType + " Transaction cannot have assignments. Assignment Transaction must be one of: " + assignableCodes, message);
+public sealed class UnassignableEntry(string entryKind, string assignableCodes, string? message = null) : AccountingException(
+    entryKind + " Entry cannot have settlements. Settlement Entry must be one of: " + assignableCodes, message);
 
-public sealed class UnbalancedTransaction(string? message = null) : AccountingException(
+public sealed class UnbalancedEntry(string? message = null) : AccountingException(
     "Total Debit amounts do not match total Credit amounts", message);
 
-public sealed class UnclearableTransaction(string transactionType, string clearableCodes, string? message = null) : AccountingException(
-    transactionType + " Transaction cannot be cleared. Transaction to be cleared must be one of: " + clearableCodes, message);
+public sealed class UnclearableEntry(string entryKind, string clearableCodes, string? message = null) : AccountingException(
+    entryKind + " Entry cannot be cleared. Entry to be cleared must be one of: " + clearableCodes, message);
 
 public sealed class UnconfiguredLocale(string locale, string? message = null) : AccountingException(
     "Locale " + locale + " is not configured", message);
 
-public sealed class UnpostedAssignment(string? message = null) : AccountingException(
-    "An Unposted Transaction cannot be Assigned or Cleared", message);
+public sealed class UnpostedSettlement(string? message = null) : AccountingException(
+    "An Unposted Entry cannot be Settled or Cleared", message);
 
-public sealed class VatCharge(string transactionType, string? message = null) : AccountingException(
-    transactionType + " LineItems cannot be Charged VAT", message);
+public sealed class TaxCharge(string entryKind, string? message = null) : AccountingException(
+    entryKind + " Lines cannot be Charged Tax", message);
 
 /// <summary>Raised when an entity is required but none is set and no current user supplies one.</summary>
 public sealed class MissingEntity(string? message = null) : AccountingException(

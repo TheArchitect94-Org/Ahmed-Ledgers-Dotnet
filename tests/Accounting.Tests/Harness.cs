@@ -4,7 +4,7 @@ using Accounting;
 using Accounting.Data;
 using Accounting.Models;
 using Accounting.Services;
-using Accounting.Transactions;
+using Accounting.Entries;
 
 namespace Accounting.Tests;
 
@@ -19,7 +19,7 @@ public sealed class Harness : IAsyncDisposable
     private readonly SqliteConnection _connection;
     private Account? placeholder;
 
-    private Harness(SqliteConnection connection, AccountingDbContext db, Entity entity, Currency currency, ReportingPeriod period)
+    private Harness(SqliteConnection connection, AccountingDbContext db, Entity entity, Currency currency, Period period)
     {
         _connection = connection;
         Db = db;
@@ -31,7 +31,7 @@ public sealed class Harness : IAsyncDisposable
     public AccountingDbContext Db { get; }
     public Entity Entity { get; }
     public Currency Currency { get; }
-    public ReportingPeriod Period { get; }
+    public Period Period { get; }
     public long ReportingCurrencyId => Currency.Id;
 
     public static async Task<Harness> CreateAsync(Action<AccountingOptions>? configure = null)
@@ -57,13 +57,13 @@ public sealed class Harness : IAsyncDisposable
         entity.CurrencyId = currency.Id;
         await setup.SaveChangesAsync();
 
-        var period = new ReportingPeriod
+        var period = new Period
         {
             CalendarYear = DateTime.Now.Year,
             PeriodCount = 1,
             EntityId = entity.Id,
         };
-        setup.ReportingPeriods.Add(period);
+        setup.Periods.Add(period);
         await setup.SaveChangesAsync();
         await setup.DisposeAsync();
 
@@ -78,7 +78,7 @@ public sealed class Harness : IAsyncDisposable
 
     public AccountingOptions Options => Db.AccountingOptions;
 
-    public static ReportingPeriod AdjustingCopy(ReportingPeriod period) => new()
+    public static Period AdjustingCopy(Period period) => new()
     {
         Id = period.Id,
         EntityId = period.EntityId,
@@ -106,29 +106,29 @@ public sealed class Harness : IAsyncDisposable
         return account;
     }
 
-    public async Task<Vat> VatAsync(decimal rate, Account? account = null, AccountingDbContext? context = null)
+    public async Task<Tax> TaxAsync(decimal rate, Account? account = null, AccountingDbContext? context = null)
     {
         var db = context ?? Db;
 
         if (rate != 0)
         {
-            account ??= await AccountAsync(AccountType.Control, "VAT control", context: db);
+            account ??= await AccountAsync(AccountType.Control, "Tax control", context: db);
         }
 
-        var vat = new Vat
+        var tax = new Tax
         {
-            Name = $"VAT {rate}",
+            Name = $"Tax {rate}",
             Code = $"V{rate}",
             Rate = rate,
             AccountId = rate == 0 ? null : account?.Id,
             EntityId = Entity.Id,
         };
-        db.Vats.Add(vat);
+        db.Taxes.Add(tax);
         await db.SaveChangesAsync();
-        return vat;
+        return tax;
     }
 
-    public static LineItem LineItem(Account account, decimal amount, decimal quantity = 1m) =>
+    public static EntryLine Line(Account account, decimal amount, decimal quantity = 1m) =>
         new() { AccountId = account.Id, Amount = amount, Quantity = quantity };
 
     public async Task<Currency> CurrencyAsync(string? code = null, AccountingDbContext? context = null)
@@ -161,29 +161,29 @@ public sealed class Harness : IAsyncDisposable
         return exchangeRate;
     }
 
-    public async Task<Ledger> LedgerAsync(Account postAccount, EntryType entryType, decimal amount, DateTime postingDate,
-        Account? folioAccount = null)
+    public async Task<Posting> PostingAsync(Account postAccount, Side side, decimal amount, DateTime postingDate,
+        Account? counterAccount = null)
     {
         placeholder ??= await AccountAsync(AccountType.Bank, "Placeholder bank");
-        var journal = new JournalEntry { AccountId = placeholder.Id, TransactionDate = DateTime.Now, Narration = "placeholder" };
-        Db.Transactions.Add(journal);
+        var journal = new JournalEntry { AccountId = placeholder.Id, EntryDate = DateTime.Now, Narration = "placeholder" };
+        Db.Entries.Add(journal);
         await Db.SaveChangesAsync();
 
-        var folio = folioAccount ?? await AccountAsync(AccountType.Reconciliation, "Folio");
-        var ledger = new Ledger
+        var counter = counterAccount ?? await AccountAsync(AccountType.Reconciliation, "Counter");
+        var posting = new Posting
         {
             EntityId = Entity.Id,
-            TransactionId = journal.Id,
+            EntryId = journal.Id,
             CurrencyId = Currency.Id,
             PostAccountId = postAccount.Id,
-            FolioAccountId = folio.Id,
-            EntryType = entryType,
+            CounterAccountId = counter.Id,
+            Side = side,
             PostingDate = postingDate,
             Amount = amount,
         };
-        Db.Ledgers.Add(ledger);
+        Db.Postings.Add(posting);
         await Db.SaveChangesAsync();
-        return ledger;
+        return posting;
     }
 
     public async ValueTask DisposeAsync()

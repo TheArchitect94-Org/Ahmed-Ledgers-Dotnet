@@ -4,7 +4,7 @@ using Accounting.Data;
 using Accounting.Exceptions;
 using Accounting.Models;
 using Accounting.Services;
-using Accounting.Transactions;
+using Accounting.Entries;
 
 namespace Accounting.Tests.Feature;
 
@@ -20,9 +20,9 @@ public class DataIntegrityTests
             AccountId = account.Id,
             CurrencyId = currency.Id,
             ExchangeRateId = rate.Id,
-            ReportingPeriodId = h.Period.Id,
-            BalanceType = EntryType.Debit,
-            TransactionDate = new DateTime(DateTime.Now.Year, 1, 1),
+            PeriodId = h.Period.Id,
+            BalanceType = Side.Debit,
+            EntryDate = new DateTime(DateTime.Now.Year, 1, 1),
             BalanceValue = 10m,
         };
         h.Db.Balances.Add(balance);
@@ -33,26 +33,26 @@ public class DataIntegrityTests
     private static Task<Balance> FreshAsync(AccountingDbContext db, long id) =>
         db.Balances.AsNoTracking().Include(b => b.ExchangeRate).SingleAsync(b => b.Id == id);
 
-    private static async Task<(ClientInvoice Invoice, ClientReceipt Receipt)> InvoiceAndReceiptAsync(Harness h, decimal invoiced, decimal received)
+    private static async Task<(SalesInvoice Invoice, SalesReceipt Receipt)> InvoiceAndReceiptAsync(Harness h, decimal invoiced, decimal received)
     {
         var client = await h.AccountAsync(AccountType.Receivable);
 
-        var invoice = new ClientInvoice
+        var invoice = new SalesInvoice
         {
             AccountId = client.Id,
             Narration = "invoice",
             CurrencyId = client.CurrencyId,
         };
-        invoice.AddLineItem(Harness.LineItem(await h.AccountAsync(AccountType.OperatingRevenue), invoiced));
+        invoice.AddLine(Harness.Line(await h.AccountAsync(AccountType.OperatingRevenue), invoiced));
         await h.Db.PostAsync(invoice);
 
-        var receipt = new ClientReceipt
+        var receipt = new SalesReceipt
         {
             AccountId = client.Id,
             Narration = "receipt",
             CurrencyId = client.CurrencyId,
         };
-        receipt.AddLineItem(Harness.LineItem(await h.AccountAsync(AccountType.Bank), received));
+        receipt.AddLine(Harness.Line(await h.AccountAsync(AccountType.Bank), received));
         await h.Db.PostAsync(receipt);
 
         return (invoice, receipt);
@@ -70,7 +70,7 @@ public class DataIntegrityTests
             ExchangeRateId = rate.Id,
             EntityId = entityId,
         };
-        db.Transactions.Add(journal);
+        db.Entries.Add(journal);
         await db.SaveChangesAsync();
         return journal;
     }
@@ -122,13 +122,13 @@ public class DataIntegrityTests
         await using var h = await Harness.CreateAsync();
         var (invoice, receipt) = await InvoiceAndReceiptAsync(h, 100m, 200m);
 
-        h.Db.Assignments.Add(new Assignment
+        h.Db.Settlements.Add(new Settlement
         {
             EntityId = h.Entity.Id,
-            AssignmentDate = DateTime.Now,
-            TransactionId = receipt.Id,
-            ClearedId = invoice.Id,
-            ClearedType = ClearableType.Transaction,
+            SettlementDate = DateTime.Now,
+            EntryId = receipt.Id,
+            TargetId = invoice.Id,
+            TargetType = SettlementTarget.Entry,
             Amount = 100.9m,
         });
 
@@ -141,22 +141,22 @@ public class DataIntegrityTests
         await using var h = await Harness.CreateAsync();
         var (invoice, receipt) = await InvoiceAndReceiptAsync(h, 100.5m, 200m);
 
-        h.Db.Assignments.Add(new Assignment
+        h.Db.Settlements.Add(new Settlement
         {
             EntityId = h.Entity.Id,
-            AssignmentDate = DateTime.Now,
-            TransactionId = receipt.Id,
-            ClearedId = invoice.Id,
-            ClearedType = ClearableType.Transaction,
+            SettlementDate = DateTime.Now,
+            EntryId = receipt.Id,
+            TargetId = invoice.Id,
+            TargetType = SettlementTarget.Entry,
             Amount = 100.5m,
         });
         await h.Db.SaveChangesAsync();
 
-        Assert.Equal(100.5m, await h.Db.GetClearedAmountAsync(ClearableType.Transaction, invoice.Id));
+        Assert.Equal(100.5m, await h.Db.GetClearedAmountAsync(SettlementTarget.Entry, invoice.Id));
     }
 
     [Fact]
-    public async Task TransactionCurrenciesOfOtherEntity()
+    public async Task EntryCurrenciesOfOtherEntity()
     {
         await using var h = await Harness.CreateAsync();
 
@@ -171,7 +171,7 @@ public class DataIntegrityTests
         other.CurrencyId = reporting.Id;
         await anonymous.SaveChangesAsync();
 
-        anonymous.ReportingPeriods.Add(new ReportingPeriod { CalendarYear = DateTime.Now.Year, PeriodCount = 1, EntityId = other.Id });
+        anonymous.Periods.Add(new Period { CalendarYear = DateTime.Now.Year, PeriodCount = 1, EntityId = other.Id });
         await anonymous.SaveChangesAsync();
 
         var foreign = new Currency { Name = "Other foreign", CurrencyCode = "OFC", EntityId = other.Id };
@@ -182,24 +182,24 @@ public class DataIntegrityTests
         await anonymous.SaveChangesAsync();
         await ForeignJournalAsync(anonymous, other.Id, foreign, bank);
 
-        Assert.Empty(await h.Db.TransactionCurrenciesAsync(h.Period));
+        Assert.Empty(await h.Db.EntryCurrenciesAsync(h.Period));
 
         var equity = await h.AccountAsync(AccountType.Equity);
         Assert.Empty(await h.Db.PrepareBalancesTranslationAsync(Harness.AdjustingCopy(h.Period), equity.Id));
     }
 
     [Fact]
-    public async Task TransactionCurrenciesWithDeletedTransaction()
+    public async Task EntryCurrenciesWithDeletedEntry()
     {
         await using var h = await Harness.CreateAsync();
         var currency = await h.CurrencyAsync();
         var journal = await ForeignJournalAsync(h.Db, h.Entity.Id, currency, await h.AccountAsync(AccountType.Bank, currency: currency));
 
-        Assert.Single(await h.Db.TransactionCurrenciesAsync(h.Period));
+        Assert.Single(await h.Db.EntryCurrenciesAsync(h.Period));
 
         h.Db.Remove(journal);
         await h.Db.SaveChangesAsync();
 
-        Assert.Empty(await h.Db.TransactionCurrenciesAsync(h.Period));
+        Assert.Empty(await h.Db.EntryCurrenciesAsync(h.Period));
     }
 }
