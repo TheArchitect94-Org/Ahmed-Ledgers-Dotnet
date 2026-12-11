@@ -407,6 +407,20 @@ public class TransactionTests
     }
 
     [Fact]
+    public void EntrySideIsFixedByTheTransactionTypeExceptForJournalEntries()
+    {
+        // A value given for a type with a fixed side is ignored, as it is when the reference library builds the record
+        Assert.False(new ClientInvoice { Credited = true }.Credited);
+        Assert.True(new CreditNote { Credited = false }.Credited);
+        Assert.False(new CashSale { Credited = true }.Credited);
+        Assert.True(new SupplierBill { Credited = false }.Credited);
+
+        // A journal entry chooses its side
+        Assert.True(new JournalEntry().Credited);
+        Assert.False(new JournalEntry { Credited = false }.Credited);
+    }
+
+    [Fact]
     public async Task AdjustingReportingPeriodNamesTheConfiguredJournalEntryLabel()
     {
         await using var h = await Harness.CreateAsync(options => options.TransactionNames[TransactionType.JN] = "Adjusting Journal");

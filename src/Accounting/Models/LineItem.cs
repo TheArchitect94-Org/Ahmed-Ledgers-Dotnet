@@ -117,6 +117,12 @@ public class LineItem : SegregatedModel, IRecyclable
     [NotMapped]
     public decimal VatTotal => AppliedVats.Sum(a => a.Amount);
 
+    /// <summary>
+    /// The VAT the line charges: its VATs, those already applied and those staged, as they are applied when the line is
+    /// saved. Unlike <see cref="VatTotal"/> it does not wait for the save.
+    /// </summary>
+    internal decimal EffectiveVatTotal => Data.VatCalculator.Compute(this, GetVats()).Sum(tax => tax.Amount);
+
     /// <summary>The line's amount times its quantity, before VAT.</summary>
     [NotMapped]
     public decimal NetAmount => Amount * Quantity;

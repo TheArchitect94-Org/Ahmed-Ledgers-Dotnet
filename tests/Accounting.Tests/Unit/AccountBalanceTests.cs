@@ -151,7 +151,15 @@ public class AccountBalanceTests
         db.Balances.Remove(balance);
         await db.SaveChangesAsync();
 
-        var recycled = await db.RecycledObjects.FirstAsync();
+        // Recycling only functions when a user is signed in
+        var recycled = await db.RecycledObjects.FirstOrDefaultAsync();
+        if (loggedOut)
+        {
+            Assert.Null(recycled);
+            return;
+        }
+
+        Assert.NotNull(recycled);
         Assert.Equal(balance.Id, recycled.RecyclableId);
         Assert.Equal(typeof(Balance).FullName, recycled.RecyclableType);
     }

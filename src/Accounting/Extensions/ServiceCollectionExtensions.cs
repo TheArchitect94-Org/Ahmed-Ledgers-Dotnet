@@ -31,7 +31,7 @@ public static class ServiceCollectionExtensions
     /// <summary>
     /// Registers <see cref="AccountingOptions"/> as a singleton, bound from a configuration section such as
     /// <c>Accounting</c> in <c>appsettings.json</c>. Scalar settings bind by name. <c>HashingAlgorithm</c> is read as the name
-    /// of a hash algorithm (SHA256, SHA384 or SHA512). List and dictionary settings add to the defaults rather than replace
+    /// of a hash algorithm (MD5, SHA1, SHA256, SHA384, SHA512 or SHA3_256, SHA3_384, SHA3_512 where the platform supports them). List and dictionary settings add to the defaults rather than replace
     /// them, as the configuration binder does.
     /// </summary>
     /// <param name="services">The service collection.</param>
@@ -48,15 +48,29 @@ public static class ServiceCollectionExtensions
 
             if (section[nameof(AccountingOptions.HashingAlgorithm)] is { Length: > 0 } algorithm)
             {
-                options.HashingAlgorithm = algorithm.ToUpperInvariant() switch
-                {
-                    "SHA256" => HashAlgorithmName.SHA256,
-                    "SHA384" => HashAlgorithmName.SHA384,
-                    "SHA512" => HashAlgorithmName.SHA512,
-                    _ => throw new InvalidOperationException(
-                        $"{nameof(AccountingOptions.HashingAlgorithm)} must be SHA256, SHA384 or SHA512, not {algorithm}."),
-                };
+                options.HashingAlgorithm = ParseHashAlgorithm(algorithm);
             }
         });
+    }
+
+    /// <summary>Reads an algorithm name such as <c>sha256</c>, <c>SHA-512</c> or <c>sha3_256</c>.</summary>
+    internal static HashAlgorithmName ParseHashAlgorithm(string name)
+    {
+        var key = name.Replace("-", string.Empty).Replace("_", string.Empty).ToUpperInvariant();
+        var algorithm = key switch
+        {
+            "MD5" => HashAlgorithmName.MD5,
+            "SHA1" => HashAlgorithmName.SHA1,
+            "SHA256" => HashAlgorithmName.SHA256,
+            "SHA384" => HashAlgorithmName.SHA384,
+            "SHA512" => HashAlgorithmName.SHA512,
+            "SHA3256" => HashAlgorithmName.SHA3_256,
+            "SHA3384" => HashAlgorithmName.SHA3_384,
+            "SHA3512" => HashAlgorithmName.SHA3_512,
+            _ => throw new InvalidOperationException(
+                $"{nameof(AccountingOptions.HashingAlgorithm)} must be one of MD5, SHA1, SHA256, SHA384, SHA512, SHA3_256, SHA3_384 or SHA3_512, not {name}."),
+        };
+
+        return algorithm;
     }
 }

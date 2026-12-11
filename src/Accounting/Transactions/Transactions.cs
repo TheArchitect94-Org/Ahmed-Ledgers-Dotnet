@@ -32,7 +32,7 @@ internal static class Rules
 
     internal static void RequireNoVat(AccountingOptions options, TransactionType type, LineItem lineItem)
     {
-        if (lineItem.VatTotal > 0)
+        if (lineItem.EffectiveVatTotal > 0)
         {
             throw new VatCharge(TypeLabel(options, type));
         }
@@ -62,7 +62,7 @@ public abstract class BuyingTransaction : Transaction, IBuys
 /// <summary>Cash Sale (CS): a sale paid straight into a bank account.</summary>
 public class CashSale : SellingTransaction
 {
-    public CashSale() => Credited = false;
+    public CashSale() => FixCredited(false);
 
     public override TransactionType TransactionType => TransactionType.CS;
 
@@ -73,7 +73,7 @@ public class CashSale : SellingTransaction
 /// <summary>Client Invoice (IN): a sale on credit to a client.</summary>
 public class ClientInvoice : SellingTransaction
 {
-    public ClientInvoice() => Credited = false;
+    public ClientInvoice() => FixCredited(false);
 
     public override TransactionType TransactionType => TransactionType.IN;
 }
@@ -81,7 +81,7 @@ public class ClientInvoice : SellingTransaction
 /// <summary>Credit Note (CN): reduces a client's receivable.</summary>
 public class CreditNote : SellingTransaction
 {
-    public CreditNote() => Credited = true;
+    public CreditNote() => FixCredited(true);
 
     public override TransactionType TransactionType => TransactionType.CN;
 }
@@ -89,7 +89,7 @@ public class CreditNote : SellingTransaction
 /// <summary>Client Receipt (RC): cash received from a client. Line items are bank accounts and may not carry VAT.</summary>
 public class ClientReceipt : Transaction
 {
-    public ClientReceipt() => Credited = true;
+    public ClientReceipt() => FixCredited(true);
 
     public override TransactionType TransactionType => TransactionType.RC;
 
@@ -106,7 +106,7 @@ public class ClientReceipt : Transaction
 /// <summary>Cash Purchase (CP): a purchase paid straight from a bank account.</summary>
 public class CashPurchase : BuyingTransaction
 {
-    public CashPurchase() => Credited = true;
+    public CashPurchase() => FixCredited(true);
 
     public override TransactionType TransactionType => TransactionType.CP;
 
@@ -117,7 +117,7 @@ public class CashPurchase : BuyingTransaction
 /// <summary>Supplier Bill (BL): a purchase on credit from a supplier.</summary>
 public class SupplierBill : BuyingTransaction
 {
-    public SupplierBill() => Credited = true;
+    public SupplierBill() => FixCredited(true);
 
     public override TransactionType TransactionType => TransactionType.BL;
 }
@@ -125,7 +125,7 @@ public class SupplierBill : BuyingTransaction
 /// <summary>Debit Note (DN): reduces a supplier's payable.</summary>
 public class DebitNote : BuyingTransaction
 {
-    public DebitNote() => Credited = false;
+    public DebitNote() => FixCredited(false);
 
     public override TransactionType TransactionType => TransactionType.DN;
 }
@@ -133,7 +133,7 @@ public class DebitNote : BuyingTransaction
 /// <summary>Supplier Payment (PY): cash paid to a supplier. Line items are bank accounts and may not carry VAT.</summary>
 public class SupplierPayment : Transaction
 {
-    public SupplierPayment() => Credited = false;
+    public SupplierPayment() => FixCredited(false);
 
     public override TransactionType TransactionType => TransactionType.PY;
 
@@ -150,7 +150,7 @@ public class SupplierPayment : Transaction
 /// <summary>Contra Entry (CE): a transfer between bank accounts. Line items are bank accounts and may not carry VAT.</summary>
 public class ContraEntry : Transaction
 {
-    public ContraEntry() => Credited = false;
+    public ContraEntry() => FixCredited(false);
 
     public override TransactionType TransactionType => TransactionType.CE;
 

@@ -65,9 +65,19 @@ public class ServiceCollectionTests
     public void AddAccountingRejectsAnUnknownHashingAlgorithm()
     {
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["Accounting:HashingAlgorithm"] = "MD5" })
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Accounting:HashingAlgorithm"] = "CRC32" })
             .Build();
 
         Assert.Throws<InvalidOperationException>(() => new ServiceCollection().AddAccounting(configuration.GetSection("Accounting")));
+    }
+
+    [Theory]
+    [InlineData("md5", "MD5")]
+    [InlineData("sha1", "SHA1")]
+    [InlineData("SHA-384", "SHA384")]
+    [InlineData("sha3_256", "SHA3-256")]
+    public void HashingAlgorithmNamesAreReadLeniently(string configured, string expected)
+    {
+        Assert.Equal(expected, ServiceCollectionExtensions.ParseHashAlgorithm(configured).Name);
     }
 }

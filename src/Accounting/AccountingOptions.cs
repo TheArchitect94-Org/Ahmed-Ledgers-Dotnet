@@ -14,7 +14,7 @@ public sealed class AccountingOptions
     public int ForexScale { get; set; } = 4;
 
     /// <summary>
-    /// Hash algorithm for ledger integrity hashes: SHA256, SHA384 or SHA512 (config: hashing_algorithm).
+    /// Hash algorithm for ledger integrity hashes: MD5, SHA1, SHA256, SHA384, SHA512 or, where the platform supports them, SHA3_256, SHA3_384 and SHA3_512.
     /// </summary>
     public HashAlgorithmName HashingAlgorithm { get; set; } = HashAlgorithmName.SHA256;
 

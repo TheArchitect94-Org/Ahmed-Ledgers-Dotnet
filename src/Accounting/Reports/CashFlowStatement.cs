@@ -52,6 +52,7 @@ public sealed class CashFlowStatement : FinancialStatement
     /// <summary>Loads the movements and works out the results. Each call starts afresh, so calling it again gives the same figures.</summary>
     public async Task GetSectionsAsync(CancellationToken ct = default)
     {
+        await LoadReportingPeriodAsync(EndDate, ct);
         Balances.Clear();
         Results.Clear();
 

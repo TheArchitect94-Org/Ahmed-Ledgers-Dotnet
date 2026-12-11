@@ -53,8 +53,9 @@ its rates differ, so call `PostForexAsync` only for rows that are not yet posted
 
 ## Table prefix
 
-Tables are named with the prefix `accounting_` by default, for example `accounting_ledgers`. To use an existing database,
-set `TablePrefix` to the prefix your existing tables use, before the context is used. Each prefix gets its own model, so
+Tables are named with the prefix `accounting_` by default, for example `accounting_ledgers`. `TablePrefix` changes the names
+this library reads and writes, before the context is used. It does not make a database created by another package
+compatible: the column set differs (see the schema note under the deviations). Each prefix gets its own model, so
 contexts with different prefixes can share a process. A derived context must call `base.OnConfiguring` if it overrides
 `OnConfiguring`, or it loses that behaviour.
 
@@ -117,12 +118,30 @@ other value exits with code 2. `--table-prefix` names the prefix of the library'
 - **Hashes match the reference library byte for byte, but amounts are hashed at in-memory precision.** A database that stores
   amounts with fewer decimal places than the in-memory value rounds them, so the hash of such a row does not verify. Keep the
   column scale at the forex scale (4 by default), or accept that those rows fail verification.
+- **The schema is this library's own.** Accounts keep `PostAccountId` and `FolioAccountId` for the clearing and folio sides
+  of a posting, assignments and ledgers carry a `DestroyedAt` timestamp, reporting periods have no closing date, and
+  `RecycledObjects.UserId` is a string. The tables have no database defaults or enum constraints, and the shipped migration is
+  fixed at forex scale 4 with the `accounting_` prefix. Generate your own migration for other settings.
+- **Hashing.** `HashSeed` has no default, because a library should not ship a known seed. The reference library falls back to
+  a fixed test key. `HashingAlgorithm` accepts MD5, SHA1, SHA256, SHA384, SHA512 and the SHA3 family where the platform has it.
+- **Entry side.** `Credited` is fixed by the transaction type and ignored if assigned. Only `JournalEntry` lets you choose it.
+- **Recycled objects** are recorded only when a user is signed in, so there is no row for system actions.
+- **Marker interfaces** (`IRecyclable`, `ISegregatable`, `IAssignable` and the like) have no members. Behaviour hangs off the entities.
+- **Posting is atomic.** `PostAsync` saves and posts inside one database transaction, and an unbalanced transaction rolls back.
+- **Assignment clean-up.** `ProcessAssignedAsync` clears the staged assignments afterwards, and `AddAssignedAsync` matches
+  on the cleared transaction's type. The reference library leaves the staging in place.
+- **Closing rates** are checked for duplicates without counting the rate being saved.
+- **Ledgers are not rehashed on update**, and the hash covers rows added in the same save.
+- **Culture.** Dates and numbers in report text follow the .NET culture, where PHP uses ICU.
+- **Aging schedules** are scoped to the entity.
+- **Removing a VAT** from a compound line deletes only the one applied VAT, where the reference library clears all of them.
+- **Default currency rate** takes the latest `ValidFrom` rate.
 - **The command is `accounting-cli`, not `accounting`.** A program named `accounting` would overwrite the library's
   `Accounting.dll` on a case-insensitive file system.
 
 ## Status
 
-Test run: 390 total, 390 passed, 0 failed, 0 skipped.
+Test run: 403 total, 403 passed, 0 failed, 0 skipped.
 
 The tests are written against the reference library's test suite and check the same figures. The users-table suite
 (`UsersTableTest`) is not applicable. The reference suite's `DateKeyIsIgnored` test is `DefaultTransactionDateIsNow` here.

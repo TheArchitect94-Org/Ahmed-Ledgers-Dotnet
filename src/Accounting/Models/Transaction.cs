@@ -34,7 +34,28 @@ public abstract class Transaction : SegregatedModel, IRecyclable, IClearable, IA
     public string Narration { get; set; } = "";
 
     /// <summary>Whether the main account is credited (true) or debited (false).</summary>
-    public bool Credited { get; set; } = true;
+    public bool Credited
+    {
+        get => _credited;
+        set
+        {
+            // The entry side of most transaction types is fixed by the type, as it is upstream: a value given for them is ignored
+            if (!_creditedFixed)
+            {
+                _credited = value;
+            }
+        }
+    }
+
+    private bool _credited = true;
+    private bool _creditedFixed;
+
+    /// <summary>Fixes the entry side of the transaction type. Only a journal entry can choose it.</summary>
+    protected void FixCredited(bool credited)
+    {
+        _credited = credited;
+        _creditedFixed = true;
+    }
 
     /// <summary>Compound journal entries post each line item to its own side, with <see cref="MainAccountAmount"/> on the main account.</summary>
     public bool Compound { get; set; }
@@ -100,7 +121,8 @@ public abstract class Transaction : SegregatedModel, IRecyclable, IClearable, IA
 
     /// <summary>
     /// Removes a line item from the transaction. A line item of a posted transaction cannot be removed. Saved line items are
-    /// detached and saved; staged ones are dropped.
+    /// detached and saved; staged ones are dropped. The line's <see cref="LineItem.Ledgers"/> must be loaded for the posted check;
+    /// <see cref="Services.LineItems.RemoveLineItemAsync"/> reads them from the database when they are not.
     /// </summary>
     public virtual void RemoveLineItem(LineItem lineItem)
     {

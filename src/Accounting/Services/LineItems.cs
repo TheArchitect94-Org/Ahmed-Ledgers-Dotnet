@@ -17,7 +17,7 @@ public static class LineItems
 {
     /// <summary>
     /// Adds a line item to a transaction after checking it. The account must exist, and the transaction's type must accept it
-    /// (<c>LineItemAccount</c>). If the account type is single currency its currency must be the transaction's. The transaction
+    /// (<c>LineItemAccount</c>, and for receipts, payments and contra entries, no VAT charge). If the account type is single currency its currency must be the transaction's. The transaction
     /// must not be posted, and the account must not be the transaction's main account. The transaction's currency defaults to
     /// its main account's, as it does on save; a check that cannot run because the currency is still unknown is left to save.
     /// Returns false if the line is already on the transaction. Nothing is staged when a check fails.
@@ -31,6 +31,7 @@ public static class LineItems
               ?? throw new MissingAccount(Rules.TypeLabel(options, transaction.TransactionType) + " LineItem");
 
         transaction.ValidateLineItemAccount(account, options);
+        transaction.ValidateLineItem(item, options);
 
         var currencyId = transaction.CurrencyId;
         if (currencyId == 0 && transaction.AccountId != 0)
@@ -55,6 +56,34 @@ public static class LineItems
         }
 
         return transaction.AddLineItem(item);
+    }
+
+    /// <summary>
+    /// Removes a line item from a transaction. A line that is already posted (it has ledger rows in the database) is refused at
+    /// the call, whether or not the line's <see cref="LineItem.Ledgers"/> are loaded, as upstream's <c>removeLineItem</c> does.
+    /// </summary>
+    public static async Task RemoveLineItemAsync(this AccountingDbContext db, Transaction transaction, LineItem lineItem, CancellationToken ct = default)
+    {
+        if (lineItem.Id != 0 && await db.Ledgers.AnyAsync(l => l.LineItemId == lineItem.Id, ct))
+        {
+            throw new PostedTransaction("remove LineItems from");
+        }
+
+        transaction.RemoveLineItem(lineItem);
+    }
+
+    /// <summary>
+    /// Stages the removal of a VAT from a line item. A line that is already posted (it has ledger rows) refuses the change at
+    /// the call, as upstream's <c>LineItem::removeVat</c> does.
+    /// </summary>
+    public static async Task RemoveVatAsync(this AccountingDbContext db, LineItem lineItem, Vat vat, CancellationToken ct = default)
+    {
+        if (lineItem.Id != 0 && await db.Ledgers.AnyAsync(l => l.LineItemId == lineItem.Id, ct))
+        {
+            throw new PostedTransaction("remove Vat from");
+        }
+
+        lineItem.RemoveVat(vat);
     }
 
     /// <summary>

@@ -176,7 +176,8 @@ public static class AccountingPipeline
             SegregatedModel segregated => segregated.EntityId,
             _ => (long?)null,
         };
-        if (softDeletable.DestroyedAt is null && recycledBy is { } recyclerEntityId && IsRecyclable(entry.Entity))
+        // Recycling only functions when a user is signed in
+        if (softDeletable.DestroyedAt is null && db.CurrentUserId is not null && recycledBy is { } recyclerEntityId && IsRecyclable(entry.Entity))
         {
             db.RecycledObjects.Add(new RecycledObject
             {

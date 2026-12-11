@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Accounting.Data;
+using Accounting.Exceptions;
 using Accounting.Models;
 using Accounting.Services;
 using Accounting.Support;
@@ -40,17 +41,22 @@ public abstract class FinancialStatement
     public static string Key(AccountType type) => ModelConfiguration.ToUpperSnake(type.ToString());
 
     /// <summary>
-    /// The reporting period of the statement's end date, found by <c>GetSectionsAsync</c>. It is null when the entity has no
-    /// reporting period for that year.
+    /// The reporting period of the statement's end date, found by <c>GetSectionsAsync</c>. It is null until the sections are
+    /// loaded.
     /// </summary>
     public ReportingPeriod? ReportingPeriod { get; protected set; }
 
-    /// <summary>Finds the reporting period that contains the date, without creating one.</summary>
+    /// <summary>
+    /// Finds the reporting period that contains the date, without creating one. Upstream finds it when the statement is
+    /// created; this is the first point at which the database can be read, so it is checked when the sections are loaded.
+    /// </summary>
+    /// <exception cref="MissingReportingPeriod">The entity has no reporting period for the year of the date.</exception>
     protected async Task LoadReportingPeriodAsync(DateTime date, CancellationToken ct)
     {
         var year = Periods.Year(date, Entity.YearStart);
         ReportingPeriod = await Db.Unscoped<ReportingPeriod>()
-            .FirstOrDefaultAsync(p => p.EntityId == Entity.Id && p.CalendarYear == year, ct);
+            .FirstOrDefaultAsync(p => p.EntityId == Entity.Id && p.CalendarYear == year, ct)
+            ?? throw new MissingReportingPeriod(Entity.Name, year);
     }
 
     /// <summary>Adds a non-zero closing balance to the debit or credit total, by its sign.</summary>

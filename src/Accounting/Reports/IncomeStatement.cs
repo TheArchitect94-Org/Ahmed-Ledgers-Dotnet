@@ -53,6 +53,7 @@ public sealed class IncomeStatement : FinancialStatement
     /// </summary>
     public async Task GetSectionsAsync(CancellationToken ct = default)
     {
+        await LoadReportingPeriodAsync(EndDate, ct);
         Debit = 0m;
         Credit = 0m;
         Balances.Clear();

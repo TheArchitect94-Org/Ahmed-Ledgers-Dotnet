@@ -1,5 +1,6 @@
 using Accounting;
 using Accounting.Exceptions;
+using Microsoft.EntityFrameworkCore;
 using Accounting.Models;
 using Accounting.Services;
 using Accounting.Transactions;
@@ -19,6 +20,22 @@ public class AddLineItemTests
         var ex = await Assert.ThrowsAsync<RedundantTransaction>(() => h.Db.AddLineItemAsync(journal, Harness.LineItem(bank, 50)));
         Assert.Equal("A Transaction Main Account cannot be one of the Line Item Accounts", ex.Message);
         Assert.Empty(journal.StagedLineItems);
+    }
+
+    [Fact]
+    public async Task VatChargeIsRefusedAtTheCall()
+    {
+        await using var h = await Harness.CreateAsync();
+        var receivable = await h.AccountAsync(AccountType.Receivable);
+        var bank = await h.AccountAsync(AccountType.Bank);
+        var vat = await h.VatAsync(16);
+        var receipt = new ClientReceipt { AccountId = receivable.Id, TransactionDate = DateTime.Now, Narration = "receipt" };
+        var line = Harness.LineItem(bank, 100);
+        line.AddVat(vat);
+
+        var ex = await Assert.ThrowsAsync<VatCharge>(() => h.Db.AddLineItemAsync(receipt, line));
+        Assert.Equal("Client Receipt LineItems cannot be Charged VAT", ex.Message);
+        Assert.Empty(receipt.StagedLineItems);
     }
 
     [Fact]
@@ -125,5 +142,42 @@ public class AddLineItemTests
         Assert.True(await h.Db.AddVatAsync(item, vat));
         Assert.Single(item.GetVats());
         Assert.False(await h.Db.AddVatAsync(item, vat));
+    }
+    /// <summary>A posted invoice with one line item and VAT, read back without any of its navigation properties.</summary>
+    private static async Task<(ClientInvoice Invoice, LineItem Line, Vat Vat)> PostedInvoiceWithVatAsync(Harness h)
+    {
+        var receivable = await h.AccountAsync(AccountType.Receivable);
+        var revenue = await h.AccountAsync(AccountType.OperatingRevenue);
+        var vat = await h.VatAsync(16);
+        var invoice = new ClientInvoice { AccountId = receivable.Id, TransactionDate = DateTime.Now, Narration = "invoice" };
+        var line = Harness.LineItem(revenue, 100);
+        line.AddVat(vat);
+        invoice.AddLineItem(line);
+        await h.Db.PostAsync(invoice);
+
+        var freshInvoice = await h.Db.Transactions.AsNoTracking().OfType<ClientInvoice>().FirstAsync(t => t.Id == invoice.Id);
+        var freshLine = await h.Db.LineItems.AsNoTracking().FirstAsync(l => l.Id == line.Id);
+        return (freshInvoice, freshLine, vat);
+    }
+
+    [Fact]
+    public async Task PostedLineItemCannotBeRemovedEvenWhenItsLedgersAreNotLoaded()
+    {
+        await using var h = await Harness.CreateAsync();
+        var (invoice, line, _) = await PostedInvoiceWithVatAsync(h);
+        Assert.Empty(line.Ledgers);
+
+        var ex = await Assert.ThrowsAsync<PostedTransaction>(() => h.Db.RemoveLineItemAsync(invoice, line));
+        Assert.Equal("Cannot remove LineItems from a posted Transaction", ex.Message);
+    }
+
+    [Fact]
+    public async Task VatCannotBeRemovedFromAPostedLine()
+    {
+        await using var h = await Harness.CreateAsync();
+        var (_, line, vat) = await PostedInvoiceWithVatAsync(h);
+
+        var ex = await Assert.ThrowsAsync<PostedTransaction>(() => h.Db.RemoveVatAsync(line, vat));
+        Assert.Equal("Cannot remove Vat from a posted Transaction", ex.Message);
     }
 }
