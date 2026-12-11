@@ -5,8 +5,10 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace Accounting.Migrations;
 
-public partial class _20261211232851_InitialCreate : Migration
+/// <inheritdoc />
+public partial class _20261211235405_InitialCreate : Migration
 {
+    /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.CreateTable(
@@ -21,6 +23,7 @@ public partial class _20261211232851_InitialCreate : Migration
                 code = table.Column<int>(type: "INTEGER", nullable: false),
                 category_id = table.Column<long>(type: "INTEGER", nullable: true),
                 currency_id = table.Column<long>(type: "INTEGER", nullable: false),
+                parent_account_id = table.Column<long>(type: "INTEGER", nullable: true),
                 created_at = table.Column<DateTime>(type: "TEXT", nullable: false),
                 updated_at = table.Column<DateTime>(type: "TEXT", nullable: false),
                 deleted_at = table.Column<DateTime>(type: "TEXT", nullable: true),
@@ -30,6 +33,11 @@ public partial class _20261211232851_InitialCreate : Migration
             constraints: table =>
             {
                 table.PrimaryKey("PK_accounting_accounts", x => x.id);
+                table.ForeignKey(
+                    name: "FK_accounting_accounts_accounting_accounts_parent_account_id",
+                    column: x => x.parent_account_id,
+                    principalTable: "accounting_accounts",
+                    principalColumn: "id");
             });
 
         migrationBuilder.CreateTable(
@@ -545,6 +553,11 @@ public partial class _20261211232851_InitialCreate : Migration
             column: "entity_id");
 
         migrationBuilder.CreateIndex(
+            name: "IX_accounting_accounts_parent_account_id",
+            table: "accounting_accounts",
+            column: "parent_account_id");
+
+        migrationBuilder.CreateIndex(
             name: "IX_accounting_applied_taxes_line_id",
             table: "accounting_applied_taxes",
             column: "line_id");
@@ -832,6 +845,7 @@ public partial class _20261211232851_InitialCreate : Migration
             principalColumn: "id");
     }
 
+    /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.DropForeignKey(

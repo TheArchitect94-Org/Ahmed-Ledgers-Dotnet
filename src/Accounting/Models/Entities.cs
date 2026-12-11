@@ -80,6 +80,11 @@ public class Account : SegregatedModel
     public Category? Category { get; set; }
     public long CurrencyId { get; set; }
     public Currency? Currency { get; set; }
+
+    /// <summary>The account this one rolls up into. Its type and currency must match this account's.</summary>
+    public long? ParentAccountId { get; set; }
+    public Account? ParentAccount { get; set; }
+    public ICollection<Account> ChildAccounts { get; set; } = [];
     public ICollection<Balance> Balances { get; set; } = [];
 }
 

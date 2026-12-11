@@ -144,6 +144,11 @@ public static class AccountingPipeline
                 await CheckEntryDeleteAsync(db, entry, now, ct);
                 break;
             case Account account:
+                if (await HasChildrenAsync(db, account.Id, ct))
+                {
+                    throw new HangingChildAccounts();
+                }
+
                 var closing = await AccountBalances.ClosingBalanceAsync(db, account, null, null, ct);
                 var entityCurrency = (await db.RequireEntityAsync(account.EntityId, ct)).CurrencyId ?? 0;
                 if (closing.GetValueOrDefault(entityCurrency) != 0)
@@ -233,6 +238,17 @@ public static class AccountingPipeline
 
         var typeChanged = tracked.State == EntityState.Modified
             && tracked.OriginalValues.GetValue<AccountType>(nameof(Account.AccountType)) != account.AccountType;
+        if (tracked.State == EntityState.Modified && (typeChanged || tracked.OriginalValues.GetValue<long>(nameof(Account.CurrencyId)) != account.CurrencyId)
+            && await HasChildrenAsync(db, account.Id, ct))
+        {
+            throw new InvalidParentAccount("has child Accounts, so its Type and Currency cannot change");
+        }
+
+        if (account.ParentAccountId is { } parentId)
+        {
+            await ValidateParentAsync(db, tracked, account, parentId, ct);
+        }
+
         if (account.Code == 0 || typeChanged)
         {
             var count = await db.Accounts.IgnoreQueryFilters()
@@ -252,6 +268,79 @@ public static class AccountingPipeline
 
         account.Name = UpperFirst(account.Name);
     }
+
+    private static async Task ValidateParentAsync(AccountingDbContext db, EntityEntry tracked, Account account, long parentId, CancellationToken ct)
+    {
+        var options = db.AccountingOptions;
+        if (parentId == account.Id)
+        {
+            throw new InvalidParentAccount("cannot be the Account itself");
+        }
+
+        var parent = await db.Unscoped<Account>().FirstOrDefaultAsync(a => a.Id == parentId && a.DeletedAt == null, ct)
+            ?? throw new InvalidParentAccount("does not exist");
+        if (parent.EntityId != account.EntityId)
+        {
+            throw new InvalidParentAccount("must belong to the same Entity");
+        }
+
+        if (parent.AccountType != account.AccountType)
+        {
+            throw new InvalidParentAccount("must be of Type " + Label(options, parent.AccountType));
+        }
+
+        if (parent.CurrencyId != account.CurrencyId)
+        {
+            throw new InvalidParentAccount("must have the same Currency");
+        }
+
+        var visited = new HashSet<long> { parent.Id };
+        var ancestor = parent;
+        while (ancestor.ParentAccountId is { } up)
+        {
+            if (up == account.Id)
+            {
+                throw new AccountCycle(Labels.Account(options, account, true));
+            }
+
+            if (!visited.Add(up))
+            {
+                break;
+            }
+
+            ancestor = await db.Unscoped<Account>().FirstOrDefaultAsync(a => a.Id == up, ct);
+            if (ancestor is null)
+            {
+                break;
+            }
+        }
+
+        var gainsChild = tracked.State == EntityState.Added
+            || tracked.OriginalValues.GetValue<long?>(nameof(Account.ParentAccountId)) != parentId;
+        if (gainsChild && await HasEntriesAsync(db, parentId, ct))
+        {
+            throw new InvalidParentAccount("already has postings, balances or entries, so it cannot gain a child Account");
+        }
+    }
+
+    internal static async Task<bool> HasChildrenAsync(AccountingDbContext db, long accountId, CancellationToken ct)
+    {
+        var tracked = db.ChangeTracker.Entries<Account>().Where(e => e.State != EntityState.Detached).ToList();
+        if (tracked.Any(e => e.Entity.ParentAccountId == accountId && e.Entity.DeletedAt == null && e.State != EntityState.Deleted))
+        {
+            return true;
+        }
+
+        var trackedIds = tracked.Select(e => e.Entity.Id).ToHashSet();
+        return await db.Unscoped<Account>()
+            .AnyAsync(a => a.ParentAccountId == accountId && a.DeletedAt == null && !trackedIds.Contains(a.Id), ct);
+    }
+
+    private static async Task<bool> HasEntriesAsync(AccountingDbContext db, long accountId, CancellationToken ct) =>
+        await db.Postings.IgnoreQueryFilters().AnyAsync(p => p.PostAccountId == accountId || p.CounterAccountId == accountId, ct)
+        || await db.Balances.IgnoreQueryFilters().AnyAsync(b => b.AccountId == accountId, ct)
+        || await db.Entries.IgnoreQueryFilters().AnyAsync(e => e.AccountId == accountId, ct)
+        || await db.Lines.IgnoreQueryFilters().AnyAsync(l => l.AccountId == accountId, ct);
 
     private static async Task ProcessTaxAsync(AccountingDbContext db, Tax tax, CancellationToken ct)
     {
@@ -381,6 +470,11 @@ public static class AccountingPipeline
             throw new MissingAccount(Rules.TypeLabel(db.AccountingOptions, entry.EntryKind));
         }
 
+        if (await HasChildrenAsync(db, account.Id, ct))
+        {
+            throw new GroupAccount(Labels.Account(options, account, true));
+        }
+
         entry.Account = account;
 
         // Exchange rate and currency.
@@ -479,6 +573,11 @@ public static class AccountingPipeline
                 : await db.Unscoped<Account>().FirstOrDefaultAsync(a => a.Id == item.AccountId, ct)
                   ?? throw new MissingAccount(Rules.TypeLabel(db.AccountingOptions, entry.EntryKind) + " Line");
 
+            if (await HasChildrenAsync(db, lineAccount.Id, ct))
+            {
+                throw new GroupAccount(Labels.Account(options, lineAccount, true));
+            }
+
             if (options.SingleCurrency.Contains(lineAccount.AccountType) && lineAccount.CurrencyId != entry.CurrencyId)
             {
                 throw new InvalidCurrency("Entry", Labels.Account(db.AccountingOptions, lineAccount, true));
@@ -562,6 +661,11 @@ public static class AccountingPipeline
         var account = balance.Account is { } loaded && loaded.Id == balance.AccountId
             ? loaded
             : await db.Unscoped<Account>().FirstAsync(a => a.Id == balance.AccountId, ct);
+        if (await HasChildrenAsync(db, account.Id, ct))
+        {
+            throw new GroupAccount(Labels.Account(options, account, true));
+        }
+
         if (IsIncomeStatementAccount(account.AccountType))
         {
             throw new InvalidAccountClassBalance();

@@ -58,6 +58,17 @@ compatible: the column set differs (see the schema note under the deviations). E
 contexts with different prefixes can share a process. A derived context must call `base.OnConfiguring` if it overrides
 `OnConfiguring`, or it loses that behaviour.
 
+## Account hierarchy
+
+An account may name a parent account (`ParentAccountId`). The rules:
+
+- A parent must belong to the same entity and have the same `AccountType` and `CurrencyId` as its child. The type and currency of an account with children cannot change.
+- An account cannot be its own parent, and a cycle in the parent chain is refused (`AccountCycle`).
+- A parent that already has postings, balances, entries or entry lines cannot gain a child.
+- A group is an account with at least one non-deleted child. A group cannot be the main account or a line account of an entry, and cannot receive a `Balance` (`GroupAccount`).
+- An account with non-deleted children cannot be soft deleted (`HangingChildAccounts`).
+- `AccountTree.ChartAsync` returns every non-deleted account of an entity, parents before children, with its depth. A group's closing balances, per currency, are the sum of its descendants' closing balances. `AccountTree.DescendantIdsAsync` returns the ids of an account's descendants.
+
 ## Migrations
 
 The library includes one initial migration (`src/Accounting/Migrations`), created for SQLite with the default prefix.

@@ -51,6 +51,7 @@ public static class ModelConfiguration
         modelBuilder.Entity<Entity>().HasOne(e => e.Currency).WithMany().HasForeignKey(e => e.CurrencyId).IsRequired(false);
         modelBuilder.Entity<Entity>().HasOne(e => e.Parent).WithMany(e => e.Daughters).HasForeignKey(e => e.ParentId).IsRequired(false);
         modelBuilder.Entity<Currency>().HasOne(c => c.Entity).WithMany().HasForeignKey(c => c.EntityId);
+        modelBuilder.Entity<Account>().HasOne(a => a.ParentAccount).WithMany(a => a.ChildAccounts).HasForeignKey(a => a.ParentAccountId).IsRequired(false);
 
         RestrictDeletes(modelBuilder);
         AddIndexes(modelBuilder);

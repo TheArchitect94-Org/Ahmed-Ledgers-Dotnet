@@ -23,11 +23,27 @@ public sealed class EntityMismatch(string entityName, string? message = null) : 
 public sealed class HangingClearances(string? message = null) : AccountingException(
     "Entry cannot be deleted because it has been used to to Clear other Entries", message);
 
+/// <summary>An account with child accounts cannot be deleted.</summary>
+public sealed class HangingChildAccounts(string? message = null) : AccountingException(
+    "Account cannot be deleted because it has child Accounts", message);
+
 public sealed class HangingEntries(string? message = null) : AccountingException(
     "Account cannot be deleted because it has existing Entries/Balances in the current Period", message);
 
+/// <summary>An account that has child accounts is a group, and cannot be used in an entry or balance.</summary>
+public sealed class GroupAccount(string accountLabel, string? message = null) : AccountingException(
+    accountLabel + " is a group account with child accounts and cannot be used in an entry or balance", message);
+
 public sealed class InsufficientBalance(string entryKind, decimal amount, string clearedType, string? message = null) : AccountingException(
     entryKind + " Entry does not have sufficient balance to clear " + amount + " of the " + clearedType, message);
+
+/// <summary>An account would be its own ancestor through its parent chain.</summary>
+public sealed class AccountCycle(string accountLabel, string? message = null) : AccountingException(
+    accountLabel + " cannot be its own ancestor", message);
+
+/// <summary>An account's parent does not satisfy the parent rules, such as sharing the account's type and currency.</summary>
+public sealed class InvalidParentAccount(string reason, string? message = null) : AccountingException(
+    "Parent Account " + reason, message);
 
 public sealed class InvalidAccountClassBalance(string? message = null) : AccountingException(
     "Income Statement Accounts cannot have Opening Balances", message);
