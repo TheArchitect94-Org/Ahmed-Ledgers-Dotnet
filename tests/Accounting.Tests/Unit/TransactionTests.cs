@@ -398,12 +398,26 @@ public class TransactionTests
         h.Db.ReportingPeriods.Add(new ReportingPeriod { CalendarYear = date.Year, PeriodCount = 1, Status = PeriodStatus.Adjusting, EntityId = h.Entity.Id });
         await h.Db.SaveChangesAsync();
 
-        // Only journal entries can be saved to an adjusting period. The message names the type by its code, as the library does.
+        // Only journal entries can be saved to an adjusting period. The message names the journal entry type by its configured label.
         var invoice = new ClientInvoice { AccountId = (await h.AccountAsync(AccountType.Receivable)).Id, TransactionDate = date };
         h.Db.Transactions.Add(invoice);
 
         var error = await Assert.ThrowsAsync<AdjustingReportingPeriod>(() => h.Db.SaveChangesAsync());
-        Assert.Equal("Only JN Transactions can be posted to a reporting period whose status is ADJUSTING", error.Message);
+        Assert.Equal("Only Journal Entry Transactions can be posted to a reporting period whose status is ADJUSTING", error.Message);
+    }
+
+    [Fact]
+    public async Task AdjustingReportingPeriodNamesTheConfiguredJournalEntryLabel()
+    {
+        await using var h = await Harness.CreateAsync(options => options.TransactionNames[TransactionType.JN] = "Adjusting Journal");
+        var date = DateTime.Now.AddYears(-3);
+        h.Db.ReportingPeriods.Add(new ReportingPeriod { CalendarYear = date.Year, PeriodCount = 1, Status = PeriodStatus.Adjusting, EntityId = h.Entity.Id });
+        await h.Db.SaveChangesAsync();
+
+        h.Db.Transactions.Add(new ClientInvoice { AccountId = (await h.AccountAsync(AccountType.Receivable)).Id, TransactionDate = date });
+
+        var error = await Assert.ThrowsAsync<AdjustingReportingPeriod>(() => h.Db.SaveChangesAsync());
+        Assert.Equal("Only Adjusting Journal Transactions can be posted to a reporting period whose status is ADJUSTING", error.Message);
     }
 
     [Fact]

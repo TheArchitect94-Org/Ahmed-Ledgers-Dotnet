@@ -22,10 +22,11 @@ public sealed class AccountStatement
     /// Creates the statement of an account. Without a start date, the period starts with the reporting period containing the
     /// end date. Without an end date, it runs to now. A currency limits the transactions and balances to that currency.
     /// </summary>
-    public AccountStatement(AccountingDbContext db, Account account, long? currencyId = null, DateTime? startDate = null, DateTime? endDate = null)
+    /// <exception cref="MissingAccount">No account is given.</exception>
+    public AccountStatement(AccountingDbContext db, Account? account, long? currencyId = null, DateTime? startDate = null, DateTime? endDate = null)
     {
         Db = db;
-        Account = account ?? throw new ArgumentNullException(nameof(account));
+        Account = account ?? throw new MissingAccount("Account Statement");
         CurrencyId = currencyId;
         _startDate = startDate?.Date;
         EndDate = endDate ?? DateTime.Now;

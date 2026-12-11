@@ -92,4 +92,37 @@ public class LabelsTests
 
         Assert.Equal("Sales for 6.1725", Labels.LineItem(Options, lineItem));
     }
+
+    [Fact]
+    public void TypeLabelsOfSeveralTypes()
+    {
+        Assert.Equal(["Receivable", "Payable"], Labels.AccountTypes(Options, [AccountType.Receivable, AccountType.Payable]));
+        Assert.Equal(["Journal Entry", "Client Invoice"], Labels.TransactionTypes(Options, [TransactionType.JN, TransactionType.IN]));
+        Assert.Equal(["Debit", "Credit"], Labels.BalanceTypes(Options, [EntryType.Debit, EntryType.Credit]));
+        Assert.Equal("Credit", Labels.BalanceType(Options, EntryType.Credit));
+    }
+
+    [Theory]
+    [InlineData(TransactionType.CS, typeof(CashSale))]
+    [InlineData(TransactionType.IN, typeof(ClientInvoice))]
+    [InlineData(TransactionType.CN, typeof(CreditNote))]
+    [InlineData(TransactionType.RC, typeof(ClientReceipt))]
+    [InlineData(TransactionType.CP, typeof(CashPurchase))]
+    [InlineData(TransactionType.BL, typeof(SupplierBill))]
+    [InlineData(TransactionType.DN, typeof(DebitNote))]
+    [InlineData(TransactionType.PY, typeof(SupplierPayment))]
+    [InlineData(TransactionType.CE, typeof(ContraEntry))]
+    [InlineData(TransactionType.JN, typeof(JournalEntry))]
+    public void TransactionClassOfEachType(TransactionType type, Type expected)
+    {
+        Assert.Equal(expected, Labels.TransactionClass(type));
+    }
+
+    [Fact]
+    public void TransactionDateAsAShortDate()
+    {
+        var transaction = new JournalEntry { TransactionDate = new DateTime(2026, 12, 8, 14, 30, 0) };
+
+        Assert.Equal("Dec 8, 2026", transaction.Date);
+    }
 }

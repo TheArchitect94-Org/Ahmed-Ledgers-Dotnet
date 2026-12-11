@@ -23,6 +23,10 @@ public abstract class Transaction : SegregatedModel, IRecyclable, IClearable, IA
 
     public DateTime TransactionDate { get; set; } = DateTime.Now;
 
+    /// <summary>The transaction date as a short date, for example <c>Dec 8, 2026</c>.</summary>
+    [NotMapped]
+    public string Date => TransactionDate.ToString("MMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture);
+
     /// <summary>Generated on save as the type code, the two digit period count, a slash and a four digit sequence (for example IN01/0001).</summary>
     public string TransactionNo { get; set; } = "";
 

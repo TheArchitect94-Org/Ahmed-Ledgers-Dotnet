@@ -215,8 +215,7 @@ public class ReportingPeriodTests
         var ex = await Assert.ThrowsAsync<Accounting.Exceptions.InvalidAccountType>(() =>
             db.PrepareBalancesTranslationAsync(Harness.AdjustingCopy(h.Period), forex.Id));
 
-        // The library's text: its other account type messages are in lower case too
-        Assert.Contains("Transaltion Forex Account must be of type Equity", ex.Message);
+        Assert.Contains("Transaltion Forex Account must be of Type Equity", ex.Message);
     }
 
     [Fact]

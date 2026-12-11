@@ -432,7 +432,7 @@ public static class AccountingPipeline
 
         if (period.Status == PeriodStatus.Adjusting && transaction.TransactionType != TransactionType.JN)
         {
-            throw new AdjustingReportingPeriod();
+            throw new AdjustingReportingPeriod(Rules.TypeLabel(db.AccountingOptions, TransactionType.JN));
         }
 
         var reportingCurrency = entity.CurrencyId ?? 0;
@@ -744,7 +744,7 @@ public static class AccountingPipeline
                          == Math.Round(clearedRate, scale, MidpointRounding.AwayFromZero);
         if (!ratesMatch && assignment.ForexAccountId is null)
         {
-            throw new MissingForexAccount();
+            throw new MissingForexAccount(Label(db.AccountingOptions, AccountType.NonOperatingRevenue));
         }
 
         if (assignment.ClearedType != ClearableType.Balance

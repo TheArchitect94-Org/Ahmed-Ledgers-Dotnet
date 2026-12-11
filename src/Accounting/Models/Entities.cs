@@ -22,8 +22,11 @@ public class Entity : SoftDeletableModel, IRecyclable
     /// <summary>Whether balances may be dated after the start of their reporting period.</summary>
     public bool MidYearBalances { get; set; }
 
-    /// <summary>Locale of the entity. Must be one of <see cref="Accounting.AccountingOptions.Locales"/>.</summary>
-    public string Locale { get; set; } = "en_GB";
+    /// <summary>
+    /// Locale of the entity. Must be one of <see cref="Accounting.AccountingOptions.Locales"/>. When it is left empty, the
+    /// first configured locale is used when the entity is saved.
+    /// </summary>
+    public string Locale { get; set; } = string.Empty;
 }
 
 /// <summary>A currency known to an entity.</summary>

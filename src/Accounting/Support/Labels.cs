@@ -1,6 +1,7 @@
 using System.Globalization;
 using Accounting.Data;
 using Accounting.Models;
+using Accounting.Transactions;
 
 namespace Accounting.Support;
 
@@ -17,6 +18,38 @@ public static class Labels
     /// <summary>The name of a transaction type (for example <c>Client Invoice</c>).</summary>
     public static string TransactionType(AccountingOptions options, TransactionType type) =>
         options.TransactionNames.TryGetValue(type, out var label) ? label : type.ToString();
+
+    /// <summary>The names of several account types, in the order given.</summary>
+    public static IReadOnlyList<string> AccountTypes(AccountingOptions options, IEnumerable<AccountType> types) =>
+        types.Select(type => AccountType(options, type)).ToList();
+
+    /// <summary>The names of several transaction types, in the order given.</summary>
+    public static IReadOnlyList<string> TransactionTypes(AccountingOptions options, IEnumerable<TransactionType> types) =>
+        types.Select(type => TransactionType(options, type)).ToList();
+
+    /// <summary>The name of a balance type (for example <c>Debit</c>).</summary>
+    public static string BalanceType(AccountingOptions options, EntryType type) =>
+        options.BalanceNames.TryGetValue(type, out var label) ? label : type.ToString();
+
+    /// <summary>The names of several balance types, in the order given.</summary>
+    public static IReadOnlyList<string> BalanceTypes(AccountingOptions options, IEnumerable<EntryType> types) =>
+        types.Select(type => BalanceType(options, type)).ToList();
+
+    /// <summary>The class that records transactions of a type (for example <see cref="CashSale"/> for <c>CS</c>).</summary>
+    public static Type TransactionClass(TransactionType type) => type switch
+    {
+        Accounting.TransactionType.CS => typeof(CashSale),
+        Accounting.TransactionType.IN => typeof(ClientInvoice),
+        Accounting.TransactionType.CN => typeof(CreditNote),
+        Accounting.TransactionType.RC => typeof(ClientReceipt),
+        Accounting.TransactionType.CP => typeof(CashPurchase),
+        Accounting.TransactionType.BL => typeof(SupplierBill),
+        Accounting.TransactionType.DN => typeof(DebitNote),
+        Accounting.TransactionType.PY => typeof(SupplierPayment),
+        Accounting.TransactionType.CE => typeof(ContraEntry),
+        Accounting.TransactionType.JN => typeof(JournalEntry),
+        _ => throw new ArgumentOutOfRangeException(nameof(type), type, "There is no transaction class for this type."),
+    };
 
     /// <summary>The account's name, or <c>Type: name</c> when <paramref name="withType"/> is set.</summary>
     public static string Account(AccountingOptions options, Account account, bool withType = false) =>

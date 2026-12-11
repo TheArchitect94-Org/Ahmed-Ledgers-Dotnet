@@ -88,8 +88,8 @@ public class AccountScheduleTests
     {
         await using var h = await Harness.CreateAsync();
 
-        // The upstream check that the account is given is the argument's non-null check here
-        Assert.Throws<ArgumentNullException>(() => new AccountSchedule(h.Db, null!));
+        var error = Assert.Throws<MissingAccount>(() => new AccountSchedule(h.Db, null));
+        Assert.Equal("Account Schedule Transactions require an Account", error.Message);
     }
 
     [Fact]
@@ -98,7 +98,7 @@ public class AccountScheduleTests
         await using var h = await Harness.CreateAsync();
         var bank = await h.AccountAsync(AccountType.Bank);
 
-        var error = Assert.Throws<InvalidAccountTypes>(() => new AccountSchedule(h.Db, bank));
+        var error = Assert.Throws<InvalidAccountType>(() => new AccountSchedule(h.Db, bank));
         Assert.Equal("Schedule Account Type must be one of: Receivable, Payable", error.Message);
     }
 

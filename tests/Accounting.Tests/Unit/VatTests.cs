@@ -110,6 +110,6 @@ public class VatTests
         h.Db.Vats.Add(new Vat { Name = "Standard", Code = "S", Rate = 10m, AccountId = receivable.Id });
 
         var error = await Assert.ThrowsAsync<InvalidAccountType>(() => h.Db.SaveChangesAsync());
-        Assert.Equal("Vat Account must be of type Control", error.Message);
+        Assert.Equal("Vat Account must be of Type Control", error.Message);
     }
 }

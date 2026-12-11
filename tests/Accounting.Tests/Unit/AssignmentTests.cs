@@ -350,7 +350,7 @@ public class AssignmentTests
         var cleared = await PostedJournalAsync(h, account, 100, credited: false);
 
         var ex = await Assert.ThrowsAsync<InsufficientBalance>(() => AssignAsync(h, transaction, cleared, 300));
-        Assert.Equal("Journal Entry Transaction does not have sufficient balance to clear 300 of Journal Entry", ex.Message);
+        Assert.Equal("Journal Entry Transaction does not have sufficient balance to clear 300 of the Journal Entry", ex.Message);
     }
 
     [Fact]
@@ -482,6 +482,23 @@ public class AssignmentTests
 
         var ex = await Assert.ThrowsAsync<NegativeAmount>(() => AssignAsync(h, transaction, cleared, -50));
         Assert.Equal("Assignment Amount cannot be negative", ex.Message);
+    }
+
+    [Fact]
+    public async Task MissingForexAccountNamesTheConfiguredAccountType()
+    {
+        await using var h = await Harness.CreateAsync(options => options.AccountNames[AccountType.NonOperatingRevenue] = "Forex Revenue");
+        var account = await h.AccountAsync(AccountType.Receivable);
+        var currency = await h.CurrencyAsync();
+        var transaction = await PostedJournalAsync(h, account, 125, credited: false, currency: currency);
+
+        var rate = await h.ExchangeRateAsync(10m, currency);
+        var cleared = new JournalEntry { AccountId = account.Id, TransactionDate = DateTime.Now, Narration = "journal", ExchangeRateId = rate.Id };
+        cleared.AddLineItem(Harness.LineItem(await h.AccountAsync(AccountType.OperatingExpense), 50));
+        await h.Db.PostAsync(cleared);
+
+        var ex = await Assert.ThrowsAsync<MissingForexAccount>(() => AssignAsync(h, transaction, cleared, 10));
+        Assert.StartsWith("A Forex Differences Account of type 'Forex Revenue' is required", ex.Message);
     }
 
     [Fact]

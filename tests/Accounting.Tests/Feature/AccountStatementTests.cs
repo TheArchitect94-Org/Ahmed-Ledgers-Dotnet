@@ -1,5 +1,6 @@
 using Accounting;
 using Accounting.Data;
+using Accounting.Exceptions;
 using Accounting.Models;
 using Accounting.Reports;
 using Accounting.Services;
@@ -91,8 +92,8 @@ public class AccountStatementTests
     {
         await using var h = await Harness.CreateAsync();
 
-        // The upstream check that the account is given is the argument's non-null check here
-        Assert.Throws<ArgumentNullException>(() => new AccountStatement(h.Db, null!));
+        var error = Assert.Throws<MissingAccount>(() => new AccountStatement(h.Db, null));
+        Assert.Equal("Account Statement Transactions require an Account", error.Message);
     }
 
     [Fact]

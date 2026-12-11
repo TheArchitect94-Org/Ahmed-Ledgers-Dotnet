@@ -33,11 +33,11 @@ public static class AccountingCommands
     public static string Usage =>
         """
         Usage:
-          accounting-cli audit-balances --entity <id> --connection <text> [--provider sqlite] [--table-prefix <prefix>]
-          accounting-cli repair-balances --entity <id> --connection <text> [--provider sqlite] [--table-prefix <prefix>] [--apply]
+          accounting-cli audit-balances [--entity <id>] --connection <text> [--provider sqlite] [--table-prefix <prefix>]
+          accounting-cli repair-balances [--entity <id>] --connection <text> [--provider sqlite] [--table-prefix <prefix>] [--apply]
 
         Options:
-          --entity <id>        The entity to check (required).
+          --entity <id>        The entity to check. Without it, every entity is checked.
           --connection <text>  The database connection string (required), for example Data Source=ledgers.db for SQLite.
           --provider <name>    The database provider. Only sqlite is supported for now; any other value is rejected (exit 2).
           --table-prefix <p>   The prefix of the library's tables (default accounting_). Set it to the prefix your existing tables use.
@@ -102,7 +102,7 @@ public static class AccountingCommands
     public static int Run(string[] args, TextWriter output, TextWriter error) =>
         RunAsync(args, output, error).GetAwaiter().GetResult();
 
-    private sealed record Request(long EntityId, string Connection, string TablePrefix, bool Apply);
+    private sealed record Request(long? EntityId, string Connection, string TablePrefix, bool Apply);
 
     /// <summary>
     /// Reads the options of a command. It gives the request, or else the exit code: <see cref="Success"/> after --help, and
@@ -194,19 +194,13 @@ public static class AccountingCommands
             }
         }
 
-        if (entityId is null)
-        {
-            error.WriteLine("--entity is required.");
-            return (null, UsageError);
-        }
-
         if (connection is null)
         {
             error.WriteLine("--connection is required.");
             return (null, UsageError);
         }
 
-        return (new Request(entityId.Value, connection, tablePrefix, apply), Success);
+        return (new Request(entityId, connection, tablePrefix, apply), Success);
     }
 
     private static async Task<int> ExecuteAsync(string command, Request request, TextWriter output, TextWriter error, CancellationToken ct)
@@ -214,11 +208,15 @@ public static class AccountingCommands
         var options = new AccountingOptions { TablePrefix = request.TablePrefix };
         await using var db = new AccountingDbContext(new DbContextOptionsBuilder().UseSqlite(request.Connection).Options, options);
 
-        var entity = await db.Entities.FirstOrDefaultAsync(e => e.Id == request.EntityId, ct);
-        if (entity is null)
+        Entity? entity = null;
+        if (request.EntityId is { } entityId)
         {
-            error.WriteLine($"There is no Entity with the id {request.EntityId}");
-            return Failure;
+            entity = await db.Entities.FirstOrDefaultAsync(e => e.Id == entityId, ct);
+            if (entity is null)
+            {
+                error.WriteLine($"There is no Entity with the id {entityId}");
+                return Failure;
+            }
         }
 
         return command == AuditCommand
@@ -226,7 +224,7 @@ public static class AccountingCommands
             : await RepairAsync(db, entity, request.Apply, output, ct);
     }
 
-    private static async Task<int> AuditAsync(AccountingDbContext db, Entity entity, TextWriter output, CancellationToken ct)
+    private static async Task<int> AuditAsync(AccountingDbContext db, Entity? entity, TextWriter output, CancellationToken ct)
     {
         var candidates = await BalanceAudit.CompoundedCandidatesAsync(db, entity, ct);
         var overCleared = await BalanceAudit.OverClearedAsync(db, entity, ct);
@@ -246,7 +244,7 @@ public static class AccountingCommands
                     Text(balance.Id),
                     Text(balance.EntityId),
                     Text(balance.AccountId),
-                    Number(balance.Amount),
+                    Number(balance.BalanceValue),
                     Number(balance.ExchangeRate!.Rate),
                     Date(balance.UpdatedAt),
                     Date(balance.CreatedAt),
@@ -270,7 +268,7 @@ public static class AccountingCommands
         return Success;
     }
 
-    private static async Task<int> RepairAsync(AccountingDbContext db, Entity entity, bool apply, TextWriter output, CancellationToken ct)
+    private static async Task<int> RepairAsync(AccountingDbContext db, Entity? entity, bool apply, TextWriter output, CancellationToken ct)
     {
         var findings = await MisattachedBalances.FindAsync(db, entity, ct);
         if (findings.Count == 0)
@@ -285,7 +283,7 @@ public static class AccountingCommands
                 Text(finding.Balance.Id),
                 Text(finding.Balance.EntityId),
                 Text(finding.Balance.AccountId),
-                Number(finding.Balance.Amount),
+                Number(finding.Balance.BalanceValue),
                 Date(finding.Balance.CreatedAt),
                 Text(finding.From.CalendarYear),
                 Text(finding.From.CalendarYear - 1),

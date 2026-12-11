@@ -7,8 +7,9 @@ public abstract class AccountingException : Exception
     protected AccountingException(string text, string? detail) : base(detail is null ? text : text + " " + detail) { }
 }
 
-public sealed class AdjustingReportingPeriod(string? message = null) : AccountingException(
-    "Only JN Transactions can be posted to a reporting period whose status is ADJUSTING", message);
+/// <summary>A transaction other than a journal entry was saved to an adjusting reporting period. The label is the configured name of the journal entry type.</summary>
+public sealed class AdjustingReportingPeriod(string journalEntryLabel, string? message = null) : AccountingException(
+    "Only " + journalEntryLabel + " Transactions can be posted to a reporting period whose status is ADJUSTING", message);
 
 public sealed class ClosedReportingPeriod(int year, string? message = null) : AccountingException(
     "Transaction cannot be saved because the Reporting Period for " + year + " is closed", message);
@@ -26,17 +27,28 @@ public sealed class HangingTransactions(string? message = null) : AccountingExce
     "Account cannot be deleted because it has existing Transactions/Balances in the current Reporting Period", message);
 
 public sealed class InsufficientBalance(string transactionType, decimal amount, string clearedType, string? message = null) : AccountingException(
-    transactionType + " Transaction does not have sufficient balance to clear " + amount + " of " + clearedType, message);
+    transactionType + " Transaction does not have sufficient balance to clear " + amount + " of the " + clearedType, message);
 
 public sealed class InvalidAccountClassBalance(string? message = null) : AccountingException(
     "Income Statement Accounts cannot have Opening Balances", message);
 
-public sealed class InvalidAccountType(string accountName, string accountTypeLabel, string? message = null) : AccountingException(
-    accountName + " Account must be of type " + accountTypeLabel, message);
+/// <summary>
+/// An account is not of the type that is required. Give one account type label, or several when any of them is allowed.
+/// </summary>
+public sealed class InvalidAccountType : AccountingException
+{
+    /// <summary>The account must be of one type.</summary>
+    public InvalidAccountType(string accountName, string accountTypeLabel, string? message = null)
+        : base(accountName + " Account must be of Type " + accountTypeLabel, message)
+    {
+    }
 
-/// <summary>An account is not one of several account types. The labels are the account types, separated by commas.</summary>
-public sealed class InvalidAccountTypes(string accountName, string accountTypeLabels, string? message = null) : AccountingException(
-    accountName + " Account Type must be one of: " + accountTypeLabels, message);
+    /// <summary>The account must be one of several types.</summary>
+    public InvalidAccountType(string accountName, IEnumerable<string> accountTypeLabels, string? message = null)
+        : base(accountName + " Account Type must be one of: " + string.Join(", ", accountTypeLabels), message)
+    {
+    }
+}
 
 public sealed class InvalidBalanceDate(string? message = null) : AccountingException(
     "Transaction date must be earlier than the first day of the Balance's Reporting Period", message);
@@ -89,8 +101,9 @@ public sealed class MissingAccountType(string? message = null) : AccountingExcep
 public sealed class MissingClosingRate(string currencyCode, string? message = null) : AccountingException(
     "Closing Rate for " + currencyCode + " is missing", message);
 
-public sealed class MissingForexAccount(string? message = null) : AccountingException(
-    "A Forex Differences Account of type 'Non Operating Revenue' is required for Assignment Transactions with different exchange rates", message);
+/// <summary>An assignment with different exchange rates has no forex account. The label is the configured name of the non operating revenue account type.</summary>
+public sealed class MissingForexAccount(string accountTypeLabel, string? message = null) : AccountingException(
+    "A Forex Differences Account of type '" + accountTypeLabel + "' is required for Assignment Transactions with different exchange rates", message);
 
 public sealed class MissingLineItem(string? message = null) : AccountingException(
     "A Transaction must have at least one LineItem to be posted", message);

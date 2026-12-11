@@ -79,11 +79,12 @@ Things the migration does not cover:
 ## Command-line tool
 
 ```
+accounting-cli audit-balances --connection "Data Source=ledgers.db"                 # every entity
 accounting-cli audit-balances --entity 1 --connection "Data Source=ledgers.db"
 accounting-cli repair-balances --entity 1 --connection "Data Source=ledgers.db" [--apply]
 ```
 
-`--entity` and `--connection` are required. `--provider sqlite` is the default and the only provider supported now; any
+`--connection` is required. `--entity` limits the check to one entity; without it every entity is checked. `--provider sqlite` is the default and the only provider supported now; any
 other value exits with code 2. `--table-prefix` names the prefix of the library's tables. Exit codes: 0 success, 1 failure
 (such as an unknown entity), 2 a command line that could not be understood.
 
@@ -121,7 +122,7 @@ other value exits with code 2. `--table-prefix` names the prefix of the library'
 
 ## Status
 
-Test run: 372 total, 372 passed, 0 failed, 0 skipped.
+Test run: 390 total, 390 passed, 0 failed, 0 skipped.
 
 The tests are written against the reference library's test suite and check the same figures. The users-table suite
-(`UsersTableTest`) is not applicable. The reference suite's `DateKeyIsIgnored` test has no counterpart here yet.
+(`UsersTableTest`) is not applicable. The reference suite's `DateKeyIsIgnored` test is `DefaultTransactionDateIsNow` here.

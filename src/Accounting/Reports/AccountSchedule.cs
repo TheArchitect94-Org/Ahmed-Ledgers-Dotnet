@@ -41,15 +41,16 @@ public sealed class AccountSchedule
     /// Creates the schedule of a receivable or payable account. Without an end date, it is as at now. A currency limits the
     /// schedule to that currency.
     /// </summary>
-    /// <exception cref="InvalidAccountTypes">The account is not a receivable or a payable.</exception>
-    public AccountSchedule(AccountingDbContext db, Account account, long? currencyId = null, DateTime? endDate = null)
+    /// <exception cref="MissingAccount">No account is given.</exception>
+    /// <exception cref="InvalidAccountType">The account is not a receivable or a payable.</exception>
+    public AccountSchedule(AccountingDbContext db, Account? account, long? currencyId = null, DateTime? endDate = null)
     {
         Db = db;
-        Account = account ?? throw new ArgumentNullException(nameof(account));
+        Account = account ?? throw new MissingAccount("Account Schedule");
         if (account.AccountType is not (AccountType.Receivable or AccountType.Payable))
         {
             var labels = new[] { AccountType.Receivable, AccountType.Payable }.Select(t => Labels.AccountType(db.AccountingOptions, t));
-            throw new InvalidAccountTypes("Schedule", string.Join(", ", labels));
+            throw new InvalidAccountType("Schedule", labels);
         }
 
         CurrencyId = currencyId;

@@ -129,6 +129,18 @@ public class EntityTests
     }
 
     [Fact]
+    public async Task EntityLocaleDefaultsToTheFirstConfiguredLocale()
+    {
+        await using var h = await Harness.CreateAsync(options => options.Locales = ["ar_BH", "en_GB"]);
+
+        var entity = new Entity { Name = "Default locale entity" };
+        h.Db.Entities.Add(entity);
+        await h.Db.SaveChangesAsync();
+
+        Assert.Equal("ar_BH", entity.Locale);
+    }
+
+    [Fact]
     public async Task EntityLocaleException()
     {
         await using var h = await Harness.CreateAsync();

@@ -189,7 +189,7 @@ public static class Posting
         ArgumentNullException.ThrowIfNull(assignment);
         if (assignment.ForexAccountId is null)
         {
-            throw new MissingForexAccount();
+            throw new MissingForexAccount(Accounting.Support.Labels.AccountType(db.AccountingOptions, AccountType.NonOperatingRevenue));
         }
 
         var transaction = await db.Unscoped<Transaction>().FirstOrDefaultAsync(t => t.Id == assignment.TransactionId, ct)
