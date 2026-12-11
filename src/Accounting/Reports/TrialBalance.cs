@@ -23,16 +23,10 @@ public sealed class DebitCredit
     public decimal Credit { get; set; }
 }
 
-/// <summary>
-/// The trial balance of a reporting period: the closing balance of every account, grouped by account type under the income
-/// statement and the balance sheet. This is upstream's <c>TrialBalance</c>.
-/// </summary>
+/// <summary>The trial balance of a reporting period.</summary>
 public sealed class TrialBalance : FinancialStatement
 {
-    /// <summary>
-    /// Creates the trial balance for a year. The year is the label of the reporting period (its calendar year, which is the
-    /// year it starts in). Without one, it is the current reporting period.
-    /// </summary>
+    /// <summary>Creates the trial balance for a year.</summary>
     public TrialBalance(AccountingDbContext db, Entity entity, int? year = null) : base(db, entity)
     {
         StartDate = year is { } label ? Periods.YearStart(label, entity.YearStart) : entity.PeriodStartFor(DateTime.Now);
@@ -56,10 +50,7 @@ public sealed class TrialBalance : FinancialStatement
     /// <summary>The debit and credit totals of the income statement and the balance sheet accounts.</summary>
     public Dictionary<string, DebitCredit> Results { get; } = [];
 
-    /// <summary>
-    /// Loads the closing balance of every account of the entity and sorts it under the income statement or the balance sheet.
-    /// Each call starts afresh, so calling it again gives the same figures.
-    /// </summary>
+    /// <summary>Loads the closing balance of every account of the entity and sorts it under the income statement or the balance sheet.</summary>
     public async Task GetSectionsAsync(CancellationToken ct = default)
     {
         await LoadReportingPeriodAsync(EndDate, ct);
@@ -104,7 +95,6 @@ public sealed class TrialBalance : FinancialStatement
         }
     }
 
-    /// <summary>Adds an account to the group of its type under a statement, and adds its balance to that statement's totals.</summary>
     private void AddTo(string statement, Account account, decimal balance)
     {
         var totals = Results[statement];

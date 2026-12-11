@@ -23,7 +23,6 @@ public sealed class SectionCategory
     public decimal Total { get; set; }
 }
 
-/// <summary>The balances of a chart of accounts section, as upstream's <c>sectionBalances</c> returns them.</summary>
 public sealed record SectionBalances(
     decimal SectionOpeningBalance,
     decimal SectionMovement,
@@ -33,7 +32,7 @@ public sealed record SectionBalances(
 /// <summary>The opening balances of every account of an entity in a year.</summary>
 public sealed record OpeningBalances(decimal Debit, decimal Credit, IReadOnlyList<(Account Account, decimal OpeningBalance)> Accounts);
 
-/// <summary>The total closing balance of a category's accounts, and each account of the category with a non-zero balance.</summary>
+/// <summary>The total closing balance of a category's accounts.</summary>
 public sealed record CategoryBalances(decimal Total, IReadOnlyList<(Account Account, decimal Balance)> Accounts);
 
 /// <summary>A transaction that touched an account, and its contribution to the account in the reporting currency.</summary>
@@ -42,16 +41,10 @@ public sealed record TransactionLine(Transaction Transaction, decimal Amount, de
 /// <summary>The transactions of an account and their total contribution.</summary>
 public sealed record AccountTransactions(decimal Total, IReadOnlyList<TransactionLine> Transactions);
 
-/// <summary>
-/// Account balances from ledger rows and opening balances. Balances are keyed by currency id: the entity's reporting
-/// currency always has a key, and the requested currency has one too when given. This is upstream's Account balance API.
-/// </summary>
+/// <summary>Account balances from ledger rows and opening balances.</summary>
 public static class AccountBalances
 {
-    /// <summary>
-    /// The opening balance of the account in a reporting period. The period is the year given, or the current one. A period
-    /// that does not exist has no balances, so the result is zero (upstream throws here instead).
-    /// </summary>
+    /// <summary>The opening balance of the account in a reporting period.</summary>
     public static async Task<Dictionary<long, decimal>> OpeningBalanceAsync(this AccountingDbContext db, Account account,
         int? year = null, long? currencyId = null, CancellationToken ct = default)
     {
@@ -59,10 +52,7 @@ public static class AccountBalances
         return await OpeningBalanceForAsync(db, account, entity, year, currencyId, ct);
     }
 
-    /// <summary>
-    /// The current balance of the account over a period, both days included, from its ledger rows. The start defaults to
-    /// the start of the period containing the end, and the end defaults to now.
-    /// </summary>
+    /// <summary>The current balance of the account over a period, both days included, from its ledger rows.</summary>
     public static async Task<Dictionary<long, decimal>> CurrentBalanceAsync(this AccountingDbContext db, Account account,
         DateTime? startDate = null, DateTime? endDate = null, long? currencyId = null, CancellationToken ct = default)
     {
@@ -71,10 +61,7 @@ public static class AccountBalances
         return await CurrentBalanceForAsync(db, account, entity, startDate ?? entity.PeriodStartFor(end), end, currencyId, ct);
     }
 
-    /// <summary>
-    /// The closing balance of the account: its opening balance plus its movement to the end of the reporting period that
-    /// contains <paramref name="endDate"/>. The default end date is the end of the current period.
-    /// </summary>
+    /// <summary>The closing balance of the account.</summary>
     public static async Task<Dictionary<long, decimal>> ClosingBalanceAsync(this AccountingDbContext db, Account account,
         DateTime? endDate = null, long? currencyId = null, CancellationToken ct = default)
     {
@@ -93,10 +80,7 @@ public static class AccountBalances
         return balances;
     }
 
-    /// <summary>
-    /// The opening balances of every account of the entity in a year: the total of the debit and credit balances, and
-    /// the accounts that have a non-zero opening balance.
-    /// </summary>
+    /// <summary>The opening balances of every account of the entity in a year.</summary>
     public static async Task<OpeningBalances> OpeningBalancesAsync(this AccountingDbContext db, Entity entity, int year, CancellationToken ct = default)
     {
         db.RequireUserEntity(entity);
@@ -129,11 +113,7 @@ public static class AccountBalances
         return new OpeningBalances(debit, credit, lines);
     }
 
-    /// <summary>
-    /// The balances of the accounts of the given types in a section of a statement. With <paramref name="fullBalance"/>
-    /// the closing balance includes the opening balance; without it, only the movement. The start date defaults to the
-    /// start of the period containing the end date, and the end date defaults to now.
-    /// </summary>
+    /// <summary>The balances of the accounts of the given types in a section of a statement.</summary>
     public static async Task<SectionBalances> SectionBalancesAsync(this AccountingDbContext db, Entity entity,
         IEnumerable<AccountType> accountTypes, DateTime? startDate = null, DateTime? endDate = null, bool fullBalance = true,
         CancellationToken ct = default)
@@ -202,10 +182,7 @@ public static class AccountBalances
         return new SectionBalances(sectionOpening, sectionMovement, sectionClosing, categories);
     }
 
-    /// <summary>
-    /// The transactions that touched the account (through any of its ledger rows) between two dates, and in a currency when
-    /// one is given. The start defaults to the start of the period containing the end, and the end defaults to now.
-    /// </summary>
+    /// <summary>The transactions that touched the account (through any of its ledger rows) between two dates.</summary>
     public static async Task<AccountTransactions> GetTransactionsAsync(this AccountingDbContext db, Account account,
         DateTime? startDate = null, DateTime? endDate = null, long? currencyId = null, CancellationToken ct = default)
     {
@@ -229,12 +206,6 @@ public static class AccountBalances
         return await ToAccountTransactionsAsync(db, account, transactions, ct);
     }
 
-    /// <summary>
-    /// The balances of the accounts of a category, as upstream's <c>Category::getAccountBalances</c> gives them: the
-    /// total of the closing balances in the reporting currency, and each account with a non-zero balance. The balance is
-    /// from the start date (the start of the period containing the end date by default) to the end date (now by default),
-    /// and the opening balance of the period is added when the start is the start of the period.
-    /// </summary>
     public static async Task<CategoryBalances> CategoryBalancesAsync(this AccountingDbContext db, Category category,
         DateTime? startDate = null, DateTime? endDate = null, CancellationToken ct = default)
     {
@@ -270,7 +241,7 @@ public static class AccountBalances
         return new CategoryBalances(total, balances);
     }
 
-    /// <summary>The transactions the account had closed (carried forward) at the end of a year. The year defaults to the current one.</summary>
+    /// <summary>The transactions the account had closed (carried forward) at the end of a year.</summary>
     public static async Task<AccountTransactions> ClosingTransactionsAsync(this AccountingDbContext db, Account account,
         int? year = null, CancellationToken ct = default)
     {
@@ -286,7 +257,7 @@ public static class AccountBalances
         return await ToAccountTransactionsAsync(db, account, transactions, ct);
     }
 
-    /// <summary>Whether the account has closing transactions in a year. The year defaults to the current one.</summary>
+    /// <summary>Whether the account has closing transactions in a year.</summary>
     public static async Task<bool> IsClosedAsync(this AccountingDbContext db, Account account, int? year = null, CancellationToken ct = default)
     {
         var entity = await db.RequireEntityAsync(account.EntityId, ct);
@@ -371,11 +342,7 @@ public static class AccountBalances
         return balances;
     }
 
-    /// <summary>
-    /// The contribution of one transaction to an account: debits less credits of its ledger rows. Without a currency the
-    /// rows' reporting amounts are summed; with one, the amounts in that currency (the rows' amounts divided by their rates).
-    /// Like upstream's Ledger::contribution, the currency is not used to filter the rows.
-    /// </summary>
+    /// <summary>The contribution of one transaction to an account: debits less credits of its ledger rows.</summary>
     public static async Task<decimal> ContributionAsync(this AccountingDbContext db, Account account, long transactionId,
         long? currencyId = null, CancellationToken ct = default)
     {
@@ -405,7 +372,6 @@ public static class AccountBalances
         return new AccountTransactions(total, lines);
     }
 
-    /// <summary>Ids of the account's transactions that were closed in a reporting period labelled <paramref name="year"/>.</summary>
     private static IQueryable<long> ClosedTransactionIds(AccountingDbContext db, long accountId, int year) =>
         db.Unscoped<ClosingTransaction>()
             .Where(c => c.ReportingPeriod!.CalendarYear == year

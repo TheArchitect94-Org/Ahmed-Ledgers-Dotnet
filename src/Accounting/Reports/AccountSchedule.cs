@@ -7,18 +7,7 @@ using Accounting.Support;
 
 namespace Accounting.Reports;
 
-/// <summary>
-/// One receivable or payable line of an account schedule: a balance or a transaction that is not fully cleared at the end
-/// date, with its original amount, the amount cleared by that date and the uncleared amount, all in the schedule's currency.
-/// </summary>
-/// <param name="Id">The id of the balance or transaction.</param>
-/// <param name="IsBalance">Whether the line is an opening balance rather than a transaction.</param>
-/// <param name="TransactionType">The name of the transaction type, for example <c>Client Invoice</c>.</param>
-/// <param name="TransactionDate">The date of the balance or transaction.</param>
-/// <param name="OriginalAmount">The amount of the balance or transaction, in the schedule's currency.</param>
-/// <param name="AmountCleared">The amount cleared by the end date, in the schedule's currency.</param>
-/// <param name="UnclearedAmount">The amount not cleared by the end date: the original amount less the cleared amount.</param>
-/// <param name="Age">Whole days from the transaction date to the end date, truncated.</param>
+/// <summary>One receivable or payable line of an account schedule.</summary>
 public sealed record ScheduleLine(
     long Id,
     bool IsBalance,
@@ -29,20 +18,12 @@ public sealed record ScheduleLine(
     decimal UnclearedAmount,
     int Age);
 
-/// <summary>
-/// The schedule of a receivable or payable account as at an end date: each opening balance and transaction that is not
-/// fully cleared, with the totals and the average age of the uncleared lines. This is upstream's <c>AccountSchedule</c>.
-/// </summary>
+/// <summary>The schedule of a receivable or payable account as at an end date.</summary>
 public sealed class AccountSchedule
 {
     private readonly DateTime _endDate;
 
-    /// <summary>
-    /// Creates the schedule of a receivable or payable account. Without an end date, it is as at now. A currency limits the
-    /// schedule to that currency.
-    /// </summary>
-    /// <exception cref="MissingAccount">No account is given.</exception>
-    /// <exception cref="InvalidAccountType">The account is not a receivable or a payable.</exception>
+    /// <summary>Creates the schedule of a receivable or payable account.</summary>
     public AccountSchedule(AccountingDbContext db, Account? account, long? currencyId = null, DateTime? endDate = null)
     {
         Db = db;
@@ -83,13 +64,10 @@ public sealed class AccountSchedule
     /// <summary>The sum of the ages of the lines, in days.</summary>
     public int TotalAge { get; private set; }
 
-    /// <summary>The average age of the lines in whole days, rounded half away from zero. Zero when there are no lines.</summary>
+    /// <summary>The average age of the lines in whole days, rounded half away from zero.</summary>
     public decimal AverageAge { get; private set; }
 
-    /// <summary>
-    /// Loads the schedule. Each call starts afresh, so calling it again gives the same figures. A balance or transaction is
-    /// a line only while its uncleared amount is above zero.
-    /// </summary>
+    /// <summary>Loads the schedule.</summary>
     public async Task GetTransactionsAsync(CancellationToken ct = default)
     {
         Transactions.Clear();

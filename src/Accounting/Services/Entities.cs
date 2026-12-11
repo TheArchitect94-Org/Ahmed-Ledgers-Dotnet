@@ -7,10 +7,9 @@ using Accounting.Support;
 
 namespace Accounting.Services;
 
-/// <summary>Entity lookups, and the defaults that upstream creates on first use (default exchange rate, current reporting period).</summary>
 public static class Entities
 {
-    /// <summary>A query over <typeparamref name="T"/> that is not limited to the current entity. Soft deletes still apply.</summary>
+    /// <summary>A query over <typeparamref name="T"/> that is not limited to the current entity.</summary>
     public static IQueryable<T> Unscoped<T>(this AccountingDbContext db) where T : class =>
         db.Set<T>().IgnoreQueryFilters([AccountingDbContext.EntityFilter]);
 
@@ -21,9 +20,7 @@ public static class Entities
             ?? throw new MissingEntity($"Entity {entityId} does not exist or is deleted.");
     }
 
-    /// <summary>
-    /// The entity for a record that sets no entity: the current user's entity.
-    /// </summary>
+    /// <summary>The entity for a record that sets no entity: the current user's entity.</summary>
     public static long ResolveEntityId(this AccountingDbContext db, long entityId)
     {
         if (entityId != 0)
@@ -46,10 +43,7 @@ public static class Entities
         return entity.CurrencyId ?? throw new MissingReportingCurrency(entity.Name);
     }
 
-    /// <summary>
-    /// The entity's current exchange rate for its own currency, created at 1 if there is none. The rate is added to the
-    /// context and saved with the next save. The pipeline uses this form.
-    /// </summary>
+    /// <summary>The entity's current exchange rate for its own currency, created at 1 if there is none.</summary>
     public static async Task<ExchangeRate> FindOrAddDefaultRateAsync(this AccountingDbContext db, Entity entity, CancellationToken ct = default)
     {
         var now = DateTime.Now;
@@ -73,7 +67,6 @@ public static class Entities
         return rate;
     }
 
-    /// <summary>The entity's default exchange rate, creating and saving it if there is none (upstream's default_rate).</summary>
     public static async Task<ExchangeRate> GetDefaultRateAsync(this AccountingDbContext db, Entity entity, CancellationToken ct = default)
     {
         var rate = await db.FindOrAddDefaultRateAsync(entity, ct);
@@ -85,10 +78,7 @@ public static class Entities
         return rate;
     }
 
-    /// <summary>
-    /// Throws <see cref="EntityMismatch"/> when a user is signed in to an entity other than the given one. Without a signed in
-    /// user, or for the user's own entity, any entity may be asked for.
-    /// </summary>
+    /// <summary>Throws <see cref="EntityMismatch"/> when a user is signed in to an entity other than the given one.</summary>
     public static void RequireUserEntity(this AccountingDbContext db, Entity entity)
     {
         if (db.CurrentEntityId is { } userEntityId && userEntityId != entity.Id)
@@ -97,7 +87,7 @@ public static class Entities
         }
     }
 
-    /// <summary>The reporting period that contains <paramref name="date"/>. Throws if the entity has none for that year.</summary>
+    /// <summary>The reporting period that contains <paramref name="date"/>.</summary>
     public static async Task<ReportingPeriod> GetPeriodAsync(this AccountingDbContext db, DateTime date, Entity entity, CancellationToken ct = default)
     {
         db.RequireUserEntity(entity);
@@ -107,9 +97,7 @@ public static class Entities
                ?? throw new MissingReportingPeriod(entity.Name, year);
     }
 
-    /// <summary>
-    /// The reporting period of the year containing <paramref name="date"/>, or a new one that is added to the context.
-    /// </summary>
+    /// <summary>The reporting period of the year containing <paramref name="date"/>.</summary>
     public static async Task<ReportingPeriod> FindOrAddPeriodAsync(this AccountingDbContext db, DateTime date, Entity entity, CancellationToken ct = default)
     {
         var year = Periods.Year(date, entity.YearStart);
@@ -132,9 +120,6 @@ public static class Entities
         return period;
     }
 
-    /// <summary>
-    /// The entity's reporting period for the current year, created (and saved) if there is none, as upstream does on first use.
-    /// </summary>
     public static async Task<ReportingPeriod> GetCurrentReportingPeriodAsync(this AccountingDbContext db, Entity entity, CancellationToken ct = default)
     {
         var period = await db.FindOrAddPeriodAsync(DateTime.Now, entity, ct);
@@ -146,10 +131,7 @@ public static class Entities
         return period;
     }
 
-    /// <summary>
-    /// The amount formatted for the entity's locale, or the given one, with the symbol of the currency: the entity's reporting
-    /// currency unless a currency code is given. This is upstream's <c>localizeAmount</c>.
-    /// </summary>
+    /// <summary>The amount formatted for the entity's locale, or the given one, with the symbol of the currency.</summary>
     public static async Task<string> LocalizeAmountAsync(this AccountingDbContext db, Entity entity, decimal amount, string? currencyCode = null,
         string? locale = null, CancellationToken ct = default)
     {
@@ -166,8 +148,6 @@ public static class Entities
         var sign = amount < 0 ? numberFormat.NegativeSign : "";
         var number = Math.Abs(amount).ToString("N2", culture);
 
-        // The .NET pattern codes place the symbol before (0, 2) or after (1, 3) the number, with a space when it has one. A
-        // space is a no-break space, as the ICU formats of PHP's number formatter give it.
         return numberFormat.CurrencyPositivePattern switch
         {
             0 => sign + symbol + number,
@@ -177,7 +157,6 @@ public static class Entities
         };
     }
 
-    /// <summary>The symbol of a currency in a culture: the culture's own when its region uses the currency, else any region's.</summary>
     private static string CurrencySymbol(string currencyCode, CultureInfo culture)
     {
         var own = new RegionInfo(culture.Name);

@@ -4,7 +4,6 @@ using Accounting.Transactions;
 
 namespace Accounting.Tests.Unit;
 
-/// <summary>Each type implements the marker interfaces that upstream gives it, and no others.</summary>
 public class InterfacesTests
 {
     [Fact]
@@ -26,9 +25,8 @@ public class InterfacesTests
     }
 
     [Fact]
-    public void TypesWithoutUpstreamMarkersDoNotImplementThem()
+    public void TypesWithoutMarkersDoNotImplementThem()
     {
-        // Upstream's Assignment is Segregatable only, not Assignable
         Assert.False(typeof(Assignment).IsAssignableTo(typeof(IAssignable)));
         Assert.False(typeof(Assignment).IsAssignableTo(typeof(IClearable)));
         Assert.False(typeof(ClientReceipt).IsAssignableTo(typeof(ISells)));

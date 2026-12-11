@@ -6,13 +6,8 @@ using Accounting.Transactions;
 
 namespace Accounting.Tests.Unit;
 
-/// <summary>
-/// Port of upstream tests/Unit/ClosingTransactionTest.php. The upstream toString assertions are not ported, as the C# models
-/// have no such members.
-/// </summary>
 public class ClosingTransactionTests
 {
-    /// <summary>An unposted journal entry against a new bank account of the context's entity.</summary>
     private static async Task<JournalEntry> JournalAsync(AccountingDbContext db, long entityId, long currencyId)
     {
         var account = new Account

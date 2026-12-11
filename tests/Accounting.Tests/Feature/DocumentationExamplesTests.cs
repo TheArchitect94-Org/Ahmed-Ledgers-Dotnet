@@ -6,15 +6,8 @@ using Accounting.Transactions;
 
 namespace Accounting.Tests.Feature;
 
-/// <summary>
-/// Port of upstream tests/Feature/DocumentationExamplesTest.php: the worked examples of the documentation, with their printed
-/// balances as assertions. The examples are written as a user of the library writes them: accounts, VAT codes and line items
-/// are saved without a currency or an entity, which the library fills in from the signed in user's entity. The line item
-/// step is kept in the documented order: create the line, add its VAT, save it, add it to the transaction, post.
-/// </summary>
 public class DocumentationExamplesTests
 {
-    /// <summary>An account of the given name and type, saved with no currency or entity so that the library defaults them.</summary>
     private static async Task<Account> AccountAsync(Harness h, string name, AccountType type)
     {
         var account = new Account { Name = name, AccountType = type };
@@ -23,7 +16,6 @@ public class DocumentationExamplesTests
         return account;
     }
 
-    /// <summary>A line item of an account, saved on its own before it is added to its transaction, as the docs do.</summary>
     private static async Task<LineItem> SavedLineAsync(Harness h, Account account, string narration, decimal amount, Vat? vat = null,
         bool vatInclusive = false)
     {
@@ -38,7 +30,6 @@ public class DocumentationExamplesTests
         return line;
     }
 
-    /// <summary>The Sales VAT account and the Standard Output VAT code (20%) of the sales cycle page.</summary>
     private static async Task<(Account SalesVatAccount, Vat OutputVat)> SalesVatAsync(Harness h)
     {
         var account = await AccountAsync(h, "Sales VAT Account", AccountType.Control);
@@ -48,7 +39,6 @@ public class DocumentationExamplesTests
         return (account, vat);
     }
 
-    /// <summary>The closing balance of an account in the reporting currency.</summary>
     private static async Task<decimal> ClosingAsync(Harness h, Account account) =>
         (await h.Db.ClosingBalanceAsync(account))[h.Currency.Id];
 
@@ -135,7 +125,6 @@ public class DocumentationExamplesTests
         Assert.Equal(5m, await ClosingAsync(h, inputVatAccount));
     }
 
-    /// <summary>The four bank accounts of the compound journals page: the main account and three line accounts.</summary>
     private static async Task<Account[]> JournalAccountsAsync(Harness h)
     {
         var accounts = new List<Account>();
@@ -218,8 +207,6 @@ public class DocumentationExamplesTests
         await using var h = await Harness.CreateAsync();
         var account = await AccountAsync(h, "Bank Account", AccountType.Bank);
 
-        // The upstream example passes a date key that the model ignores, so the transaction is dated now. A C# object has
-        // no such key, so the example is the default: no date given.
         var journal = new JournalEntry { AccountId = account.Id, Narration = "Example" };
         h.Db.Transactions.Add(journal);
         await h.Db.SaveChangesAsync();

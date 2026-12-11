@@ -6,13 +6,8 @@ using Accounting.Models;
 
 namespace Accounting.Tests.Unit;
 
-/// <summary>
-/// Port of upstream tests/Unit/ClosingRateTest.php. The upstream toString assertions are not ported, as the C# models have
-/// no such members. Upstream's recycling test never deletes its closing rate, so its port checks that nothing was recycled.
-/// </summary>
 public class ClosingRateTests
 {
-    /// <summary>A reporting period of the entity in a calendar year other than the harness's current one.</summary>
     private static async Task<ReportingPeriod> PeriodAsync(Harness h, AccountingDbContext db, int year)
     {
         var period = new ReportingPeriod { CalendarYear = year, PeriodCount = 1, EntityId = h.Entity.Id };

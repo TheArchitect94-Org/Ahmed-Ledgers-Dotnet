@@ -7,14 +7,8 @@ using Accounting.Services;
 
 namespace Accounting.Tests.Feature;
 
-/// <summary>
-/// Port of upstream tests/Feature/EntityMismatchTest.php. The upstream data provider is a list of names, each run through
-/// <see cref="Call"/>. Constructors and methods that take an entity are asked for it, and the upstream "logged in" user
-/// is the harness user, held by the context.
-/// </summary>
 public class EntityMismatchTests
 {
-    /// <summary>The calls of the upstream data provider that take an entity.</summary>
     public static IEnumerable<object[]> EntityCalls() =>
     [
         ["balance sheet"],
@@ -28,7 +22,6 @@ public class EntityMismatchTests
         ["reporting period"],
     ];
 
-    /// <summary>Makes the call of the named statement, for the entity, on the context.</summary>
     private static async Task Call(string name, AccountingDbContext db, Entity entity)
     {
         switch (name)
@@ -65,7 +58,6 @@ public class EntityMismatchTests
         }
     }
 
-    /// <summary>Another entity with a currency and a current reporting period, set up with nobody logged in.</summary>
     private static async Task<Entity> OtherEntityAsync(Harness h)
     {
         await using var anonymous = h.AnonymousDb();

@@ -11,10 +11,8 @@ public class Entity : SoftDeletableModel, IRecyclable
     public long? ParentId { get; set; }
     public Entity? Parent { get; set; }
 
-    /// <summary>The entities whose parent this is (upstream's daughters).</summary>
     public ICollection<Entity> Daughters { get; set; } = [];
 
-    /// <summary>First month of the financial year, 1 to 12 (upstream's year_start).</summary>
     public int YearStart { get; set; } = 1;
 
     public bool MultiCurrency { get; set; }
@@ -22,10 +20,7 @@ public class Entity : SoftDeletableModel, IRecyclable
     /// <summary>Whether balances may be dated after the start of their reporting period.</summary>
     public bool MidYearBalances { get; set; }
 
-    /// <summary>
-    /// Locale of the entity. Must be one of <see cref="Accounting.AccountingOptions.Locales"/>. When it is left empty, the
-    /// first configured locale is used when the entity is saved.
-    /// </summary>
+    /// <summary>Locale of the entity.</summary>
     public string Locale { get; set; } = string.Empty;
 }
 
@@ -48,7 +43,7 @@ public class ExchangeRate : SegregatedModel, IRecyclable
     public DateTime ValidFrom { get; set; }
     public DateTime? ValidTo { get; set; }
 
-    /// <summary>Units of reporting currency per unit of <see cref="CurrencyId"/>. Defaults to 1.</summary>
+    /// <summary>Units of reporting currency per unit of <see cref="CurrencyId"/>.</summary>
     public decimal Rate { get; set; } = 1m;
 }
 
@@ -63,10 +58,7 @@ public class Category : SegregatedModel, IRecyclable
 /// <summary>A general ledger account.</summary>
 public class Account : SegregatedModel, IRecyclable
 {
-    /// <summary>
-    /// The account types that a buying transaction (a cash purchase, supplier bill or debit note) may take as its line item
-    /// accounts. Upstream's <c>Account::PURCHASABLES</c>.
-    /// </summary>
+    /// <summary>The account types that a buying transaction.</summary>
     public static readonly IReadOnlyList<Accounting.AccountType> Purchasables =
     [
         Accounting.AccountType.OperatingExpense,
@@ -92,12 +84,11 @@ public class Account : SegregatedModel, IRecyclable
     public ICollection<Balance> Balances { get; set; } = [];
 }
 
-/// <summary>A tax (VAT) rate. Rates above zero post to a CONTROL account; zero-rated VAT has no account.</summary>
+/// <summary>A tax (VAT) rate.</summary>
 public class Vat : SegregatedModel, IRecyclable
 {
     public string Name { get; set; } = "";
 
-    /// <summary>One character tax code (as in upstream's <c>code</c> column).</summary>
     public string Code { get; set; } = "";
 
     /// <summary>Percentage, for example 16 for 16%.</summary>
@@ -120,11 +111,11 @@ public class AppliedVat : AccountingModel
 /// <summary>A record of a soft deleted model, so that it can be restored by its last recycler.</summary>
 public class RecycledObject : SegregatedModel
 {
-    /// <summary>The user that recycled the record. Opaque to this library; supplied by the host application.</summary>
+    /// <summary>The user that recycled the record.</summary>
     public string? UserId { get; set; }
 
     public long RecyclableId { get; set; }
 
-    /// <summary>The CLR name of the recycled model, e.g. <c>Accounting.Models.Account</c>.</summary>
+    /// <summary>The CLR name of the recycled model, e.g.</summary>
     public string RecyclableType { get; set; } = "";
 }

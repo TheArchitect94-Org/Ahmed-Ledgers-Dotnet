@@ -9,13 +9,10 @@ using Accounting.Transactions;
 
 namespace Accounting.Tests.Unit;
 
-/// <summary>Port of upstream tests/Unit/LineItemTest.php.</summary>
 public class LineItemTests
 {
-    /// <summary>An account in the harness's reporting currency, with no category.</summary>
     private static async Task<Account> AccountAsync(Harness h, AccountType type) => await h.AccountAsync(type);
 
-    /// <summary>A client invoice for the line items given, saved and posted.</summary>
     private static async Task<ClientInvoice> PostInvoiceAsync(Harness h, Account client, params LineItem[] lines)
     {
         var invoice = new ClientInvoice { AccountId = client.Id, TransactionDate = DateTime.Now, Narration = "invoice", CurrencyId = h.Currency.Id };
@@ -28,11 +25,9 @@ public class LineItemTests
         return invoice;
     }
 
-    /// <summary>The closing balance of an account in the reporting currency.</summary>
     private static async Task<decimal> ClosingAsync(Harness h, Account account) =>
         (await h.Db.ClosingBalanceAsync(account))[h.Currency.Id];
 
-    /// <summary>A line item of an account that is not yet saved, with the amount and quantity given.</summary>
     private static LineItem Line(Account account, decimal amount, decimal quantity = 1m) =>
         Harness.LineItem(account, amount, quantity);
 

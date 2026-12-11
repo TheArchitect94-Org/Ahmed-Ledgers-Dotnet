@@ -7,7 +7,6 @@ using Accounting.Transactions;
 
 namespace Accounting.Tests.Unit;
 
-/// <summary>Adding a line item or VAT is checked at the call, as upstream's addLineItem and addVat check it, not at save.</summary>
 public class AddLineItemTests
 {
     [Fact]
@@ -69,7 +68,6 @@ public class AddLineItemTests
     [Fact]
     public async Task LineItemAccountIsCheckedBeforeCurrency()
     {
-        // As upstream's ClientInvoice::addLineItem: the type's account rule runs before the transaction's currency check
         await using var h = await Harness.CreateAsync();
         var receivable = await h.AccountAsync(AccountType.Receivable);
         var usd = await h.CurrencyAsync("USD");
@@ -143,7 +141,6 @@ public class AddLineItemTests
         Assert.Single(item.GetVats());
         Assert.False(await h.Db.AddVatAsync(item, vat));
     }
-    /// <summary>A posted invoice with one line item and VAT, read back without any of its navigation properties.</summary>
     private static async Task<(ClientInvoice Invoice, LineItem Line, Vat Vat)> PostedInvoiceWithVatAsync(Harness h)
     {
         var receivable = await h.AccountAsync(AccountType.Receivable);

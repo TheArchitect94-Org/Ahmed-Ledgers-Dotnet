@@ -9,7 +9,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Accounting.Tests.Unit;
 
-/// <summary>The public accessors over the posting internals: the ledger hash payload and the forex posting.</summary>
 public class PublicAccessorTests
 {
     [Fact]

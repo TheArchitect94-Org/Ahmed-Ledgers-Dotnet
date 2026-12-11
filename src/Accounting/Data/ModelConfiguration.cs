@@ -8,14 +8,9 @@ using Accounting.Transactions;
 
 namespace Accounting.Data;
 
-/// <summary>Maps the models onto tables and columns, as upstream's migrations do.</summary>
 public static class ModelConfiguration
 {
-    /// <summary>
-    /// Applies the mapping: table names (with the configured prefix), snake_case columns, enum converters, decimal
-    /// precision, the transaction discriminator, restrictive deletes and indexes. Call it from
-    /// <c>OnModelCreating</c>. <see cref="AccountingDbContext"/> does this for you.
-    /// </summary>
+    /// <summary>Applies the mapping: table names (with the configured prefix), snake_case columns, enum converters.</summary>
     public static void ApplyAccountingModel(this ModelBuilder modelBuilder, AccountingOptions options)
     {
         var prefix = options.TablePrefix;
@@ -114,9 +109,6 @@ public static class ModelConfiguration
 
     private static void RestrictDeletes(ModelBuilder modelBuilder)
     {
-        // The upstream schema has no cascades. Deleting a parent that still has children is an error, not a silent removal.
-        // ClientNoAction keeps the database constraint, and leaves tracked children alone: a soft delete (Remove) of a parent
-        // with tracked children must not make EF null their required keys, as Restrict does.
         foreach (var foreignKey in modelBuilder.Model.GetEntityTypes().SelectMany(t => t.GetForeignKeys()))
         {
             foreignKey.DeleteBehavior = DeleteBehavior.ClientNoAction;
@@ -135,7 +127,6 @@ public static class ModelConfiguration
         modelBuilder.Entity<ReportingPeriod>().HasIndex(p => new { p.EntityId, p.CalendarYear });
     }
 
-    /// <summary>snake_case, as the upstream column names are: <c>PostAccountId</c> becomes <c>post_account_id</c>.</summary>
     public static string ToSnakeCase(string name)
     {
         return Regex.Replace(name, "(?<!^)([A-Z])", "_$1").ToLowerInvariant();
@@ -178,6 +169,5 @@ public static class ModelConfiguration
         }
     }
 
-    /// <summary>Formats a timestamp to the second, the precision that is hashed, as Carbon's string form does: <c>Y-m-d H:i:s</c>.</summary>
     internal static string FormatTimestamp(DateTime value) => value.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
 }

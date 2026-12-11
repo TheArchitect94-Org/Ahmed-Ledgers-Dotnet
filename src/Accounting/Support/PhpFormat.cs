@@ -2,16 +2,10 @@ using System.Globalization;
 
 namespace Accounting.Support;
 
-/// <summary>
-/// Number formatting that matches PHP's string conversion of a float, which upstream's hashes and labels depend on. A PHP
-/// float becomes text with 14 significant digits (the <c>precision</c> setting), trailing zeros removed, and exponent form
-/// outside the range 1e-4 to 1e14: <c>100</c>, <c>12.5</c>, <c>0.33333333333333</c> and <c>1.0E+25</c>.
-/// </summary>
 internal static class PhpFormat
 {
     private const int Precision = 14;
 
-    /// <summary>The text PHP gives a float when it is converted to a string.</summary>
     internal static string Float(double value)
     {
         if (double.IsNaN(value))
@@ -55,10 +49,6 @@ internal static class PhpFormat
         return sign + "0." + (leadingZeros + digits).TrimEnd('0');
     }
 
-    /// <summary>
-    /// The double PHP reads from the decimal's text (<c>floatval</c> of the stored value). It is the nearest double to the
-    /// decimal, as PHP's own parsing gives.
-    /// </summary>
     internal static double ToDouble(decimal value) =>
         double.Parse(value.ToString(CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture);
 }

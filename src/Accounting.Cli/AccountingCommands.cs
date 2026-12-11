@@ -6,12 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Accounting.Cli;
 
-/// <summary>
-/// The command-line commands. <c>audit-balances</c> lists the balances and clearances that versions before 7.1.1 may have
-/// corrupted, and <c>repair-balances</c> lists, and with <c>--apply</c> moves, the balances attached to the wrong reporting
-/// period before 7.0.0. They are the commands of upstream's console classes, with the same messages. Only the SQLite
-/// provider is supported.
-/// </summary>
+/// <summary>The command-line commands.</summary>
 public static class AccountingCommands
 {
     /// <summary>The exit code of a command that ran.</summary>
@@ -44,17 +39,12 @@ public static class AccountingCommands
           --apply              repair-balances only: move the Balances instead of only listing them.
 
         Commands:
-          audit-balances       List Balances and clearances that versions before 7.1.1 may have corrupted, without changing anything.
-          repair-balances      List, and with --apply move, Balances attached to the wrong Reporting Period before 7.0.0.
+          audit-balances       List Balances and clearances whose amounts do not add up, without changing anything.
+          repair-balances      List, and with --apply move, Balances attached to the wrong Reporting Period.
 
         """;
 
-    /// <summary>Runs a command line and returns its exit code. Results go to <paramref name="output"/>, errors to <paramref name="error"/>.</summary>
-    /// <param name="args">The command line, without the program name.</param>
-    /// <param name="output">Where a command writes its results.</param>
-    /// <param name="error">Where usage errors and failures are written.</param>
-    /// <param name="ct">Cancels the database work.</param>
-    /// <returns><see cref="Success"/>, <see cref="Failure"/> or <see cref="UsageError"/>.</returns>
+    /// <summary>Runs a command line and returns its exit code.</summary>
     public static async Task<int> RunAsync(string[] args, TextWriter output, TextWriter error, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(args);
@@ -104,10 +94,6 @@ public static class AccountingCommands
 
     private sealed record Request(long? EntityId, string Connection, string TablePrefix, bool Apply);
 
-    /// <summary>
-    /// Reads the options of a command. It gives the request, or else the exit code: <see cref="Success"/> after --help, and
-    /// <see cref="UsageError"/> after a problem with the options, which is written to <paramref name="error"/>.
-    /// </summary>
     private static (Request? Request, int ExitCode) Parse(string command, string[] options, TextWriter output, TextWriter error)
     {
         long? entityId = null;
@@ -305,13 +291,10 @@ public static class AccountingCommands
 
     private static string Text(int value) => value.ToString(CultureInfo.InvariantCulture);
 
-    /// <summary>A date as upstream's <c>toDateString</c> writes it.</summary>
     private static string Date(DateTime value) => value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
-    /// <summary>An amount as PHP writes it: without trailing zeros.</summary>
     private static string Number(decimal value) => value.ToString("0.############################", CultureInfo.InvariantCulture);
 
-    /// <summary>Writes a table with left aligned columns, a rule under the headings, and two spaces between the columns.</summary>
     private static void WriteTable(TextWriter output, string[] headers, IReadOnlyList<string[]> rows)
     {
         var widths = headers.Select((header, column) =>

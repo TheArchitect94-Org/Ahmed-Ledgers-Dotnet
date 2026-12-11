@@ -9,14 +9,8 @@ using Accounting.Transactions;
 
 namespace Accounting.Tests.Unit;
 
-/// <summary>
-/// Port of upstream tests/Unit/ReportingPeriodTest.php: reporting period dates, the currencies of its transactions, and the
-/// forex translation of its foreign balances. The upstream toString and attributes() assertions are not ported, as the C#
-/// models have no such members. The upstream in-memory ADJUSTING status is <see cref="Harness.AdjustingCopy"/>.
-/// </summary>
 public class ReportingPeriodTests
 {
-    /// <summary>A closing rate of a currency in a period.</summary>
     private static async Task ClosingRateAsync(Harness h, AccountingDbContext db, ReportingPeriod period, Currency currency, decimal rate)
     {
         var exchangeRate = await h.ExchangeRateAsync(rate, currency, context: db);
@@ -24,7 +18,6 @@ public class ReportingPeriodTests
         await db.SaveChangesAsync();
     }
 
-    /// <summary>A receipt of a currency at a rate, from a receivable, with its bank line in the same currency.</summary>
     private static async Task<ClientReceipt> ReceiptAsync(Harness h, AccountingDbContext db, Account receivable, Currency currency, decimal rate, decimal amount)
     {
         var receipt = new ClientReceipt
@@ -40,7 +33,6 @@ public class ReportingPeriodTests
         return receipt;
     }
 
-    /// <summary>An invoice of a currency at a rate, to a receivable, with its revenue line in the reporting currency.</summary>
     private static async Task<ClientInvoice> InvoiceAsync(Harness h, AccountingDbContext db, Account receivable, Currency currency, decimal rate, decimal amount)
     {
         var invoice = new ClientInvoice
@@ -56,7 +48,6 @@ public class ReportingPeriodTests
         return invoice;
     }
 
-    /// <summary>A payment of a currency at a rate, from a payable, with its bank line in the same currency.</summary>
     private static async Task PaymentAsync(Harness h, AccountingDbContext db, Account payable, Currency currency, decimal rate, decimal amount)
     {
         var payment = new SupplierPayment
@@ -71,7 +62,6 @@ public class ReportingPeriodTests
         await db.PostAsync(payment);
     }
 
-    /// <summary>A bill of a currency at a rate, to a payable, with its non current asset line in the given currency.</summary>
     private static async Task BillAsync(Harness h, AccountingDbContext db, Account payable, Currency currency, decimal rate, decimal amount,
         Currency? lineCurrency = null)
     {
@@ -121,7 +111,6 @@ public class ReportingPeriodTests
         await using var h = await Harness.CreateAsync();
         var db = h.Db;
 
-        // An unsaved period has no record to recycle. EF cannot delete an unsaved entity, so the port checks it is detached.
         var period = new ReportingPeriod { PeriodCount = 1, CalendarYear = DateTime.Now.Year };
 
         Assert.Equal(Microsoft.EntityFrameworkCore.EntityState.Detached, db.Entry(period).State);
@@ -293,7 +282,6 @@ public class ReportingPeriodTests
         await AssertTranslationAsync(db, transactions[1], account4.Id, credited: true, amount: 1000m, currency1.CurrencyCode, h.Period.CalendarYear);
     }
 
-    /// <summary>A translation journal entry is unposted, credited as given, and of the given amount against the account.</summary>
     private static async Task AssertTranslationAsync(AccountingDbContext db, JournalEntry translation, long accountId, bool credited, decimal amount,
         string currencyCode, int calendarYear)
     {

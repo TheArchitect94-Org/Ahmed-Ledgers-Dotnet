@@ -5,24 +5,13 @@ using Accounting.Services;
 
 namespace Accounting.Support;
 
-/// <summary>
-/// A transaction or balance cleared by more than its amount: <see cref="Cleared"/> is the sum of the assignments made against
-/// <see cref="Id"/> (of <see cref="ClearedType"/>), and <see cref="Amount"/> is the amount of the cleared record.
-/// </summary>
+/// <summary>A transaction or balance cleared by more than its amount.</summary>
 public sealed record OverClearedFinding(long Id, string ClearedType, decimal Amount, decimal Cleared);
 
-/// <summary>
-/// Finds records that versions before 7.1.1 may have corrupted. Nothing here changes data. An over cleared transaction is a
-/// fact, but how to put it right is an accounting decision. A compounded balance cannot be told apart from one that was
-/// legitimately re-entered, so those findings are candidates to check against the source of the balance. This is upstream's
-/// <c>BalanceAudit</c>.
-/// </summary>
+/// <summary>Finds balances and clearances whose stored amounts disagree with the ledger.</summary>
 public static class BalanceAudit
 {
-    /// <summary>
-    /// Foreign currency balances saved after they were created, which versions before 7.1.1 translated by their exchange rate
-    /// again on each save. The entity limits the search when given.
-    /// </summary>
+    /// <summary>Foreign currency balances saved after they were created.</summary>
     public static async Task<List<Balance>> CompoundedCandidatesAsync(this AccountingDbContext db, Entity? entity = null,
         CancellationToken ct = default)
     {
@@ -37,10 +26,7 @@ public static class BalanceAudit
         return await query.OrderBy(b => b.Id).ToListAsync(ct);
     }
 
-    /// <summary>
-    /// Transactions and balances cleared by more than their amount, which versions before 7.1.1 allowed by amounts of less
-    /// than 1. A cleared record that no longer exists is not a finding. The entity limits the search when given.
-    /// </summary>
+    /// <summary>Transactions and balances cleared by more than their amount.</summary>
     public static async Task<List<OverClearedFinding>> OverClearedAsync(this AccountingDbContext db, Entity? entity = null,
         CancellationToken ct = default)
     {
@@ -68,7 +54,6 @@ public static class BalanceAudit
         return findings;
     }
 
-    /// <summary>The amount of a cleared transaction or balance, or null when it does not exist.</summary>
     private static async Task<decimal?> ClearedAmountAsync(AccountingDbContext db, string clearedType, long clearedId, CancellationToken ct)
     {
         if (clearedType == ClearableType.Balance)

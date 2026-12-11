@@ -2,7 +2,6 @@ using Accounting.Support;
 
 namespace Accounting.Tests.Unit;
 
-/// <summary>The float to string rule that the ledger hash and labels use. Expected text is PHP 8.4's output for the same float.</summary>
 public class PhpFormatTests
 {
     [Theory]

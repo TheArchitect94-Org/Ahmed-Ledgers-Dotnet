@@ -8,19 +8,12 @@ using Accounting.Transactions;
 
 namespace Accounting.Tests;
 
-/// <summary>
-/// A user signed in to one entity, as the upstream TestCase does with <c>$this->be($user)</c>.
-/// </summary>
 internal sealed class TestUser(long entityId) : IAccountingUserContext
 {
     public string? UserId => "test-user";
     public long? EntityId => entityId;
 }
 
-/// <summary>
-/// A fresh in-memory SQLite database with one entity, its reporting currency and its current-year reporting period.
-/// It is the C# form of the upstream TestCase setUp, and the factories below stand in for the upstream model factories.
-/// </summary>
 public sealed class Harness : IAsyncDisposable
 {
     private readonly SqliteConnection _connection;
@@ -78,21 +71,13 @@ public sealed class Harness : IAsyncDisposable
         return new Harness(connection, db, entity, currency, period);
     }
 
-    /// <summary>
-    /// A context with no signed-in user, as the upstream "logged out" tests use. Records in it must name their entity.
-    /// </summary>
     public AccountingDbContext AnonymousDb() => ContextFor(null);
 
-    /// <summary>A context for a user of the given entity (or none), on the same database.</summary>
     public AccountingDbContext ContextFor(long? entityId) =>
         new(new DbContextOptionsBuilder().UseSqlite(_connection).Options, Options, entityId is { } id ? new TestUser(id) : new AnonymousAccountingUserContext());
 
     public AccountingOptions Options => Db.AccountingOptions;
 
-    /// <summary>
-    /// A copy of a period with ADJUSTING status, as the upstream tests hold it in memory (<c>$period->status = ADJUSTING</c>
-    /// without a save). It is never attached to a context, so the stored status does not change.
-    /// </summary>
     public static ReportingPeriod AdjustingCopy(ReportingPeriod period) => new()
     {
         Id = period.Id,
@@ -106,7 +91,6 @@ public sealed class Harness : IAsyncDisposable
     // context (the logged out variants) must create its records through that same context: a record loaded by one
     // context and saved by another drags a second copy of its entity into the second context's change tracker.
 
-    /// <summary>A receivable, payable, bank or other account, with no category. It is in the reporting currency unless a currency is given.</summary>
     public async Task<Account> AccountAsync(AccountType type, string? name = null, Currency? currency = null, AccountingDbContext? context = null)
     {
         var db = context ?? Db;
@@ -122,13 +106,10 @@ public sealed class Harness : IAsyncDisposable
         return account;
     }
 
-    /// <summary>A VAT code at the given rate. It posts to the given account, or to a new control account.</summary>
     public async Task<Vat> VatAsync(decimal rate, Account? account = null, AccountingDbContext? context = null)
     {
         var db = context ?? Db;
 
-        // As the upstream VatFactory: a VAT with a rate posts to a control account, created unless one is given.
-        // A zero-rated VAT has no account (the upstream save clears it).
         if (rate != 0)
         {
             account ??= await AccountAsync(AccountType.Control, "VAT control", context: db);
@@ -147,11 +128,9 @@ public sealed class Harness : IAsyncDisposable
         return vat;
     }
 
-    /// <summary>A line item on an account. It is not saved: it is saved with the transaction it is added to.</summary>
     public static LineItem LineItem(Account account, decimal amount, decimal quantity = 1m) =>
         new() { AccountId = account.Id, Amount = amount, Quantity = quantity };
 
-    /// <summary>A currency other than the reporting currency.</summary>
     public async Task<Currency> CurrencyAsync(string? code = null, AccountingDbContext? context = null)
     {
         var db = context ?? Db;
@@ -166,7 +145,6 @@ public sealed class Harness : IAsyncDisposable
         return currency;
     }
 
-    /// <summary>An exchange rate for a currency (a new one unless given), valid from yesterday.</summary>
     public async Task<ExchangeRate> ExchangeRateAsync(decimal rate, Currency? currency = null, AccountingDbContext? context = null)
     {
         var db = context ?? Db;
@@ -183,10 +161,6 @@ public sealed class Harness : IAsyncDisposable
         return exchangeRate;
     }
 
-    /// <summary>
-    /// A ledger row posted directly, as the upstream LedgerFactory does. It belongs to a placeholder journal entry, which
-    /// is created once per harness.
-    /// </summary>
     public async Task<Ledger> LedgerAsync(Account postAccount, EntryType entryType, decimal amount, DateTime postingDate,
         Account? folioAccount = null)
     {

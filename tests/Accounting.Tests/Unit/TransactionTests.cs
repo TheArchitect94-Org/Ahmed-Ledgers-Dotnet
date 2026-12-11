@@ -9,14 +9,8 @@ using Accounting.Transactions;
 
 namespace Accounting.Tests.Unit;
 
-/// <summary>
-/// Port of upstream tests/Unit/TransactionTest.php. The transaction is the abstract base of the transaction classes, so the
-/// upstream "new Transaction()" cases use a journal entry. The rules that upstream enforces when a line is added (a posted
-/// transaction, a main account that is also a line account) are enforced when the transaction is saved here.
-/// </summary>
 public class TransactionTests
 {
-    /// <summary>A posted (or saved, when not posted) journal entry on an account, with one line of the amount on a new account.</summary>
     private static async Task<JournalEntry> JournalAsync(Harness h, Account account, decimal amount, bool credited = true, bool post = true)
     {
         var journal = new JournalEntry { AccountId = account.Id, TransactionDate = DateTime.Now, Narration = "journal", Credited = credited };
@@ -34,7 +28,6 @@ public class TransactionTests
         return journal;
     }
 
-    /// <summary>A VAT code with the given name and code, at a rate, with its control account.</summary>
     private static async Task<Vat> NamedVatAsync(Harness h, decimal rate, string code, string name)
     {
         var control = await h.AccountAsync(AccountType.Control);
@@ -44,7 +37,6 @@ public class TransactionTests
         return vat;
     }
 
-    /// <summary>Assigns an amount of a transaction against a cleared transaction, saved as the upstream factory does.</summary>
     private static async Task AssignAsync(Harness h, Transaction transaction, Transaction cleared, decimal amount)
     {
         h.Db.Assignments.Add(new Assignment
@@ -59,7 +51,6 @@ public class TransactionTests
         await h.Db.SaveChangesAsync();
     }
 
-    /// <summary>Another entity with a reporting currency and a current reporting period, set up with nobody logged in.</summary>
     private static async Task<Entity> OtherEntityAsync(Harness h)
     {
         await using var anonymous = h.AnonymousDb();
@@ -409,7 +400,6 @@ public class TransactionTests
     [Fact]
     public void EntrySideIsFixedByTheTransactionTypeExceptForJournalEntries()
     {
-        // A value given for a type with a fixed side is ignored, as it is when the reference library builds the record
         Assert.False(new ClientInvoice { Credited = true }.Credited);
         Assert.True(new CreditNote { Credited = false }.Credited);
         Assert.False(new CashSale { Credited = true }.Credited);

@@ -5,7 +5,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Accounting.Tests.Unit;
 
-/// <summary>The table prefix option: each context names its tables with the prefix of its own options.</summary>
 public class TablePrefixTests
 {
     [Fact]

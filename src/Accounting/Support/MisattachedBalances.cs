@@ -5,18 +5,10 @@ using Accounting.Services;
 
 namespace Accounting.Support;
 
-/// <summary>
-/// A balance that versions before 7.0.0 attached to the reporting period of the year it was entered in, when it belongs to the
-/// period of the year before. <see cref="From"/> is the period it is attached to, and <see cref="To"/> the period it belongs to,
-/// when that exists. <see cref="Blocked"/> says why it must not be moved (see <see cref="MisattachedBalances"/>), or is null.
-/// </summary>
+/// <summary>A balance attached to the reporting period of the year it was entered in instead of the one it belongs to.</summary>
 public sealed record MisattachedBalance(Balance Balance, ReportingPeriod From, ReportingPeriod? To, string? Blocked);
 
-/// <summary>
-/// Finds and moves balances that versions before 7.0.0 attached to the wrong reporting period. A balance entered in the
-/// months before the year start, in the period of the year it was entered, is moved to the period of the year before. Nothing
-/// is moved from a closed period, or to one that does not exist. This is upstream's <c>MisattachedBalances</c>.
-/// </summary>
+/// <summary>Finds and moves balances attached to the wrong reporting period.</summary>
 public static class MisattachedBalances
 {
     /// <summary>The reason a finding is blocked when its period, or the period it would move to, is closed.</summary>
@@ -25,10 +17,7 @@ public static class MisattachedBalances
     /// <summary>The reason a finding is blocked when the period it would move to does not exist.</summary>
     public const string MissingPeriod = "Reporting Period does not exist";
 
-    /// <summary>
-    /// The misattached balances of the entity, or of every entity when none is given. An entity whose financial year starts in
-    /// January has none.
-    /// </summary>
+    /// <summary>The misattached balances of the entity, or of every entity when none is given.</summary>
     public static async Task<List<MisattachedBalance>> FindAsync(this AccountingDbContext db, Entity? entity = null, CancellationToken ct = default)
     {
         var entities = entity is null
@@ -44,11 +33,7 @@ public static class MisattachedBalances
         return findings;
     }
 
-    /// <summary>
-    /// Moves the findings that are not blocked to the period they belong to. A transaction number that was generated for the
-    /// period it was attached to is regenerated for the period it belongs to; a number given by hand is kept.
-    /// </summary>
-    /// <returns>The number of balances moved.</returns>
+    /// <summary>Moves the findings that are not blocked to the period they belong to.</summary>
     public static async Task<int> RepairAsync(this AccountingDbContext db, IEnumerable<MisattachedBalance> findings, CancellationToken ct = default)
     {
         var repairable = findings.Where(f => f.Blocked is null).ToList();

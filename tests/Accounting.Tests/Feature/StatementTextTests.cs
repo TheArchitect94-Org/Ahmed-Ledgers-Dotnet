@@ -3,10 +3,6 @@ using Accounting.Reports;
 
 namespace Accounting.Tests.Feature;
 
-/// <summary>
-/// The text of the statements (<c>ToText</c>). The expected texts are the output of upstream's <c>toString</c> methods of
-/// BalanceSheet, IncomeStatement and CashFlowStatement (PHP 8.4) for the fixed totals set up in each test.
-/// </summary>
 public class StatementTextTests
 {
     private const string BalanceSheetText = """
@@ -117,7 +113,7 @@ Cashbook balance    6000.5
 """;
 
     [Fact]
-    public async Task BalanceSheetTextMatchesUpstreamPrintOutput()
+    public async Task BalanceSheetTextMatchesExpectedOutput()
     {
         await using var h = await Harness.CreateAsync();
         var sheet = new BalanceSheet(h.Db, h.Entity, new DateTime(2026, 12, 31));
@@ -149,7 +145,7 @@ Cashbook balance    6000.5
     }
 
     [Fact]
-    public async Task IncomeStatementTextMatchesUpstreamPrintOutput()
+    public async Task IncomeStatementTextMatchesExpectedOutput()
     {
         await using var h = await Harness.CreateAsync();
         var statement = new IncomeStatement(h.Db, h.Entity, new DateTime(2026, 1, 1), new DateTime(2026, 12, 31));
@@ -169,7 +165,7 @@ Cashbook balance    6000.5
     }
 
     [Fact]
-    public async Task CashFlowStatementTextMatchesUpstreamPrintOutput()
+    public async Task CashFlowStatementTextMatchesExpectedOutput()
     {
         await using var h = await Harness.CreateAsync();
         var statement = new CashFlowStatement(h.Db, h.Entity, new DateTime(2026, 1, 1), new DateTime(2026, 12, 31));

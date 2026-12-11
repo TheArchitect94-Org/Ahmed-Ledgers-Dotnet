@@ -8,13 +8,8 @@ using Accounting.Transactions;
 
 namespace Accounting.Tests.Feature;
 
-/// <summary>
-/// Port of upstream tests/Feature/AccountStatementTest.php. The upstream "date" attributes are not transaction dates (the
-/// upstream model ignores them), so these transactions are dated now, as they are upstream.
-/// </summary>
 public class AccountStatementTests
 {
-    /// <summary>An opening balance of an account in the current reporting period, in a currency at a rate.</summary>
     private static async Task OpeningAsync(Harness h, Account account, EntryType type, decimal value, Currency? currency = null, decimal rate = 1m)
     {
         var balanceCurrency = currency ?? h.Currency;
@@ -34,7 +29,6 @@ public class AccountStatementTests
         await h.Db.SaveChangesAsync();
     }
 
-    /// <summary>A line item on a new account of the type, with 16% VAT when asked.</summary>
     private static async Task<LineItem> LineAsync(Harness h, AccountType type, decimal amount, bool vat = false, Currency? currency = null)
     {
         var line = Harness.LineItem(await h.AccountAsync(type, currency: currency), amount);
@@ -339,7 +333,6 @@ public class AccountStatementTests
         Assert.Equal(6m, inForeign.ClosingBalance);
     }
 
-    /// <summary>Checks a statement line: its transaction, its debit or credit, and its running balance.</summary>
     private static void AssertLine(StatementLine line, Transaction transaction, decimal balance, decimal debit = 0m, decimal credit = 0m)
     {
         Assert.Equal(transaction.Id, line.Transaction.Id);

@@ -5,10 +5,8 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace Accounting.Migrations;
 
-/// <inheritdoc />
 public partial class _20261208125616_InitialCreate : Migration
 {
-    /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.CreateTable(
@@ -852,7 +850,6 @@ public partial class _20261208125616_InitialCreate : Migration
             principalColumn: "id");
     }
 
-    /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.DropForeignKey(

@@ -14,7 +14,6 @@ namespace Accounting.Migrations;
 [Migration("20261208125616_InitialCreate")]
 partial class _20261208125616_InitialCreate
 {
-    /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618

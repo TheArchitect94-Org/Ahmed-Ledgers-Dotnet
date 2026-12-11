@@ -6,10 +6,8 @@ using Accounting.Support;
 
 namespace Accounting.Tests.Unit;
 
-/// <summary>Port of upstream tests/Unit/ExchangeRateTest.php.</summary>
 public class ExchangeRateTests
 {
-    /// <summary>Another entity with a reporting currency, set up with nobody logged in.</summary>
     private static async Task<Entity> OtherEntityAsync(Harness h)
     {
         await using var anonymous = h.AnonymousDb();
@@ -25,7 +23,6 @@ public class ExchangeRateTests
         return other;
     }
 
-    /// <summary>A rate of 10 valid from now to a month on, for a currency.</summary>
     private static ExchangeRate NewRate(Currency currency, long entityId) => new()
     {
         ValidFrom = DateTime.Now,

@@ -8,13 +8,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Accounting.Tests.Unit;
 
-/// <summary>
-/// Port of upstream tests/Unit/AccountBalanceTest.php. The upstream "logged out" variants are the same tests with
-/// <c>loggedOut</c> set: the balance is saved through a context with no user, so it must name its entity.
-/// </summary>
 public class AccountBalanceTests
 {
-    /// <summary>An opening balance dated a year and a half ago, which is before the current reporting period.</summary>
     private static Balance Opening(Account account, long exchangeRateId, long currencyId, decimal value,
         EntryType type = EntryType.Debit, TransactionType transactionType = TransactionType.JN) => new()
     {
@@ -28,7 +23,6 @@ public class AccountBalanceTests
         BalanceValue = value,
     };
 
-    /// <summary>The database a test saves through: the user's own, or one with no user that names the entity.</summary>
     private static AccountingDbContext Context(Harness h, bool loggedOut) => loggedOut ? h.AnonymousDb() : h.Db;
 
     private static void NameEntity(Balance balance, bool loggedOut, Harness h)

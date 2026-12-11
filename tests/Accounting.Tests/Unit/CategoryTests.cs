@@ -8,15 +8,10 @@ using Accounting.Transactions;
 
 namespace Accounting.Tests.Unit;
 
-/// <summary>
-/// Port of upstream tests/Unit/CategoryTest.php. The upstream relationship test picks a random configured account type; this
-/// port uses a receivable, and the labels are checked against the configured account type names.
-/// </summary>
 public class CategoryTests
 {
     private const AccountType Type = AccountType.Receivable;
 
-    /// <summary>An account in the harness's reporting currency, in an optional category.</summary>
     private static async Task<Account> AccountAsync(Harness h, AccountType type, long? categoryId = null)
     {
         var account = new Account
@@ -32,7 +27,6 @@ public class CategoryTests
         return account;
     }
 
-    /// <summary>A category of an entity, saved through the context given.</summary>
     private static async Task<Category> CategoryAsync(AccountingDbContext db, long entityId, string name, AccountType type)
     {
         var category = new Category { Name = name, CategoryType = type, EntityId = entityId };
@@ -41,7 +35,6 @@ public class CategoryTests
         return category;
     }
 
-    /// <summary>A balance of the account in the harness's current period, at a rate of 1.</summary>
     private static async Task BalanceAsync(Harness h, Account account, EntryType type, decimal value, DateTime date)
     {
         h.Db.Balances.Add(new Balance
@@ -57,7 +50,6 @@ public class CategoryTests
         await h.Db.SaveChangesAsync();
     }
 
-    /// <summary>Another entity with a reporting currency, set up with nobody logged in.</summary>
     private static async Task<Entity> OtherEntityAsync(Harness h)
     {
         await using var anonymous = h.AnonymousDb();

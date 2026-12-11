@@ -4,13 +4,11 @@ using Accounting.Models;
 
 namespace Accounting.Transactions;
 
-/// <summary>The account type rules shared by the transaction subtypes.</summary>
 internal static class Rules
 {
     internal static string Label(AccountingOptions options, AccountType type) =>
         options.AccountNames.TryGetValue(type, out var label) ? label : type.ToString();
 
-    /// <summary>The transaction type's name, as its messages show it (Client Invoice for IN).</summary>
     internal static string TypeLabel(AccountingOptions options, TransactionType type) =>
         options.TransactionNames.TryGetValue(type, out var label) ? label : type.ToString();
 
@@ -86,7 +84,7 @@ public class CreditNote : SellingTransaction
     public override TransactionType TransactionType => TransactionType.CN;
 }
 
-/// <summary>Client Receipt (RC): cash received from a client. Line items are bank accounts and may not carry VAT.</summary>
+/// <summary>Client Receipt (RC): cash received from a client.</summary>
 public class ClientReceipt : Transaction
 {
     public ClientReceipt() => FixCredited(true);
@@ -130,7 +128,7 @@ public class DebitNote : BuyingTransaction
     public override TransactionType TransactionType => TransactionType.DN;
 }
 
-/// <summary>Supplier Payment (PY): cash paid to a supplier. Line items are bank accounts and may not carry VAT.</summary>
+/// <summary>Supplier Payment (PY): cash paid to a supplier.</summary>
 public class SupplierPayment : Transaction
 {
     public SupplierPayment() => FixCredited(false);
@@ -147,7 +145,7 @@ public class SupplierPayment : Transaction
         Rules.RequireNoVat(options, TransactionType.PY, lineItem);
 }
 
-/// <summary>Contra Entry (CE): a transfer between bank accounts. Line items are bank accounts and may not carry VAT.</summary>
+/// <summary>Contra Entry (CE): a transfer between bank accounts.</summary>
 public class ContraEntry : Transaction
 {
     public ContraEntry() => FixCredited(false);
@@ -164,10 +162,7 @@ public class ContraEntry : Transaction
         Rules.RequireNoVat(options, TransactionType.CE, lineItem);
 }
 
-/// <summary>
-/// Journal Entry (JN): any combination of accounts. A compound journal entry posts each line to its own side, needs a
-/// main account amount, and cannot carry VAT.
-/// </summary>
+/// <summary>Journal Entry (JN): any combination of accounts.</summary>
 public class JournalEntry : Transaction
 {
     public JournalEntry() => Credited = true;

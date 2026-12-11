@@ -7,7 +7,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Accounting.Tests.Unit;
 
-/// <summary>Port of upstream tests/Unit/LedgerTest.php.</summary>
 public class LedgerTests
 {
     [Fact]
@@ -135,9 +134,6 @@ public class LedgerTests
             await h.Db.CurrentBalanceAsync(account, currencyId: rate1.CurrencyId));
     }
 
-    // Vectors computed from upstream's Ledger::hashed() and hash() with PHP 8.4: the fields of each row imploded with no
-    // separator (floats as PHP prints them), the previous hash (or the seed "test-seed" for the first row), utf8_encode, and
-    // sha256. Row A is the first row; B to E chain to the row before them; F has a non-ASCII seed.
     private const string VectorA = "385b31bf787b605b38557d9b12489a7a036eddbf98ceb85f52aaaf3d42f25ec6";
     private const string VectorB = "2d4b0f8dc9787329e88435bb01b264893e4aa5db5cb8a90cefa001cdced20c98";
     private const string VectorC = "7d17c60dd27ad935c0a4d8cd960eb63613280786204fe129bec79b3a961d25a9";
@@ -148,9 +144,6 @@ public class LedgerTests
     [Fact]
     public async Task LedgerHashUsesSeedWhenPreviousRowIsDeleted()
     {
-        // Upstream finds the row with id minus one through its soft delete scope, so a deleted predecessor counts as absent.
-        // Each posting makes two rows (post and folio): the second row of the first posting is deleted, so the first row of
-        // the second posting has no visible predecessor and chains to the seed, and its folio row chains to it.
         await using var h = await Harness.CreateAsync();
         var bank = await h.AccountAsync(AccountType.Bank);
         var revenue = await h.AccountAsync(AccountType.OperatingRevenue, "Revenue");
@@ -178,7 +171,6 @@ public class LedgerTests
     [Fact]
     public async Task LedgerAddedDirectlyIsHashed()
     {
-        // As upstream's Ledger::save hashes every row it saves, a row added without posting also gets its hash and verifies
         await using var h = await Harness.CreateAsync();
         var account = await h.AccountAsync(AccountType.Bank);
         var ledger = await h.LedgerAsync(account, EntryType.Debit, 10, DateTime.Now);
@@ -188,7 +180,7 @@ public class LedgerTests
     }
 
     [Fact]
-    public void LedgerHashMatchesUpstreamVectors()
+    public void LedgerHashMatchesKnownVectors()
     {
         var options = new AccountingOptions { HashSeed = "test-seed" };
         var postingDate = new DateTime(2026, 12, 8);
@@ -228,11 +220,9 @@ public class LedgerTests
         var d = Row(5, 13, EntryType.Credit, 1234.5678m);
         Assert.Equal(VectorD, LedgerPoster.ComputeHash(options, d, true, hashC));
 
-        // E: an amount that PHP prints in exponent form, chained to D
         var e = Row(null, 14, EntryType.Debit, 10000000000000000000000000m);
         Assert.Equal(VectorE, LedgerPoster.ComputeHash(options, e, true, VectorD));
 
-        // F: a non-ASCII seed, which upstream's utf8_encode encodes a second time
         var f = Row(null, 15, EntryType.Debit, 100m);
         var seeded = new AccountingOptions { HashSeed = "sé-seed" };
         Assert.Equal(VectorF, LedgerPoster.ComputeHash(seeded, f, false, null));

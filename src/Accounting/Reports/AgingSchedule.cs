@@ -8,16 +8,10 @@ namespace Accounting.Reports;
 /// <summary>An account of an aging schedule, with its uncleared amounts in each bracket.</summary>
 public sealed record AgingAccount(Account Account, Dictionary<string, decimal> Balances);
 
-/// <summary>
-/// The aging of the receivable or payable accounts of an entity as at an end date: the uncleared amounts of each account
-/// in brackets by the age of the transactions. This is upstream's <c>AgingSchedule</c>.
-/// </summary>
+/// <summary>The aging of the receivable or payable accounts of an entity as at an end date.</summary>
 public sealed class AgingSchedule
 {
-    /// <summary>
-    /// Creates the aging of the accounts of a type. Without an end date, it is as at now. A currency limits the schedules to
-    /// that currency. The brackets are <see cref="AccountingOptions.AgingScheduleBrackets"/>.
-    /// </summary>
+    /// <summary>Creates the aging of the accounts of a type.</summary>
     public AgingSchedule(AccountingDbContext db, Entity entity, AccountType accountType = AccountType.Receivable,
         DateTime? endDate = null, long? currencyId = null)
     {
@@ -44,7 +38,7 @@ public sealed class AgingSchedule
     /// <summary>The currency the schedule is in, or null for the reporting currency.</summary>
     public long? CurrencyId { get; }
 
-    /// <summary>The brackets, in order. The last has no limit.</summary>
+    /// <summary>The brackets, in order.</summary>
     public IReadOnlyList<AgingBracket> Brackets { get; }
 
     /// <summary>The uncleared amount of all the accounts in each bracket, keyed by the bracket's label.</summary>
@@ -53,7 +47,7 @@ public sealed class AgingSchedule
     /// <summary>The accounts with an uncleared amount in any bracket, in account order.</summary>
     public List<AgingAccount> Accounts { get; } = [];
 
-    /// <summary>Loads the aging. Each call starts afresh, so calling it again gives the same figures.</summary>
+    /// <summary>Loads the aging.</summary>
     public async Task GetSectionsAsync(CancellationToken ct = default)
     {
         Balances.Clear();
@@ -88,10 +82,6 @@ public sealed class AgingSchedule
         }
     }
 
-    /// <summary>
-    /// The first bracket whose limit is more than the age (a transaction of exactly the limit's age is in the next one). A
-    /// bracket without a limit is never matched, so ages beyond the last limit fall into the last bracket.
-    /// </summary>
     private AgingBracket BracketFor(int age)
     {
         foreach (var bracket in Brackets)

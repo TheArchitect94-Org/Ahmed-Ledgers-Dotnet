@@ -5,18 +5,10 @@ using Accounting.Support;
 
 namespace Accounting.Services;
 
-/// <summary>
-/// Restoring and force deleting soft deleted records. A soft delete by a signed in user records a <see cref="RecycledObject"/>,
-/// so that the last recycler can restore the record. A destroyed (force deleted) record cannot be restored, and force deleting
-/// records nothing. These are the Recycling trait's <c>restore</c> and <c>forceDelete</c> of upstream.
-/// </summary>
+/// <summary>Restoring and force deleting soft deleted records.</summary>
 public static class Recycling
 {
-    /// <summary>
-    /// Restores a soft deleted record. When a user is signed in, the last recycled object of the record is removed. A destroyed
-    /// record is not restored.
-    /// </summary>
-    /// <returns>False when the record is destroyed, and so was not restored.</returns>
+    /// <summary>Restores a soft deleted record.</summary>
     public static async Task<bool> RestoreAsync(this AccountingDbContext db, SoftDeletableModel model, CancellationToken ct = default)
     {
         if (model.DestroyedAt is not null)
@@ -43,9 +35,7 @@ public static class Recycling
         return true;
     }
 
-    /// <summary>
-    /// Force deletes a record: it is marked destroyed, and then soft deleted without being recycled. A destroyed record cannot be restored.
-    /// </summary>
+    /// <summary>Force deletes a record: it is marked destroyed, and then soft deleted without being recycled.</summary>
     public static async Task ForceDeleteAsync(this AccountingDbContext db, SoftDeletableModel model, CancellationToken ct = default)
     {
         model.DestroyedAt = Periods.ToSecond(DateTime.Now);

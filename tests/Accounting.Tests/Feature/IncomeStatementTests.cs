@@ -7,13 +7,8 @@ using Accounting.Transactions;
 
 namespace Accounting.Tests.Feature;
 
-/// <summary>
-/// Port of upstream tests/Feature/IncomeStatementTest.php. The logged out variant saves through a context with no user, so
-/// the transactions must name their entity; the statement is given the entity explicitly.
-/// </summary>
 public class IncomeStatementTests
 {
-    /// <summary>0 lets the context use the signed in user's entity; a logged out context must name it.</summary>
     private static long Owner(Harness h, bool loggedOut) => loggedOut ? h.Entity.Id : 0;
 
     [Theory]

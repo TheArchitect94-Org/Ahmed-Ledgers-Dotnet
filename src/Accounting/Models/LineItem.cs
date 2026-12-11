@@ -5,10 +5,7 @@ using Accounting.Interfaces;
 
 namespace Accounting.Models;
 
-/// <summary>
-/// One line of a transaction: an amount posted to an account, optionally with VAT. Line items are staged on a
-/// <see cref="Transaction"/> and validated and saved when the transaction is saved or posted.
-/// </summary>
+/// <summary>One line of a transaction: an amount posted to an account, optionally with VAT.</summary>
 public class LineItem : SegregatedModel, IRecyclable
 {
     public long AccountId { get; set; }
@@ -19,7 +16,7 @@ public class LineItem : SegregatedModel, IRecyclable
 
     public string? Narration { get; set; }
 
-    /// <summary>Quantity, which multiplies <see cref="Amount"/>. Defaults to 1.</summary>
+    /// <summary>Quantity, which multiplies <see cref="Amount"/>.</summary>
     public decimal Quantity { get; set; } = 1m;
 
     /// <summary>Unit amount in the transaction currency.</summary>
@@ -28,7 +25,7 @@ public class LineItem : SegregatedModel, IRecyclable
     /// <summary>When true, <see cref="Amount"/> already includes VAT and the VAT is carved out of it.</summary>
     public bool VatInclusive { get; set; }
 
-    /// <summary>Set by the transaction: true when this line sits on the credit side (opposite to a non-compound transaction's main account).</summary>
+    /// <summary>Set by the transaction.</summary>
     public bool Credited { get; set; }
 
     /// <summary>When true, each VAT on this line is charged on the amount plus the VAT before it.</summary>
@@ -40,9 +37,7 @@ public class LineItem : SegregatedModel, IRecyclable
     [NotMapped] private readonly List<Vat> _addedVats = [];
     [NotMapped] private readonly HashSet<long> _removedVatIds = [];
 
-    /// <summary>
-    /// Stages a VAT on the line. Changes are written when the line is saved. Returns false if the VAT was already on the line.
-    /// </summary>
+    /// <summary>Stages a VAT on the line.</summary>
     public bool AddVat(Vat vat)
     {
         if (vat.Rate == 0 && CompoundVat)
@@ -77,10 +72,7 @@ public class LineItem : SegregatedModel, IRecyclable
         _removedVatIds.Add(vat.Id);
     }
 
-    /// <summary>
-    /// The VATs on the line: those already applied (when <see cref="AppliedVats"/> is loaded) plus staged additions,
-    /// minus staged removals.
-    /// </summary>
+    /// <summary>The VATs on the line: those already applied.</summary>
     public IReadOnlyList<Vat> GetVats()
     {
         var vats = new List<Vat>();
@@ -113,14 +105,10 @@ public class LineItem : SegregatedModel, IRecyclable
         _removedVatIds.Clear();
     }
 
-    /// <summary>Total VAT charged on the line, from applied VATs. Requires <see cref="AppliedVats"/> to be loaded.</summary>
+    /// <summary>Total VAT charged on the line, from applied VATs.</summary>
     [NotMapped]
     public decimal VatTotal => AppliedVats.Sum(a => a.Amount);
 
-    /// <summary>
-    /// The VAT the line charges: its VATs, those already applied and those staged, as they are applied when the line is
-    /// saved. Unlike <see cref="VatTotal"/> it does not wait for the save.
-    /// </summary>
     internal decimal EffectiveVatTotal => Data.VatCalculator.Compute(this, GetVats()).Sum(tax => tax.Amount);
 
     /// <summary>The line's amount times its quantity, before VAT.</summary>

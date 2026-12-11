@@ -8,10 +8,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Accounting.Tests.Unit;
 
-/// <summary>Port of upstream tests/Unit/AssignmentTest.php.</summary>
 public class AssignmentTests
 {
-    /// <summary>Saves an assignment of <paramref name="amount"/> of a posted transaction against a cleared one.</summary>
     private static async Task<Assignment> AssignAsync(Harness h, Transaction transaction, Transaction cleared, decimal amount,
         Account? forex = null, long? clearedId = null, string? clearedType = null)
     {
@@ -30,7 +28,6 @@ public class AssignmentTests
         return assignment;
     }
 
-    /// <summary>A posted journal entry on an account, with one line of the amount on a new account.</summary>
     private static async Task<JournalEntry> PostedJournalAsync(Harness h, Account account, decimal amount, bool credited = true,
         Currency? currency = null, ExchangeRate? rate = null)
     {
@@ -128,10 +125,6 @@ public class AssignmentTests
         Assert.Equal(35m, await h.Db.GetClearedAmountAsync(ClearableType.Balance, balance.Id));
     }
 
-    /// <summary>
-    /// A foreign balance of 100 EUR, held as 200 reporting at a rate of 2. Its clearable amount is the own-currency 100,
-    /// so clearing 150 must be refused. Regression test for the balance amount being read unconverted.
-    /// </summary>
     [Fact]
     public async Task ForeignBalanceOverClearance()
     {
@@ -153,10 +146,6 @@ public class AssignmentTests
         Assert.Equal(100m, await h.Db.GetClearedAmountAsync(ClearableType.Balance, balance.Id));
     }
 
-    /// <summary>
-    /// A posted EUR transaction of 150 and an opening EUR balance of 100 at a rate of 2. The pipeline converts the
-    /// balance's value on insert, so it is stored as 200 reporting.
-    /// </summary>
     private static async Task<(JournalEntry Transaction, Balance Balance)> ForeignBalanceAsync(Harness h)
     {
         var account = await h.AccountAsync(AccountType.Receivable);

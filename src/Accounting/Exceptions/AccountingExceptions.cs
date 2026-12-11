@@ -1,13 +1,13 @@
 namespace Accounting.Exceptions;
 
-/// <summary>Base class of every error raised by the accounting library. Messages match upstream.</summary>
+/// <summary>Base class of every error raised by the accounting library.</summary>
 public abstract class AccountingException : Exception
 {
     /// <summary>The message is the text, followed by the detail when there is one.</summary>
     protected AccountingException(string text, string? detail) : base(detail is null ? text : text + " " + detail) { }
 }
 
-/// <summary>A transaction other than a journal entry was saved to an adjusting reporting period. The label is the configured name of the journal entry type.</summary>
+/// <summary>A transaction other than a journal entry was saved to an adjusting reporting period.</summary>
 public sealed class AdjustingReportingPeriod(string journalEntryLabel, string? message = null) : AccountingException(
     "Only " + journalEntryLabel + " Transactions can be posted to a reporting period whose status is ADJUSTING", message);
 
@@ -32,9 +32,7 @@ public sealed class InsufficientBalance(string transactionType, decimal amount, 
 public sealed class InvalidAccountClassBalance(string? message = null) : AccountingException(
     "Income Statement Accounts cannot have Opening Balances", message);
 
-/// <summary>
-/// An account is not of the type that is required. Give one account type label, or several when any of them is allowed.
-/// </summary>
+/// <summary>An account is not of the type that is required.</summary>
 public sealed class InvalidAccountType : AccountingException
 {
     /// <summary>The account must be of one type.</summary>
@@ -101,7 +99,7 @@ public sealed class MissingAccountType(string? message = null) : AccountingExcep
 public sealed class MissingClosingRate(string currencyCode, string? message = null) : AccountingException(
     "Closing Rate for " + currencyCode + " is missing", message);
 
-/// <summary>An assignment with different exchange rates has no forex account. The label is the configured name of the non operating revenue account type.</summary>
+/// <summary>An assignment with different exchange rates has no forex account.</summary>
 public sealed class MissingForexAccount(string accountTypeLabel, string? message = null) : AccountingException(
     "A Forex Differences Account of type '" + accountTypeLabel + "' is required for Assignment Transactions with different exchange rates", message);
 

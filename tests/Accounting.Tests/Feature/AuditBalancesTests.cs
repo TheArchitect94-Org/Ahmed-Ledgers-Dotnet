@@ -9,13 +9,8 @@ using Accounting.Transactions;
 
 namespace Accounting.Tests.Feature;
 
-/// <summary>
-/// Port of upstream tests/Feature/AuditBalancesTest.php. The console-command tests run the library queries the
-/// <c>accounting:audit-balances</c> command reports (<see cref="BalanceAudit"/>), since the command prints them and writes nothing.
-/// </summary>
 public class AuditBalancesTests
 {
-    /// <summary>An opening balance of 10 in a new foreign currency, at the rate, dated the start of the current year.</summary>
     private static async Task<Balance> BalanceAsync(Harness h, AccountingDbContext db, decimal rate)
     {
         var currency = await h.CurrencyAsync(context: db);
@@ -37,7 +32,6 @@ public class AuditBalancesTests
         return balance;
     }
 
-    /// <summary>Sets the balance's creation and update times to a later date, as a save after its creation would.</summary>
     private static async Task SaveLaterAsync(AccountingDbContext db, Balance balance) =>
         await db.Unscoped<Balance>()
             .Where(b => b.Id == balance.Id)
@@ -45,10 +39,6 @@ public class AuditBalancesTests
                 .SetProperty(b => b.CreatedAt, new DateTime(2025, 3, 10, 9, 0, 0))
                 .SetProperty(b => b.UpdatedAt, new DateTime(2025, 4, 10, 9, 0, 0)));
 
-    /// <summary>
-    /// An invoice of 100 cleared by a receipt, with the assignment's amount raised by <paramref name="overBy"/> afterwards, as
-    /// the versions before 7.1.1 could leave it.
-    /// </summary>
     private static async Task<Transaction> ClearInvoiceAsync(Harness h, AccountingDbContext db, decimal overBy)
     {
         var client = await h.AccountAsync(AccountType.Receivable, context: db);
@@ -133,10 +123,6 @@ public class AuditBalancesTests
         Assert.Empty(await db.OverClearedAsync());
     }
 
-    /// <summary>
-    /// The audit only reports: it runs both queries and writes nothing. The library calls stand in for the console command, and
-    /// the stored balance and the cleared amount are checked as the upstream test does.
-    /// </summary>
     [Fact]
     public async Task CommandChangesNothing()
     {
@@ -154,10 +140,6 @@ public class AuditBalancesTests
         Assert.Equal(100.9m, await db.GetClearedAmountAsync(ClearableType.Transaction, invoice.Id));
     }
 
-    /// <summary>
-    /// Nothing to review on an empty ledger. An unknown Entity is refused, and with nobody logged in the audit still runs
-    /// across every Entity.
-    /// </summary>
     [Fact]
     public async Task CommandOptions()
     {

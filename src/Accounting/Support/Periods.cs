@@ -1,9 +1,6 @@
 namespace Accounting.Support;
 
-/// <summary>
-/// Reporting period arithmetic. A period is labelled by the calendar year it starts in: with a year start of July, the
-/// period labelled 2025 runs from 1 July 2025 to 30 June 2026. This is ReportingPeriod's static helpers of upstream.
-/// </summary>
+/// <summary>Reporting period arithmetic.</summary>
 public static class Periods
 {
     /// <summary>The label (calendar year) of the reporting period that contains <paramref name="date"/>.</summary>

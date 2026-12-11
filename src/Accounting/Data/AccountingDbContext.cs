@@ -4,16 +4,11 @@ using Accounting.Models;
 
 namespace Accounting.Data;
 
-/// <summary>
-/// Supplies the signed-in user and their entity to the library. The library uses it to scope queries to the current
-/// entity, default the entity of new records and record who recycled a record.
-/// </summary>
+/// <summary>Supplies the signed-in user and their entity to the library.</summary>
 public interface IAccountingUserContext
 {
-    /// <summary>The user's identifier, or null when there is no signed-in user.</summary>
     string? UserId { get; }
 
-    /// <summary>The user's entity, or null to disable entity scoping.</summary>
     long? EntityId { get; }
 }
 
@@ -24,17 +19,13 @@ public sealed class AnonymousAccountingUserContext : IAccountingUserContext
     public long? EntityId => null;
 }
 
-/// <summary>
-/// The database context. Derive from it to add your own sets, or use it directly. It applies the model, the
-/// entity and soft delete query filters, and the save pipeline that validates and posts records on
-/// <see cref="DbContext.SaveChangesAsync(CancellationToken)"/>.
-/// </summary>
+/// <summary>The database context.</summary>
 public class AccountingDbContext : DbContext
 {
-    /// <summary>Name of the global filter that scopes queries to the current entity. Bypass it with <c>IgnoreQueryFilters(new[] { AccountingDbContext.EntityFilter })</c>.</summary>
+    /// <summary>Name of the global filter that scopes queries to the current entity.</summary>
     public const string EntityFilter = "AccountingEntity";
 
-    /// <summary>Name of the global filter that hides soft deleted records. Bypass it with <c>IgnoreQueryFilters(new[] { AccountingDbContext.SoftDeleteFilter })</c>.</summary>
+    /// <summary>Name of the global filter that hides soft deleted records.</summary>
     public const string SoftDeleteFilter = "AccountingSoftDelete";
 
     private readonly IAccountingUserContext _user;
@@ -49,11 +40,7 @@ public class AccountingDbContext : DbContext
     /// <summary>The library configuration.</summary>
     public AccountingOptions AccountingOptions { get; }
 
-    /// <summary>
-    /// Keys the cached model by the options it is built from, so contexts with different table prefixes or forex scales in
-    /// one process each get their own model. A derived context that overrides this method must call
-    /// <c>base.OnConfiguring</c>, or it loses that key and shares the first model built for its type.
-    /// </summary>
+    /// <summary>Keys the cached model by the options it is built from.</summary>
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
         optionsBuilder.ReplaceService<IModelCacheKeyFactory, AccountingModelCacheKeyFactory>();
@@ -117,10 +104,7 @@ public class AccountingDbContext : DbContext
         modelBuilder.Entity<T>().HasQueryFilter(SoftDeleteFilter, e => EF.Property<DateTime?>(e, "DeletedAt") == null);
     }
 
-    /// <summary>
-    /// Runs the save pipeline (validation, defaults, numbering, staged line items and assignments, soft deletes and
-    /// recycling) and then saves.
-    /// </summary>
+    /// <summary>Runs the save pipeline (validation, defaults, numbering, staged line items and assignments, soft deletes and recycling) and then saves.</summary>
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         await AccountingPipeline.PrepareAsync(this, cancellationToken).ConfigureAwait(false);
@@ -137,7 +121,7 @@ public class AccountingDbContext : DbContext
         return result;
     }
 
-    /// <summary>Synchronous save. It runs the async pipeline to completion, so prefer <see cref="DbContext.SaveChangesAsync(CancellationToken)"/>.</summary>
+    /// <summary>Synchronous save.</summary>
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         AccountingPipeline.PrepareAsync(this, default).GetAwaiter().GetResult();
@@ -152,13 +136,8 @@ public class AccountingDbContext : DbContext
         return result;
     }
 
-    /// <summary>Ledger rows added and waiting for their hash (hashed after the next save assigns their ids).</summary>
     internal List<Ledger> PendingLedgerHashes { get; } = [];
 
-    /// <summary>
-    /// Queues every ledger row being added for hashing, whether posting queued it or it was added directly, as upstream's
-    /// <c>Ledger::save</c> hashes every row it saves. A row is queued once.
-    /// </summary>
     private void QueueAddedLedgers()
     {
         var queued = new HashSet<Ledger>(PendingLedgerHashes, ReferenceEqualityComparer.Instance);

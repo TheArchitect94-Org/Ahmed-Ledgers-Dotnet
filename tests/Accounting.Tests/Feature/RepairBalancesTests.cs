@@ -9,14 +9,8 @@ using Accounting.Support;
 
 namespace Accounting.Tests.Feature;
 
-/// <summary>
-/// Port of upstream tests/Feature/RepairBalancesTest.php, against the library's <see cref="MisattachedBalances"/>. The upstream
-/// <c>accounting:repair-balances</c> console command is a host CLI, so the port calls the library it runs: its "Nothing was changed"
-/// and "No misattached Balances found" output is not asserted, and an unknown entity (exit code 1) is a <see cref="MissingEntity"/>.
-/// </summary>
 public sealed class RepairBalancesTests : IAsyncLifetime
 {
-    /// <summary>The created time of a balance written in March 2025: before the July year start, in the 2025 period.</summary>
     private static readonly DateTime March2025 = new(2025, 3, 10, 9, 0, 0);
 
     private Harness _h = null!;
@@ -25,7 +19,6 @@ public sealed class RepairBalancesTests : IAsyncLifetime
     private ReportingPeriod _year2024 = null!;
     private ReportingPeriod _year2025 = null!;
 
-    /// <summary>The upstream setUp: a July year start, and reporting periods for 2024 and 2025.</summary>
     public async Task InitializeAsync()
     {
         _h = await Harness.CreateAsync();
@@ -45,10 +38,6 @@ public sealed class RepairBalancesTests : IAsyncLifetime
 
     private async Task<Account> AccountAsync() => await _h.AccountAsync(AccountType.Receivable, context: _db);
 
-    /// <summary>
-    /// A debit opening balance of 2000 on the account in the period, written (created) at the given time. The transaction date
-    /// is 1 July 2024, as the upstream factory has it, and <paramref name="transactionNo"/> overrides the generated number.
-    /// </summary>
     private async Task<Balance> BalanceWrittenAtAsync(Account account, ReportingPeriod period, DateTime createdAt,
         DateTime? transactionDate = null, string? transactionNo = null)
     {
@@ -75,7 +64,6 @@ public sealed class RepairBalancesTests : IAsyncLifetime
         return await Fresh(balance);
     }
 
-    /// <summary>A balance as the database has it now, not as this context tracked it.</summary>
     private async Task<Balance> Fresh(Balance balance) =>
         await _db.Unscoped<Balance>().AsNoTracking().FirstAsync(b => b.Id == balance.Id);
 

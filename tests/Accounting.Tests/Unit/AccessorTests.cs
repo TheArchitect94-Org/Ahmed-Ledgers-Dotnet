@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Accounting.Tests.Unit;
 
-/// <summary>The accessors that upstream's Balance and Entity models expose: is_credited, cleared_type and daughters.</summary>
 public class AccessorTests
 {
     [Fact]

@@ -5,11 +5,10 @@ using Accounting.Transactions;
 
 namespace Accounting.Tests.Unit;
 
-/// <summary>The members that upstream exposes publicly are public here too. The test project can see internals, so this checks the modifiers.</summary>
 public class PublicApiTests
 {
     [Fact]
-    public void UpstreamPublicMembersArePublic()
+    public void ExpectedMembersArePublic()
     {
         Assert.True(typeof(Assignment).GetField("Assignables")!.IsPublic);
         Assert.True(typeof(Assignment).GetField("Clearables")!.IsPublic);

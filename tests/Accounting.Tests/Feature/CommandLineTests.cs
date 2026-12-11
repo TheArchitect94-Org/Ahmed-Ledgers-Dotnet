@@ -8,16 +8,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Accounting.Tests.Feature;
 
-/// <summary>
-/// The <c>accounting-cli</c> commands, run through <see cref="AccountingCommands"/> on a shared in-memory SQLite database
-/// created with the library's model. The messages are upstream's console messages.
-/// </summary>
 public class CommandLineTests
 {
-    /// <summary>
-    /// A named shared-cache in-memory database with the library's schema and one entity. The returned connection keeps the
-    /// database alive; the command opens its own connection to it.
-    /// </summary>
     private static async Task<(SqliteConnection Keeper, string Connection, long EntityId)> OpenDatabaseAsync()
     {
         var connection = $"Data Source=cli-{Guid.NewGuid():N};Mode=Memory;Cache=Shared";
@@ -48,10 +40,6 @@ public class CommandLineTests
         Assert.Equal("", output.ToString());
     }
 
-    /// <summary>
-    /// Seeds a new entity with a foreign currency balance of 100 at a rate of 2, that was saved after it was created, which the
-    /// audit lists. The balance is stored as 200 in the reporting currency. Returns the entity and balance ids.
-    /// </summary>
     private static async Task<(long EntityId, long BalanceId)> SeedAuditCandidateAsync(
         SqliteConnection keeper, string name, string reportingCode, string foreignCode)
     {
@@ -98,7 +86,6 @@ public class CommandLineTests
         return (entity.Id, balance.Id);
     }
 
-    /// <summary>The cells of the table rows that start with the given balance id and entity id.</summary>
     private static bool HasAuditRow(string output, long balanceId, long entityId, string stored) =>
         output.Split('\n').Select(line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries))
             .Any(cells => cells.Length >= 5 && cells[0] == balanceId.ToString() && cells[1] == entityId.ToString() && cells[3] == stored);

@@ -11,25 +11,12 @@ namespace Accounting.Services;
 /// <summary>A foreign currency used by the transactions of a reporting period.</summary>
 public sealed record TransactionCurrency(long CurrencyId, string CurrencyCode);
 
-/// <summary>
-/// One forex translation of an account's balance in a currency, as upstream's <c>getTranslations</c> reports it:
-/// the closing rate, the balances in the currency and in the reporting currency, the translation and whether it is posted.
-/// </summary>
 public sealed record TranslationLine(string Currency, decimal ClosingRate, decimal CurrencyBalance, decimal LocalBalance,
     decimal ForeignBalance, decimal Translation, bool Posted);
 
-/// <summary>
-/// Forex translation of the foreign currency balances of a reporting period, as upstream's ReportingPeriod does it. Each
-/// foreign currency balance is translated at the period's closing rate, and the difference is booked against an equity forex
-/// account by an unposted journal entry. Those journal entries are the period's <see cref="ClosingTransaction"/>s until they
-/// are posted. The period is read for its id, calendar year and status only, and is never attached to the context.
-/// </summary>
 public static class Translations
 {
-    /// <summary>
-    /// The foreign currencies (any currency other than the reporting currency) of the transactions dated in the period, in
-    /// currency id order, optionally only those of one account.
-    /// </summary>
+    /// <summary>The foreign currencies (any currency other than the reporting currency) of the transactions dated in the period, in currency id order, optionally only those of one account.</summary>
     public static async Task<IReadOnlyList<TransactionCurrency>> TransactionCurrenciesAsync(this AccountingDbContext db, ReportingPeriod period,
         long? accountId = null, CancellationToken ct = default)
     {
@@ -60,11 +47,7 @@ public static class Translations
         return currencyIds.Select(id => new TransactionCurrency(id, codes[id])).ToList();
     }
 
-    /// <summary>
-    /// Prepares the forex translation of the period's foreign currency balances at the end of the period, for accounts that
-    /// are not yet closed for the period. Each translation is an unposted journal entry against <paramref name="forexAccountId"/>,
-    /// recorded as a closing transaction of the period. The period must have <see cref="PeriodStatus.Adjusting"/> status.
-    /// </summary>
+    /// <summary>Prepares the forex translation of the period's foreign currency balances at the end of the period.</summary>
     public static async Task<List<JournalEntry>> PrepareBalancesTranslationAsync(this AccountingDbContext db, ReportingPeriod period,
         long forexAccountId, long? accountId = null, CancellationToken ct = default)
     {
@@ -127,9 +110,7 @@ public static class Translations
         return translations;
     }
 
-    /// <summary>
-    /// The period's translations, grouped by account name. Translations of a closing transaction that was deleted are skipped.
-    /// </summary>
+    /// <summary>The period's translations, grouped by account name.</summary>
     public static async Task<Dictionary<string, List<TranslationLine>>> GetTranslationsAsync(this AccountingDbContext db, ReportingPeriod period,
         CancellationToken ct = default)
     {
@@ -199,7 +180,6 @@ public static class Translations
 
     // ---- Helpers ----------------------------------------------------------------------------------------------------
 
-    /// <summary>The period's closing rate of a currency, or <see cref="MissingClosingRate"/> when there is none.</summary>
     private static async Task<decimal> ClosingRateOfAsync(AccountingDbContext db, long periodId, long currencyId, CancellationToken ct)
     {
         var rate = await db.Unscoped<ClosingRate>()
@@ -215,10 +195,6 @@ public static class Translations
         throw new MissingClosingRate(currency.CurrencyCode);
     }
 
-    /// <summary>
-    /// Books the translation of one account's balance in one currency: an unposted journal entry of the difference against the
-    /// forex account, dated at the period end, and its closing transaction. The journal is in the reporting currency.
-    /// </summary>
     private static async Task<JournalEntry> BalanceAccountAsync(AccountingDbContext db, long forexAccountId, Account account, decimal localBalance,
         decimal foreignBalance, DateTime closingDate, ReportingPeriod period, Entity entity, TransactionCurrency currency, CancellationToken ct)
     {

@@ -7,17 +7,10 @@ using Accounting.Transactions;
 
 namespace Accounting.Tests.Feature;
 
-/// <summary>
-/// Port of upstream tests/Feature/TrialBalanceTest.php. The upstream line items have random amounts and random account
-/// types; these use fixed amounts and types, chosen so that every asserted account keeps a non-zero balance. The logged out
-/// variant saves through a context with no user, so the records must name their entity.
-/// </summary>
 public class TrialBalanceTests
 {
-    /// <summary>0 lets the context use the signed in user's entity; a logged out context must name it.</summary>
     private static long Owner(Harness h, bool loggedOut) => loggedOut ? h.Entity.Id : 0;
 
-    /// <summary>An opening balance of 100 in the current reporting period, dated before it, in the given currency.</summary>
     private static async Task OpeningAsync(Harness h, AccountingDbContext db, Account account, EntryType type, long owner, Currency? currency = null)
     {
         currency ??= h.Currency;
@@ -38,7 +31,6 @@ public class TrialBalanceTests
         await db.SaveChangesAsync();
     }
 
-    /// <summary>A line item on a new account of the type.</summary>
     private static async Task<LineItem> LineAsync(Harness h, AccountingDbContext db, decimal amount, AccountType type = AccountType.OtherExpense) =>
         Harness.LineItem(await h.AccountAsync(type, context: db), amount);
 
@@ -202,7 +194,6 @@ public class TrialBalanceTests
         AssertContains(isAccounts, AccountType.OtherExpense, otherExpense);
     }
 
-    /// <summary>The account is in the group of its type, under the statement.</summary>
     private static void AssertContains(Dictionary<string, TrialBalanceGroup> groups, AccountType type, Account account)
     {
         Assert.True(groups.TryGetValue(FinancialStatement.Key(type), out var group), $"No {type} group");

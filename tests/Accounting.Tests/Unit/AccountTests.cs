@@ -9,13 +9,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Accounting.Tests.Unit;
 
-/// <summary>
-/// Port of upstream tests/Unit/AccountTest.php. The upstream random account type and digit are fixed here, and the
-/// upstream factories' currencies and reporting periods are created explicitly.
-/// </summary>
 public class AccountTests
 {
-    /// <summary>Another entity with a reporting currency, set up with nobody logged in.</summary>
     private static async Task<Entity> OtherEntityAsync(Harness h)
     {
         await using var anonymous = h.AnonymousDb();
@@ -31,7 +26,6 @@ public class AccountTests
         return other;
     }
 
-    /// <summary>An account of a type in a category, in the reporting currency.</summary>
     private static async Task<Account> AccountInCategoryAsync(Harness h, AccountType type, Category category)
     {
         var account = new Account
@@ -47,7 +41,6 @@ public class AccountTests
         return account;
     }
 
-    /// <summary>A category of an account type.</summary>
     private static async Task<Category> CategoryAsync(Harness h, AccountType type, string name)
     {
         var category = new Category { Name = name, CategoryType = type, EntityId = h.Entity.Id };
@@ -56,7 +49,6 @@ public class AccountTests
         return category;
     }
 
-    /// <summary>Balances of one entry type on an account, in the currency of the exchange rate.</summary>
     private static async Task BalancesAsync(AccountingDbContext db, Account account, ExchangeRate rate, ReportingPeriod period,
         EntryType type, decimal value, int count)
     {
@@ -77,7 +69,6 @@ public class AccountTests
         await db.SaveChangesAsync();
     }
 
-    /// <summary>A closing rate of a currency in the harness's reporting period.</summary>
     private static async Task ClosingRateAsync(Harness h, Currency currency, decimal rate)
     {
         var exchangeRate = await h.ExchangeRateAsync(rate, currency);
@@ -85,7 +76,6 @@ public class AccountTests
         await h.Db.SaveChangesAsync();
     }
 
-    /// <summary>A receipt of a currency at a rate, from a receivable, with its bank line in the same currency.</summary>
     private static async Task ReceiptAsync(Harness h, Account receivable, Currency currency, decimal rate)
     {
         var receipt = new ClientReceipt
@@ -101,7 +91,6 @@ public class AccountTests
         await h.Db.PostAsync(receipt);
     }
 
-    /// <summary>Asserts a balance map has exactly the given currencies, with their amounts.</summary>
     private static void AssertBalances(Dictionary<long, decimal> actual, params (long CurrencyId, decimal Amount)[] expected)
     {
         Assert.Equal(expected.Length, actual.Count);

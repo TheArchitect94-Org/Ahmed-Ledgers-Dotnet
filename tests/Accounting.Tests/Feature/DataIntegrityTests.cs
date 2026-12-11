@@ -8,10 +8,8 @@ using Accounting.Transactions;
 
 namespace Accounting.Tests.Feature;
 
-/// <summary>Port of upstream tests/Feature/DataIntegrityTest.php.</summary>
 public class DataIntegrityTests
 {
-    /// <summary>A receivable in a foreign currency with a balance of 10 at a rate of 110, as the upstream helper.</summary>
     private static async Task<Balance> ForeignBalanceAsync(Harness h)
     {
         var currency = await h.CurrencyAsync();
@@ -32,11 +30,9 @@ public class DataIntegrityTests
         return balance;
     }
 
-    /// <summary>Reloads a balance with its exchange rate, as the upstream <c>fresh()</c>.</summary>
     private static Task<Balance> FreshAsync(AccountingDbContext db, long id) =>
         db.Balances.AsNoTracking().Include(b => b.ExchangeRate).SingleAsync(b => b.Id == id);
 
-    /// <summary>Posts a client invoice and a client receipt for the given amounts, and returns them.</summary>
     private static async Task<(ClientInvoice Invoice, ClientReceipt Receipt)> InvoiceAndReceiptAsync(Harness h, decimal invoiced, decimal received)
     {
         var client = await h.AccountAsync(AccountType.Receivable);
@@ -62,7 +58,6 @@ public class DataIntegrityTests
         return (invoice, receipt);
     }
 
-    /// <summary>Saves a journal entry in a foreign currency, with no line items, as the upstream foreignJournal does.</summary>
     private static async Task<JournalEntry> ForeignJournalAsync(AccountingDbContext db, long entityId, Currency currency, Account account)
     {
         var rate = new ExchangeRate { CurrencyId = currency.Id, ValidFrom = DateTime.Now.AddDays(-1), Rate = 2m, EntityId = entityId };
@@ -165,8 +160,6 @@ public class DataIntegrityTests
     {
         await using var h = await Harness.CreateAsync();
 
-        // Another entity, with its own reporting currency, period and a foreign currency journal. It is set up with nobody
-        // logged in, as the upstream test logs in as the other user.
         await using var anonymous = h.AnonymousDb();
         var other = new Entity { Name = "Other entity" };
         anonymous.Entities.Add(other);

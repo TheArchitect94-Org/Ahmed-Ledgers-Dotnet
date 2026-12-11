@@ -7,13 +7,8 @@ using Accounting.Transactions;
 
 namespace Accounting.Tests.Feature;
 
-/// <summary>
-/// Port of upstream tests/Feature/ReportAccuracyTest.php. The upstream setUp adds a 2024 reporting period, which each test
-/// here adds through <see cref="CreateAsync"/>. The dates are the upstream dates.
-/// </summary>
 public class ReportAccuracyTests
 {
-    /// <summary>A harness with the 2024 reporting period the upstream setUp adds.</summary>
     private static async Task<Harness> CreateAsync()
     {
         var h = await Harness.CreateAsync();
@@ -22,7 +17,6 @@ public class ReportAccuracyTests
         return h;
     }
 
-    /// <summary>A new account of the type, in the reporting currency, optionally in a category.</summary>
     private static async Task<Account> AccountOfAsync(Harness h, AccountType type, long? categoryId = null)
     {
         var account = new Account
@@ -38,7 +32,6 @@ public class ReportAccuracyTests
         return account;
     }
 
-    /// <summary>A journal on the account of the given date and amount, with the other side on a new account of the line type.</summary>
     private static async Task PostJournalAsync(Harness h, Account account, DateTime date, decimal amount, AccountType lineType, bool credited = false)
     {
         var journal = new JournalEntry
@@ -52,7 +45,6 @@ public class ReportAccuracyTests
         await h.Db.PostAsync(journal);
     }
 
-    /// <summary>An invoice of 100 to the client, dated 10 March 2024, with its revenue on a new account.</summary>
     private static async Task<ClientInvoice> PostInvoiceAsync(Harness h, Account client)
     {
         var invoice = new ClientInvoice { AccountId = client.Id, TransactionDate = new DateTime(2024, 3, 10), Narration = "invoice" };
@@ -61,7 +53,6 @@ public class ReportAccuracyTests
         return invoice;
     }
 
-    /// <summary>Clears the invoice in full by a receipt of 100 dated 1 August 2024.</summary>
     private static async Task ClearInvoiceAsync(Harness h, Account client, ClientInvoice invoice)
     {
         var receipt = new ClientReceipt { AccountId = client.Id, TransactionDate = new DateTime(2024, 8, 1), Narration = "receipt" };
@@ -80,7 +71,6 @@ public class ReportAccuracyTests
         await h.Db.SaveChangesAsync();
     }
 
-    /// <summary>A loss in March 2024: revenue of 100 and 20, and an expense of 300 credited to the bank.</summary>
     private static async Task PostLossAsync(Harness h)
     {
         var bank = await AccountOfAsync(h, AccountType.Bank);

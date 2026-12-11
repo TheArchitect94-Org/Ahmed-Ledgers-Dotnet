@@ -9,15 +9,8 @@ using Accounting.Transactions;
 
 namespace Accounting.Tests.Feature;
 
-/// <summary>
-/// Port of upstream tests/Feature/FinancialYearTest.php: financial years that do not start in January, and the statements,
-/// balances and translations that depend on them. The entity is loaded through the test's context, so that its year start
-/// is the one the services read. The upstream in-memory ADJUSTING status is a detached copy of the period, so that the
-/// stored status is not changed.
-/// </summary>
 public class FinancialYearTests
 {
-    /// <summary>Makes the entity's financial year run from July to June, and returns the tracked entity.</summary>
     private static async Task<Entity> StartYearInJulyAsync(Harness h, AccountingDbContext db)
     {
         var entity = await db.RequireEntityAsync(h.Entity.Id);
@@ -28,7 +21,6 @@ public class FinancialYearTests
 
     private static async Task<Entity> EntityAsync(Harness h, AccountingDbContext db) => await db.RequireEntityAsync(h.Entity.Id);
 
-    /// <summary>A reporting period (financial year) of the entity, labelled by its calendar year.</summary>
     private static async Task<ReportingPeriod> PeriodAsync(Harness h, AccountingDbContext db, int year)
     {
         var period = new ReportingPeriod { CalendarYear = year, PeriodCount = 1, EntityId = h.Entity.Id };
@@ -37,7 +29,6 @@ public class FinancialYearTests
         return period;
     }
 
-    /// <summary>An opening balance of an account in a reporting period, dated as given, in the reporting currency.</summary>
     private static async Task OpeningBalanceAsync(Harness h, AccountingDbContext db, Account account, ReportingPeriod period, DateTime date,
         EntryType type, decimal amount)
     {
@@ -56,7 +47,6 @@ public class FinancialYearTests
         await db.SaveChangesAsync();
     }
 
-    /// <summary>A journal entry of one amount against the account, with its counter entry on an account of the given type.</summary>
     private static async Task PostJournalAsync(Harness h, AccountingDbContext db, Account account, DateTime date, decimal amount, bool credited,
         AccountType lineType = AccountType.Control)
     {
@@ -71,10 +61,6 @@ public class FinancialYearTests
         await db.PostAsync(journal);
     }
 
-    /// <summary>
-    /// Posts the cash flows shared by the cash flow tests: 1000 of opening cash, and two 300 sales. The second sale is in the
-    /// calendar year after the first, when a next period is given, and the cash carried into it is opened there.
-    /// </summary>
     private static async Task PostCashFlowsAsync(Harness h, AccountingDbContext db, ReportingPeriod period, DateTime openingDate,
         DateTime firstSale, DateTime secondSale, ReportingPeriod? nextPeriod = null)
     {
@@ -90,7 +76,6 @@ public class FinancialYearTests
         await PostJournalAsync(h, db, bank, secondSale, 300m, false, AccountType.OperatingRevenue);
     }
 
-    /// <summary>The cash flow figures of the shared cash flow tests.</summary>
     private static async Task AssertCashFlowsAsync(CashFlowStatement statement)
     {
         await statement.GetSectionsAsync();
@@ -102,7 +87,6 @@ public class FinancialYearTests
         Assert.Equal(1600m, statement.Results[Statements.CashbookBalance]);
     }
 
-    /// <summary>A closing rate of a currency in a period.</summary>
     private static async Task ClosingRateAsync(Harness h, AccountingDbContext db, ReportingPeriod period, Currency currency, decimal rate)
     {
         var exchangeRate = await h.ExchangeRateAsync(rate, currency, context: db);
@@ -110,10 +94,6 @@ public class FinancialYearTests
         await db.SaveChangesAsync();
     }
 
-    /// <summary>
-    /// A receipt of 100 of a foreign currency at 110 in a 2024 period, the upstream translateBalance set-up, prepared for
-    /// translation. The receivable is the first foreign account, so it is the first translation.
-    /// </summary>
     private static async Task<(Account Account, ReportingPeriod Period, Account Forex, List<JournalEntry> Translations)> TranslateBalanceAsync(
         Harness h, AccountingDbContext db)
     {
@@ -484,7 +464,6 @@ public class FinancialYearTests
         var db = h.Db;
         var (account, period, forex, translations) = await TranslateBalanceAsync(h, db);
 
-        // Raw update, as the upstream test does it: the pipeline is not involved
         await db.Unscoped<Transaction>()
             .Where(t => t.Id == translations[0].Id)
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.TransactionDate, new DateTime(2026, 10, 30, 10, 0, 0)));

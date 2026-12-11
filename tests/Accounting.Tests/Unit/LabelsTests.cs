@@ -5,7 +5,6 @@ using Accounting.Transactions;
 
 namespace Accounting.Tests.Unit;
 
-/// <summary>The toString labels of upstream's Assignment, ClosingRate, ClosingTransaction, ReportingPeriod and LineItem models.</summary>
 public class LabelsTests
 {
     private static readonly AccountingOptions Options = new();
@@ -85,7 +84,7 @@ public class LabelsTests
     }
 
     [Fact]
-    public void LineItemLabelWritesFractionsAsPhpDoes()
+    public void LineItemLabelWritesFractionsWithoutTrailingZeros()
     {
         var account = new Account { Name = "Sales", AccountType = AccountType.OperatingRevenue };
         var lineItem = new LineItem { Account = account, AccountId = 1, Amount = 6.1725m, Quantity = 1m };

@@ -7,18 +7,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Accounting.Tests.Unit;
 
-/// <summary>
-/// The ports of the upstream per-type tests: CashSaleTest, CreditNoteTest, DebitNoteTest, CashPurchaseTest,
-/// SupplierBillTest (the VAT-bearing types), and ClientReceiptTest, SupplierPaymentTest, ContraEntryTest (no VAT). Each
-/// type's create, post, line item account, main account and find tests are the same tests with that type's accounts and
-/// messages. ClientInvoiceTests covers the type IN.
-/// </summary>
 public class TransactionKindTests
 {
     private const string PurchasableMessage =
         "Operating Expense, Direct Expense, Overhead Expense, Other Expense, Non Current Asset, Current Asset, Inventory";
 
-    /// <summary>What a transaction type's tests use: its sides, accounts, messages and class.</summary>
     private sealed record Kind(
         string Prefix,
         bool Credited,

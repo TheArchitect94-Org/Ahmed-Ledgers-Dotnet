@@ -6,10 +6,6 @@ using Accounting.Services;
 
 namespace Accounting.Tests.Unit;
 
-/// <summary>
-/// Port of upstream tests/Unit/RecycledObjectTest.php. The recycled user is the harness user's id, and the upstream
-/// relationship assertions are checked through the ids and types the recycled object holds.
-/// </summary>
 public class RecycledObjectTests
 {
     [Fact]

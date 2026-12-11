@@ -6,10 +6,7 @@ using Accounting.Support;
 
 namespace Accounting.Reports;
 
-/// <summary>
-/// The income statement for a period: operating and non operating revenues and expenses, with gross profit, total
-/// revenue and net profit. This is upstream's <c>IncomeStatement</c>.
-/// </summary>
+/// <summary>The income statement for a period.</summary>
 public sealed class IncomeStatement : FinancialStatement
 {
     private static readonly string[] Sections =
@@ -20,10 +17,7 @@ public sealed class IncomeStatement : FinancialStatement
         Statements.NonOperatingExpenses,
     ];
 
-    /// <summary>
-    /// Creates the statement for a period. Without a start date, the period starts with the reporting period containing the
-    /// end date. Without an end date, the statement is for the current reporting period.
-    /// </summary>
+    /// <summary>Creates the statement for a period.</summary>
     public IncomeStatement(AccountingDbContext db, Entity entity, DateTime? startDate = null, DateTime? endDate = null)
         : base(db, entity)
     {
@@ -35,7 +29,7 @@ public sealed class IncomeStatement : FinancialStatement
 
     public DateTime EndDate { get; }
 
-    /// <summary>Movement of each account type in each revenue and expense section, keyed by section then account type.</summary>
+    /// <summary>Movement of each account type in each revenue and expense section.</summary>
     public Dictionary<string, Dictionary<string, decimal>> Balances { get; } = [];
 
     /// <summary>The accounts of each account type in each section, grouped by category.</summary>
@@ -47,10 +41,7 @@ public sealed class IncomeStatement : FinancialStatement
     /// <summary>Gross profit, total revenue and net profit.</summary>
     public Dictionary<string, decimal> Results { get; } = [];
 
-    /// <summary>
-    /// Loads the balances of the statement's sections, and works out its results. Each call starts from empty maps, so calling
-    /// it again gives the same figures. (upstream accumulates the totals on each call.)
-    /// </summary>
+    /// <summary>Loads the balances of the statement's sections, and works out its results.</summary>
     public async Task GetSectionsAsync(CancellationToken ct = default)
     {
         await LoadReportingPeriodAsync(EndDate, ct);
@@ -79,10 +70,6 @@ public sealed class IncomeStatement : FinancialStatement
         Results[Statements.NetProfit] = Results[Statements.TotalRevenue] - Totals[Statements.NonOperatingExpenses];
     }
 
-    /// <summary>
-    /// The income statement as text, laid out as upstream's <c>toString</c> prints it. Revenues are negated for display.
-    /// Lines end with "\n", not the platform's line ending (upstream prints PHP_EOL). Call <see cref="GetSectionsAsync"/> first.
-    /// </summary>
     public string ToText()
     {
         var printer = new StatementPrinter(Db.AccountingOptions);
@@ -110,10 +97,7 @@ public sealed class IncomeStatement : FinancialStatement
     /// <summary>The account types of the income statement: the account types of all its revenue and expense sections.</summary>
     public static IEnumerable<AccountType> AccountTypes(AccountingOptions options) => TypesOf(options, Sections);
 
-    /// <summary>
-    /// The results of a calendar month of an entity's ledgers, keyed by the section and result names. Revenues are shown
-    /// as positive numbers, and expenses as they are posted.
-    /// </summary>
+    /// <summary>The results of a calendar month of an entity's ledgers, keyed by the section and result names.</summary>
     public static async Task<Dictionary<string, decimal>> GetResultsAsync(AccountingDbContext db, Entity entity, int month, int year,
         CancellationToken ct = default)
     {
@@ -138,7 +122,6 @@ public sealed class IncomeStatement : FinancialStatement
         };
     }
 
-    /// <summary>The debits less the credits posted to the accounts of the given types in a date range, both days included.</summary>
     private static async Task<decimal> BalanceOfAsync(AccountingDbContext db, Entity entity, IEnumerable<AccountType> types,
         DateTime start, DateTime end, CancellationToken ct)
     {

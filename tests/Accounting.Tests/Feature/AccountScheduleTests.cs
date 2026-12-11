@@ -8,23 +8,14 @@ using Accounting.Transactions;
 
 namespace Accounting.Tests.Feature;
 
-/// <summary>
-/// Port of upstream tests/Feature/AccountScheduleTest.php. The upstream "date" attributes are not transaction dates (the
-/// upstream model ignores them), so the transactions here are dated now, as they are upstream. The upstream opening
-/// balances are dated <c>subYears(1.5)</c>, but the upstream ages (totals of 365 for one balance a year old) only add up if
-/// that is one year, so the balances here are dated a year back.
-/// </summary>
 public class AccountScheduleTests
 {
-    /// <summary>The days from a year back to now: 366 when the year back contains 29 February, otherwise 365.</summary>
-    /// <summary>Days in the year to now. One reading of the clock, so two calls cannot differ by a tick and truncate to one day less.</summary>
     private static int YearDays()
     {
         var now = DateTime.Now;
         return (int)(now - now.AddYears(-1)).TotalDays;
     }
 
-    /// <summary>An opening balance in the current reporting period, a year back, in a currency at a rate.</summary>
     private static async Task<Balance> OpeningAsync(Harness h, Account account, EntryType type, decimal value, Currency? currency = null,
         decimal rate = 1m)
     {
@@ -47,7 +38,6 @@ public class AccountScheduleTests
         return balance;
     }
 
-    /// <summary>A line item on a new account of the reporting currency of the type, with 16% VAT when asked.</summary>
     private static async Task<LineItem> LineAsync(Harness h, AccountType type, decimal amount, bool vat = false)
     {
         var line = Harness.LineItem(await h.AccountAsync(type), amount);
@@ -59,7 +49,6 @@ public class AccountScheduleTests
         return line;
     }
 
-    /// <summary>A transaction's clearance of a transaction or balance, dated now (the assignment date is set when saved).</summary>
     private static async Task AssignAsync(Harness h, Transaction by, long clearedId, string clearedType, decimal amount)
     {
         h.Db.Assignments.Add(new Assignment
@@ -73,7 +62,6 @@ public class AccountScheduleTests
         await h.Db.SaveChangesAsync();
     }
 
-    /// <summary>A transaction in a currency at a rate, with its line item.</summary>
     private static async Task PostInCurrencyAsync(Harness h, Transaction transaction, LineItem line, Currency currency, ExchangeRate rate)
     {
         transaction.TransactionDate = DateTime.Now;
@@ -270,7 +258,6 @@ public class AccountScheduleTests
         Assert.Equal(183m, inForeign.AverageAge);
     }
 
-    /// <summary>Checks a schedule line: its identity, type and amounts.</summary>
     private static void AssertLine(ScheduleLine line, long id, bool isBalance, string type, decimal originalAmount, decimal cleared,
         decimal uncleared)
     {

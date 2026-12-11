@@ -9,10 +9,8 @@ using Accounting.Transactions;
 
 namespace Accounting.Tests.Feature;
 
-/// <summary>Port of upstream tests/Feature/RemainingFixesTest.php.</summary>
 public class RemainingFixesTests
 {
-    /// <summary>An account in the reporting currency of the harness entity, in an optional category.</summary>
     private static async Task<Account> AccountAsync(Harness h, AccountType type, long? categoryId = null)
     {
         var account = new Account
@@ -28,7 +26,6 @@ public class RemainingFixesTests
         return account;
     }
 
-    /// <summary>A reporting period of the harness entity for a year.</summary>
     private static async Task<ReportingPeriod> PeriodAsync(Harness h, int year, int periodCount)
     {
         var period = new ReportingPeriod { CalendarYear = year, PeriodCount = periodCount, EntityId = h.Entity.Id };
@@ -37,7 +34,6 @@ public class RemainingFixesTests
         return period;
     }
 
-    /// <summary>A debit opening balance of 100 at a rate of 1, dated as given.</summary>
     private static async Task<Balance> BalanceAsync(Harness h, Account account, ReportingPeriod period, DateTime date)
     {
         var balance = new Balance
@@ -55,7 +51,6 @@ public class RemainingFixesTests
         return balance;
     }
 
-    /// <summary>Posts a client invoice of the amount, dated as given.</summary>
     private static async Task<ClientInvoice> InvoiceAsync(Harness h, Account client, DateTime date, decimal amount)
     {
         var invoice = new ClientInvoice
@@ -70,7 +65,6 @@ public class RemainingFixesTests
         return invoice;
     }
 
-    /// <summary>Posts a client receipt of the amount, dated as given.</summary>
     private static async Task<ClientReceipt> ReceiptAsync(Harness h, Account client, DateTime date, decimal amount)
     {
         var receipt = new ClientReceipt
@@ -85,7 +79,6 @@ public class RemainingFixesTests
         return receipt;
     }
 
-    /// <summary>Clears an amount of a transaction or balance with a receipt.</summary>
     private static async Task ClearAsync(Harness h, ClientReceipt receipt, long clearedId, string clearedType, decimal amount)
     {
         h.Db.Assignments.Add(new Assignment
@@ -136,8 +129,6 @@ public class RemainingFixesTests
         await using var h = await Harness.CreateAsync();
         var client = await AccountAsync(h, AccountType.Receivable);
 
-        // Each report constructs on its own. The PHP deprecation notices of the upstream test have no C# form: the
-        // constructors set every property they use, so the check is that each one constructs without throwing.
         _ = new AccountStatement(h.Db, client);
         _ = new AccountSchedule(h.Db, client);
         _ = new AgingSchedule(h.Db, h.Entity);

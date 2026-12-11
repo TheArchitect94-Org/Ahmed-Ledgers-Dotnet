@@ -7,16 +7,10 @@ using Accounting.Transactions;
 
 namespace Accounting.Tests.Feature;
 
-/// <summary>
-/// Port of upstream tests/Feature/CashflowStatementTest.php. The logged out variant saves through a context with no user, so
-/// the records must name their entity; the statement is given the entity explicitly.
-/// </summary>
 public class CashFlowStatementTests
 {
-    /// <summary>0 lets the context use the signed in user's entity; a logged out context must name it.</summary>
     private static long Owner(Harness h, bool loggedOut) => loggedOut ? h.Entity.Id : 0;
 
-    /// <summary>An opening balance in the current reporting period, dated before it, as the upstream Balance factory creates.</summary>
     private static async Task OpeningBalanceAsync(Harness h, AccountingDbContext db, Account account, EntryType type, decimal value, long owner)
     {
         var rate = await h.ExchangeRateAsync(1m, h.Currency, context: db);
@@ -36,7 +30,6 @@ public class CashFlowStatementTests
         await db.SaveChangesAsync();
     }
 
-    /// <summary>A line item on a new account of the type, with 16% VAT when asked.</summary>
     private static async Task<LineItem> LineAsync(Harness h, AccountingDbContext db, AccountType type, decimal amount, bool vat = false)
     {
         var line = Harness.LineItem(await h.AccountAsync(type, context: db), amount);
@@ -57,8 +50,6 @@ public class CashFlowStatementTests
         var db = loggedOut ? h.AnonymousDb() : h.Db;
         var owner = Owner(h, loggedOut);
 
-        // As the upstream test: the statement starts last month, or on the first of this month in January. The upstream
-        // constructor takes this date as the start, and the statement is built before anything is posted, as upstream does.
         var now = DateTime.Now;
         var endDate = now.Month > 1 ? now.AddMonths(-1).Date : new DateTime(now.Year, now.Month, 1);
         var statement = new CashFlowStatement(db, h.Entity, startDate: endDate);

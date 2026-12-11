@@ -6,10 +6,8 @@ using Accounting.Support;
 
 namespace Accounting.Tests.Unit;
 
-/// <summary>Port of upstream tests/Unit/CurrencyTest.php.</summary>
 public class CurrencyTests
 {
-    /// <summary>Another entity with a reporting currency, set up with nobody logged in.</summary>
     private static async Task<Entity> OtherEntityAsync(Harness h)
     {
         await using var anonymous = h.AnonymousDb();

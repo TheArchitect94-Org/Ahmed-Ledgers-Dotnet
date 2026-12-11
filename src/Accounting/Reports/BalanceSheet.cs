@@ -5,10 +5,7 @@ using Accounting.Support;
 
 namespace Accounting.Reports;
 
-/// <summary>
-/// The balance sheet as at a date: assets, liabilities, equity and reconciliation, with net assets and total equity. Net
-/// profit of the period is shown in equity. This is upstream's <c>BalanceSheet</c>.
-/// </summary>
+/// <summary>The balance sheet as at a date.</summary>
 public sealed class BalanceSheet : FinancialStatement
 {
     private static readonly string[] Sections =
@@ -19,7 +16,7 @@ public sealed class BalanceSheet : FinancialStatement
         Statements.Reconciliation,
     ];
 
-    /// <summary>Creates the balance sheet as at the end date. Without one, it is as at the end of the current reporting period.</summary>
+    /// <summary>Creates the balance sheet as at the end date.</summary>
     public BalanceSheet(AccountingDbContext db, Entity entity, DateTime? endDate = null) : base(db, entity)
     {
         EndDate = endDate ?? entity.PeriodEndFor(DateTime.Now);
@@ -42,10 +39,7 @@ public sealed class BalanceSheet : FinancialStatement
     /// <summary>Net assets and total equity.</summary>
     public Dictionary<string, decimal> Results { get; } = [];
 
-    /// <summary>
-    /// Loads the closing balances of the sections and works out the results. Each call starts from empty maps, so calling
-    /// it again gives the same figures.
-    /// </summary>
+    /// <summary>Loads the closing balances of the sections and works out the results.</summary>
     public async Task GetSectionsAsync(CancellationToken ct = default)
     {
         await LoadReportingPeriodAsync(EndDate, ct);
@@ -82,10 +76,6 @@ public sealed class BalanceSheet : FinancialStatement
         Results[Statements.TotalEquity] = (Totals[Statements.Equity] + netProfit) * -1;
     }
 
-    /// <summary>
-    /// The balance sheet as text, laid out as upstream's <c>toString</c> prints it. Liabilities and equity are negated for display.
-    /// Lines end with "\n", not the platform's line ending (upstream prints PHP_EOL). Call <see cref="GetSectionsAsync"/> first.
-    /// </summary>
     public string ToText()
     {
         var printer = new StatementPrinter(Db.AccountingOptions);
@@ -113,6 +103,6 @@ public sealed class BalanceSheet : FinancialStatement
     /// <summary>Writes the text of <see cref="ToText()"/> to the writer.</summary>
     public void ToText(TextWriter writer) => writer.Write(ToText());
 
-    /// <summary>The account types of the balance sheet: the account types of its assets, liabilities, equity and reconciliation.</summary>
+    /// <summary>The account types of the balance sheet.</summary>
     public static IEnumerable<AccountType> AccountTypes(AccountingOptions options) => TypesOf(options, Sections);
 }

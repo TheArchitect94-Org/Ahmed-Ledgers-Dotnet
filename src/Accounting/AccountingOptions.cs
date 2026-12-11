@@ -2,29 +2,22 @@ using System.Security.Cryptography;
 
 namespace Accounting;
 
-/// <summary>
-/// Configuration for the library. The defaults are those of upstream's <c>the upstream config file</c>.
-/// </summary>
+/// <summary>Configuration for the library.</summary>
 public sealed class AccountingOptions
 {
     /// <summary>Table name prefix (config: table_prefix).</summary>
     public string TablePrefix { get; set; } = "accounting_";
 
-    /// <summary>Decimal places of an exchange rate (config: forex_scale). Amounts always keep four.</summary>
+    /// <summary>Decimal places of an exchange rate (config: forex_scale).</summary>
     public int ForexScale { get; set; } = 4;
 
-    /// <summary>
-    /// Hash algorithm for ledger integrity hashes: MD5, SHA1, SHA256, SHA384, SHA512 or, where the platform supports them, SHA3_256, SHA3_384 and SHA3_512.
-    /// </summary>
+    /// <summary>Hash algorithm for ledger integrity hashes.</summary>
     public HashAlgorithmName HashingAlgorithm { get; set; } = HashAlgorithmName.SHA256;
 
-    /// <summary>
-    /// Seed for the first ledger hash in the chain. This is the .NET counterpart of Laravel's <c>APP_KEY</c>.
-    /// It must be set (and kept stable) before posting or verifying ledgers.
-    /// </summary>
+    /// <summary>Seed for the first ledger hash in the chain.</summary>
     public string? HashSeed { get; set; }
 
-    /// <summary>Account types whose accounts reject transactions and balances in another currency (config: single_currency).</summary>
+    /// <summary>Account types whose accounts reject transactions and balances in another currency.</summary>
     public List<AccountType> SingleCurrency { get; set; } = [AccountType.Bank];
 
     /// <summary>Default account code base per account type (config: account_codes).</summary>
@@ -88,7 +81,7 @@ public sealed class AccountingOptions
         [TransactionType.JN] = "Journal Entry",
     };
 
-    /// <summary>Labels of statement sections, headings and results, keyed by the <see cref="Statements"/> constants (config: statements).</summary>
+    /// <summary>Labels of statement sections, headings and results, keyed by the <see cref="Statements"/> constants.</summary>
     public Dictionary<string, string> StatementNames { get; set; } = new()
     {
         [Statements.IncomeStatement] = "Income Statement",
@@ -148,10 +141,7 @@ public sealed class AccountingOptions
         [PeriodStatus.Adjusting] = "Adjusting",
     };
 
-    /// <summary>
-    /// Account types that make up each section of each statement, keyed by section name (the section keys of config
-    /// such as <c>ASSETS</c>, <c>OPERATING_REVENUES</c> or <c>NET_CASH_FLOW</c>).
-    /// </summary>
+    /// <summary>Account types that make up each section of each statement, keyed by section name.</summary>
     public Dictionary<string, AccountType[]> StatementSections { get; set; } = new()
     {
         // Balance sheet
@@ -178,7 +168,7 @@ public sealed class AccountingOptions
         [Statements.NetCashFlow] = [AccountType.Bank],
     };
 
-    /// <summary>Aging schedule brackets in order. A null day limit is the open ended last bracket (config: aging_schedule_brackets).</summary>
+    /// <summary>Aging schedule brackets in order.</summary>
     public List<AgingBracket> AgingScheduleBrackets { get; set; } =
     [
         new("current", 30),
@@ -189,7 +179,7 @@ public sealed class AccountingOptions
         new("365+ (bad debts)", null),
     ];
 
-    /// <summary>Configured locales. The first is the default for new entities (config: locales).</summary>
+    /// <summary>Configured locales.</summary>
     public List<string> Locales { get; set; } = ["en_GB", "ar_BH"];
 
     /// <summary>Throws if the options cannot be used for posting or verifying ledgers.</summary>
@@ -198,7 +188,7 @@ public sealed class AccountingOptions
         if (string.IsNullOrEmpty(HashSeed))
         {
             throw new InvalidOperationException(
-                "AccountingOptions.HashSeed must be set before posting or verifying ledgers. It is the seed of the ledger hash chain, the equivalent of Laravel's APP_KEY, and it must stay the same once ledgers exist.");
+                "AccountingOptions.HashSeed must be set before posting or verifying ledgers. It is the seed of the ledger hash chain, the application's secret key for hashing, and it must stay the same once ledgers exist.");
         }
     }
 }

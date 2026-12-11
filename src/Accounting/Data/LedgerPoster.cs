@@ -9,16 +9,8 @@ using Accounting.Support;
 
 namespace Accounting.Data;
 
-/// <summary>
-/// Turns posted transactions into ledger rows, and adds the rows for forex differences. It also maintains and verifies the
-/// hash chain. This is the posting logic of upstream's <c>Ledger</c> model.
-/// </summary>
 internal static class LedgerPoster
 {
-    /// <summary>
-    /// Posts a saved transaction: replaces its ledger rows with new ones built from its line items, VAT and compound
-    /// entries, and hashes them. The caller must already have saved the transaction.
-    /// </summary>
     internal static async Task PostAsync(AccountingDbContext db, Transaction transaction, CancellationToken ct)
     {
         var entity = await db.RequireEntityAsync(transaction.EntityId, ct);
@@ -61,7 +53,6 @@ internal static class LedgerPoster
         }
     }
 
-    /// <summary>Adds the two ledger rows that realise an exchange rate difference on an assignment.</summary>
     internal static void AddForexRows(AccountingDbContext db, Assignment assignment, Transaction transaction, Entity entity, long reportingCurrencyId,
         decimal transactionRate, decimal clearedRate)
     {
@@ -134,7 +125,6 @@ internal static class LedgerPoster
             UpdatedAt = context.Now,
         };
 
-    /// <summary>Basic posting: the line item's net amount, then each of its VATs, as a debit and a credit pair.</summary>
     private static void PostBasic(PostingContext context, LineItem item, List<Ledger> rows)
     {
         var transaction = context.Transaction;
@@ -161,10 +151,6 @@ internal static class LedgerPoster
         }
     }
 
-    /// <summary>
-    /// Compound posting: two passes, one per side. Each pass allocates the amounts of its side against the amounts of the
-    /// other side, in order, and writes one row per allocation. This is makeCompountEntryLedgers of upstream.
-    /// </summary>
     private static void PostCompound(PostingContext context, (List<(long AccountId, decimal Amount)> Credit, List<(long AccountId, decimal Amount)> Debit) entries, List<Ledger> rows)
     {
         var credits = entries.Credit.ToList();
@@ -206,11 +192,6 @@ internal static class LedgerPoster
         }
     }
 
-    /// <summary>
-    /// The hash of a row, as upstream's <c>Ledger::hashed</c> computes it: the row's fields joined with no separator, in
-    /// order, then the previous hash. The previous row is the one with id minus one, found by <see cref="PreviousAsync"/>;
-    /// without it the seed is used. The payload is the UTF-8 bytes of its Latin-1 reading, as upstream's utf8_encode gives.
-    /// </summary>
     internal static string ComputeHash(AccountingOptions options, Ledger row, bool hasPrevious, string? previousHash)
     {
         var payload = HashPayload(options, row, hasPrevious, previousHash);
@@ -218,10 +199,6 @@ internal static class LedgerPoster
         return Convert.ToHexString(CryptographicOperations.HashData(options.HashingAlgorithm, bytes)).ToLowerInvariant();
     }
 
-    /// <summary>
-    /// The payload that <see cref="ComputeHash"/> hashes, as a string. Its UTF-8 bytes are the hashed bytes. It is upstream's
-    /// <c>Ledger::hashed</c> result after <c>utf8_encode</c>, which for the ASCII fields here is the same text.
-    /// </summary>
     internal static string HashPayload(AccountingOptions options, Ledger row, bool hasPrevious, string? previousHash)
     {
         options.EnsureHashingConfigured();
@@ -242,11 +219,6 @@ internal static class LedgerPoster
         return Encoding.Latin1.GetString(Encoding.UTF8.GetBytes(payload));
     }
 
-    /// <summary>
-    /// The row with id minus one, read through the context's default filters (soft delete and entity scope), as upstream's
-    /// <c>Ledger::find(id - 1)</c>. Returns whether such a row is visible, and its hash. A row of the same batch that is
-    /// not saved yet is taken from <paramref name="batch"/>.
-    /// </summary>
     internal static async Task<(bool Found, string? Hash)> PreviousAsync(AccountingDbContext db, long id, Dictionary<long, Ledger> batch, CancellationToken ct)
     {
         var previousId = id - 1;
@@ -262,10 +234,6 @@ internal static class LedgerPoster
         return (stored is not null, stored?.Hash);
     }
 
-    /// <summary>
-    /// Hashes the rows added since the last save. Rows are hashed in id order, so each row's previous row is hashed first.
-    /// Called by the context after the rows have ids.
-    /// </summary>
     internal static async Task HashPendingAsync(AccountingDbContext db, CancellationToken ct)
     {
         if (db.PendingLedgerHashes.Count == 0)
@@ -290,10 +258,6 @@ internal static class LedgerPoster
         }
     }
 
-    /// <summary>
-    /// Whether every live ledger row of the transaction still matches its stored hash, recomputed from the row and its
-    /// predecessor. A row that was changed, or a predecessor that was deleted, makes the check fail.
-    /// </summary>
     internal static async Task<bool> HasIntegrityAsync(AccountingDbContext db, long transactionId, CancellationToken ct)
     {
         db.AccountingOptions.EnsureHashingConfigured();

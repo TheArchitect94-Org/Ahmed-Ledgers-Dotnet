@@ -6,13 +6,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Accounting.Tests.Feature;
 
-/// <summary>
-/// The included migration, applied to a fresh SQLite database. Its tables and columns must be the model's, so the migration
-/// and <see cref="AccountingDbContext"/> cannot drift apart.
-/// </summary>
 public class MigrationTests
 {
-    /// <summary>A fresh in-memory SQLite database with the migrations applied, and the connection that keeps it alive.</summary>
     private static async Task<(SqliteConnection Keeper, AccountingDbContext Db)> MigrateFreshDatabaseAsync()
     {
         var connection = $"Data Source=migrate-{Guid.NewGuid():N};Mode=Memory;Cache=Shared";

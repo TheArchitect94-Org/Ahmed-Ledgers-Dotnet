@@ -7,7 +7,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Accounting.Tests.Unit;
 
-/// <summary>Port of upstream tests/Unit/JournalEntryTest.php.</summary>
 public class JournalEntryTests
 {
     [Fact]

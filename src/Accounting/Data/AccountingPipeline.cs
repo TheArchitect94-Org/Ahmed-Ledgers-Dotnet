@@ -8,16 +8,10 @@ using Accounting.Transactions;
 
 namespace Accounting.Data;
 
-/// <summary>
-/// The save pipeline. Before a save it processes every pending change, in dependency order, the way upstream's
-/// model <c>save()</c> and <c>delete()</c> methods do: defaults, validation, numbering, staged line items and
-/// assignments, balance conversion, soft deletes and recycling. A change it adds (a default rate, a line item, a
-/// forex row) is processed in the same pass.
-/// </summary>
+/// <summary>The save pipeline.</summary>
 public static class AccountingPipeline
 {    private static readonly TransactionType[] BalanceTypes = [TransactionType.IN, TransactionType.BL, TransactionType.JN];
 
-    /// <summary>Processes all pending changes of the context, including those that processing adds.</summary>
     internal static async Task PrepareAsync(AccountingDbContext db, CancellationToken ct)
     {
         var handled = new HashSet<object>(ReferenceEqualityComparer.Instance);
@@ -49,7 +43,6 @@ public static class AccountingPipeline
         }
     }
 
-    /// <summary>Dependencies come before the records that use them: entities, then accounts, then transactions and their lines.</summary>
     private static int Rank(object entity) => entity switch
     {
         Entity => 0,
@@ -138,10 +131,6 @@ public static class AccountingPipeline
 
     // ---- Soft deletes and recycling -------------------------------------------------------------
 
-    /// <summary>
-    /// Runs the checks of a delete and turns it into a soft delete. A soft delete of a recyclable record records a
-    /// <see cref="RecycledObject"/>, unless the record was destroyed (force deleted). Returns false for hard deletes.
-    /// </summary>
     private static async Task<bool> HandleDeleteAsync(AccountingDbContext db, EntityEntry entry, DateTime now, CancellationToken ct)
     {
         if (entry.Entity is not SoftDeletableModel softDeletable)
@@ -193,7 +182,6 @@ public static class AccountingPipeline
         return true;
     }
 
-    /// <summary>Transactions that clear others, or are posted, cannot be deleted. Their clearances are removed.</summary>
     private static async Task CheckTransactionDeleteAsync(AccountingDbContext db, Transaction transaction, DateTime now, CancellationToken ct)
     {
         if (await db.Assignments.AnyAsync(a => a.TransactionId == transaction.Id, ct))
@@ -211,7 +199,6 @@ public static class AccountingPipeline
             .ExecuteUpdateAsync(s => s.SetProperty(a => a.DeletedAt, now), ct);
     }
 
-    /// <summary>Records that are not recycled: ledger rows and assignments are soft deleted without a recycle record.</summary>
     private static bool IsRecyclable(object entity) => entity is not (Ledger or Assignment or AppliedVat or RecycledObject);
 
     // ---- Entities, currencies, accounts ----------------------------------------------------------
@@ -248,7 +235,6 @@ public static class AccountingPipeline
             && entry.OriginalValues.GetValue<AccountType>(nameof(Account.AccountType)) != account.AccountType;
         if (account.Code == 0 || typeChanged)
         {
-            // The count includes soft deleted accounts and, for a type change, the account itself, as upstream does.
             var count = await db.Accounts.IgnoreQueryFilters()
                 .CountAsync(a => a.EntityId == account.EntityId && a.AccountType == account.AccountType, ct);
             var baseCode = options.AccountCodes.GetValueOrDefault(account.AccountType);
@@ -324,14 +310,9 @@ public static class AccountingPipeline
         await SyncVatsAsync(db, lineItem, ct);
     }
 
-    /// <summary>Whether any value other than the timestamps changed.</summary>
     private static bool HasChangedValues(EntityEntry entry) =>
         entry.Properties.Any(p => p.IsModified && p.Metadata.Name is not ("UpdatedAt" or "CreatedAt"));
 
-    /// <summary>
-    /// Makes the line's applied VATs match its VATs (its applied VATs, less staged removals, plus staged additions), with
-    /// their amounts computed from the line's amount, quantity and rules. Consumes the staged changes.
-    /// </summary>
     internal static async Task SyncVatsAsync(AccountingDbContext db, LineItem lineItem, CancellationToken ct)
     {
         if (lineItem.Id != 0 && db.Entry(lineItem).State != EntityState.Detached
@@ -389,7 +370,6 @@ public static class AccountingPipeline
         var options = db.AccountingOptions;
         var entity = await db.RequireEntityAsync(transaction.EntityId, ct);
 
-        // Main account. The subtype's rule runs first, as in upstream; a missing account fails it.
         var account = transaction.AccountId == 0
             ? null
             : transaction.Account is { } loadedAccount && loadedAccount.Id == transaction.AccountId
@@ -459,10 +439,6 @@ public static class AccountingPipeline
         await FlushLineItemsAsync(db, transaction, ct);
     }
 
-    /// <summary>
-    /// The next transaction number of a type on a date, as upstream's <c>Transaction::transactionNo</c> gives it. The period
-    /// and entity are those of the date. The entity defaults to the context's entity.
-    /// </summary>
     public static async Task<string> TransactionNumberAsync(AccountingDbContext db, TransactionType type, DateTime date,
         Entity? entity = null, CancellationToken ct = default)
     {
@@ -471,10 +447,6 @@ public static class AccountingPipeline
         return await NextTransactionNumberAsync(db, type, date, period, owner, ct);
     }
 
-    /// <summary>
-    /// The next transaction number of the type in the period: the type code, the two digit period count, a slash and a
-    /// four digit sequence. The sequence counts soft deleted transactions too, as upstream does.
-    /// </summary>
     internal static async Task<string> NextTransactionNumberAsync(AccountingDbContext db, TransactionType type, DateTime date,
         ReportingPeriod period, Entity entity, CancellationToken ct)
     {
@@ -490,7 +462,6 @@ public static class AccountingPipeline
         return $"{code}{period.PeriodCount:00}/{count + 1:0000}";
     }
 
-    /// <summary>Validates the staged line items, then moves them onto the transaction to be saved.</summary>
     private static async Task FlushLineItemsAsync(AccountingDbContext db, Transaction transaction, CancellationToken ct)
     {
         if (transaction.StagedLineItems.Count == 0)

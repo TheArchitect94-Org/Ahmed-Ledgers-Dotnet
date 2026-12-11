@@ -5,10 +5,6 @@ using Accounting.Transactions;
 
 namespace Accounting.Support;
 
-/// <summary>
-/// The human-readable names of records, as upstream's <c>toString</c> methods give them: an account is named by its
-/// type and name when a type is asked for, and a balance by its account and year.
-/// </summary>
 public static class Labels
 {
     /// <summary>The name of an account type (for example <c>Operating Revenue</c>).</summary>
@@ -55,10 +51,7 @@ public static class Labels
     public static string Account(AccountingOptions options, Account account, bool withType = false) =>
         withType ? $"{AccountType(options, account.AccountType)}: {account.Name}" : account.Name;
 
-    /// <summary>
-    /// A balance's description: its account and the year of its reporting period. With <paramref name="withType"/> it
-    /// starts with the balance type, as in <c>Debit Balance: Name for year 2026</c>.
-    /// </summary>
+    /// <summary>A balance's description: its account and the year of its reporting period.</summary>
     public static string Balance(AccountingOptions options, Account account, int calendarYear, EntryType balanceType, bool withType = false)
     {
         var description = $"{Account(options, account)} for year {calendarYear}";
@@ -86,10 +79,7 @@ public static class Labels
         return withType ? $"Currency: {label}" : label;
     }
 
-    /// <summary>
-    /// An exchange rate's description: its rate to two decimals, the currency it is for, and the date it is valid from. With
-    /// <paramref name="withType"/> it starts with <c>ExchangeRate: </c>.
-    /// </summary>
+    /// <summary>An exchange rate's description.</summary>
     public static string ExchangeRate(ExchangeRate rate, Currency currency, bool withType = false)
     {
         var label = $"{rate.Rate.ToString("N2", CultureInfo.InvariantCulture)} for {Currency(currency)} from {rate.ValidFrom:yyyy-MM-dd}";
@@ -103,43 +93,28 @@ public static class Labels
         return withType ? $"Vat: {label}" : label;
     }
 
-    /// <summary>
-    /// A transaction's description: its number and amount, as <c>IN01/0001 for 100.00</c>. With <paramref name="withType"/> it
-    /// starts with the transaction type, as <c>Client Invoice: IN01/0001 for 100.00</c>.
-    /// </summary>
+    /// <summary>A transaction's description: its number and amount, as <c>IN01/0001 for 100.00</c>.</summary>
     public static string Transaction(AccountingOptions options, Transaction transaction, decimal amount, bool withType = false)
     {
         var description = $"{transaction.TransactionNo} for {amount.ToString("N2", CultureInfo.InvariantCulture)}";
         return withType ? $"{TransactionType(options, transaction.TransactionType)}: {description}" : description;
     }
 
-    /// <summary>
-    /// A line item's description: its account and net amount (amount times quantity), as <c>Account for 50</c>. The amount
-    /// is written as PHP writes a float. With <paramref name="withType"/> it starts with <c>LineItem: </c>. The account of the
-    /// line must be loaded.
-    /// </summary>
+    /// <summary>A line item's description.</summary>
     public static string LineItem(AccountingOptions options, LineItem lineItem, bool withType = false)
     {
         var label = $"{Account(options, lineItem.Account!)} for {PhpFormat.Float(PhpFormat.ToDouble(lineItem.NetAmount))}";
         return withType ? $"LineItem: {label}" : label;
     }
 
-    /// <summary>
-    /// An assignment's description: the number of the transaction it assigns and the assignment date, as
-    /// <c>Assigning IN01/0001 on 2026-12-08 00:00:00</c>. With <paramref name="withType"/> it starts with <c>Assignment: </c>.
-    /// The transaction must be loaded.
-    /// </summary>
+    /// <summary>An assignment's description.</summary>
     public static string Assignment(Assignment assignment, bool withType = false)
     {
         var label = $"Assigning {assignment.Transaction!.TransactionNo} on {ModelConfiguration.FormatTimestamp(assignment.AssignmentDate)}";
         return withType ? $"Assignment: {label}" : label;
     }
 
-    /// <summary>
-    /// A closing rate's description: the calendar year of its reporting period, the currency code and the rate, as
-    /// <c>2026 USD at 1.5</c>. The rate is written as PHP writes a float. With <paramref name="withType"/> it starts with
-    /// <c>ClosingRate: </c>. The reporting period, exchange rate and its currency must be loaded.
-    /// </summary>
+    /// <summary>A closing rate's description.</summary>
     public static string ClosingRate(ClosingRate closingRate, bool withType = false)
     {
         var rate = closingRate.ExchangeRate!;
@@ -147,12 +122,7 @@ public static class Labels
         return withType ? $"ClosingRate: {label}" : label;
     }
 
-    /// <summary>
-    /// A closing transaction's description: the calendar year, then the forex translation transaction's description, as
-    /// <c>2026 Forex Translation Transaction IN01/0001 for 100.00</c>. The amount is the transaction's amount, which the
-    /// caller reads with <c>GetAmountAsync</c>. With <paramref name="withType"/> it starts with <c>ClosingTransaction: </c>.
-    /// The reporting period and transaction must be loaded.
-    /// </summary>
+    /// <summary>A closing transaction's description.</summary>
     public static string ClosingTransaction(AccountingOptions options, ClosingTransaction closingTransaction, decimal transactionAmount, bool withType = false)
     {
         var label = $"{closingTransaction.ReportingPeriod!.CalendarYear} Forex Translation Transaction "
@@ -160,7 +130,7 @@ public static class Labels
         return withType ? $"ClosingTransaction: {label}" : label;
     }
 
-    /// <summary>The calendar year of a reporting period, or <c>ReportingPeriod: 2026</c> when <paramref name="withType"/> is set.</summary>
+    /// <summary>The calendar year of a reporting period.</summary>
     public static string ReportingPeriod(ReportingPeriod period, bool withType = false)
     {
         var label = period.CalendarYear.ToString(CultureInfo.InvariantCulture);

@@ -7,13 +7,8 @@ using Accounting.Transactions;
 
 namespace Accounting.Tests.Feature;
 
-/// <summary>
-/// Port of upstream tests/Feature/BalanceSheetTest.php. The logged out variant saves through a context with no user, so the
-/// records must name their entity; the report itself is given the entity explicitly.
-/// </summary>
 public class BalanceSheetTests
 {
-    /// <summary>An opening balance in the current reporting period, dated before it, as the upstream Balance factory creates.</summary>
     private static async Task OpeningBalanceAsync(Harness h, AccountingDbContext db, Account account, EntryType type, decimal value, bool loggedOut)
     {
         var rate = await h.ExchangeRateAsync(1m, h.Currency, context: db);

@@ -5,7 +5,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Accounting.Tests.Unit;
 
-/// <summary>The service registration of the library: <see cref="ServiceCollectionExtensions.AddAccounting(IServiceCollection, Action{AccountingOptions}?)"/> and its configuration overload.</summary>
 public class ServiceCollectionTests
 {
     [Fact]

@@ -8,10 +8,8 @@ using Accounting.Support;
 
 namespace Accounting.Tests.Unit;
 
-/// <summary>Port of upstream tests/Unit/VatTest.php.</summary>
 public class VatTests
 {
-    /// <summary>Another entity with a reporting currency, set up with nobody logged in.</summary>
     private static async Task<Entity> OtherEntityAsync(Harness h)
     {
         await using var anonymous = h.AnonymousDb();
@@ -27,7 +25,6 @@ public class VatTests
         return other;
     }
 
-    /// <summary>A VAT code of 10% with a control account, in the context given.</summary>
     private static async Task<Vat> VatAsync(Harness h, AccountingDbContext db, long entityId)
     {
         var control = new Account

@@ -10,17 +10,14 @@ public abstract class AccountingModel
     public DateTime UpdatedAt { get; set; }
 }
 
-/// <summary>
-/// A record that can be soft deleted (<see cref="DeletedAt"/>) and recycled. A destroyed record (<see cref="DestroyedAt"/>)
-/// was force deleted and cannot be restored.
-/// </summary>
+/// <summary>A record that can be soft deleted (<see cref="DeletedAt"/>) and recycled.</summary>
 public abstract class SoftDeletableModel : AccountingModel
 {
     public DateTime? DeletedAt { get; set; }
     public DateTime? DestroyedAt { get; set; }
 }
 
-/// <summary>A record that belongs to one entity. Queries are filtered to the current entity by <see cref="Data.AccountingDbContext"/>.</summary>
+/// <summary>A record that belongs to one entity.</summary>
 public abstract class SegregatedModel : SoftDeletableModel, ISegregatable
 {
     public long EntityId { get; set; }

@@ -5,20 +5,14 @@ using Accounting.Support;
 
 namespace Accounting.Services;
 
-/// <summary>
-/// The amounts of transactions, balances and clearances. These are the database-backed equivalents of Transaction's
-/// <c>amount</c>, <c>balance</c>, <c>cleared_amount</c> and Assignment's clearance queries.
-/// </summary>
+/// <summary>The amounts of transactions, balances and clearances.</summary>
 public static class TransactionMath
 {
     /// <summary>Whether the transaction has live ledger rows, that is, whether it is posted.</summary>
     public static Task<bool> IsPostedAsync(this AccountingDbContext db, long transactionId, CancellationToken ct = default) =>
         db.Ledgers.AnyAsync(l => l.TransactionId == transactionId, ct);
 
-    /// <summary>
-    /// The transaction amount in its own currency. A posted transaction reports the amount on its main side. An unposted one
-    /// computes it from its line items, adding VAT that is not included in the line amount.
-    /// </summary>
+    /// <summary>The transaction amount in its own currency.</summary>
     public static async Task<decimal> GetAmountAsync(this AccountingDbContext db, Transaction transaction, CancellationToken ct = default)
     {
         if (transaction.Id != 0 && await db.IsPostedAsync(transaction.Id, ct))
@@ -62,7 +56,7 @@ public static class TransactionMath
         return amount - assigned;
     }
 
-    /// <summary>The amount cleared against a transaction or balance (the sum of assignments that clear it), optionally as at a date.</summary>
+    /// <summary>The amount cleared against a transaction or balance (the sum of assignments that clear it).</summary>
     public static async Task<decimal> GetClearedAmountAsync(this AccountingDbContext db, string clearedType, long clearedId,
         DateTime? asAt = null, CancellationToken ct = default)
     {
@@ -76,10 +70,7 @@ public static class TransactionMath
         return await query.SumAsync(a => (decimal?)a.Amount, ct) ?? 0m;
     }
 
-    /// <summary>
-    /// The VAT of a transaction: the total of its line items' VAT, and the total for each VAT code (keyed by the code, with
-    /// <c>total</c> for the sum of all of them). This is upstream's <c>vat</c> attribute.
-    /// </summary>
+    /// <summary>The VAT of a transaction.</summary>
     public static async Task<Dictionary<string, decimal>> GetVatAsync(this AccountingDbContext db, Transaction transaction, CancellationToken ct = default)
     {
         var lineItemIds = await db.LineItems.Where(l => l.TransactionId == transaction.Id).Select(l => l.Id).ToListAsync(ct);
@@ -98,10 +89,7 @@ public static class TransactionMath
         return vats;
     }
 
-    /// <summary>
-    /// Whether a transaction can be assigned: its type is one that assigns, and no transaction has been cleared by it. This is
-    /// upstream's <c>assignable</c> predicate.
-    /// </summary>
+    /// <summary>Whether a transaction can be assigned.</summary>
     public static async Task<bool> IsAssignableAsync(this AccountingDbContext db, Transaction transaction, CancellationToken ct = default)
     {
         if (!Assignment.Assignables.Contains(transaction.TransactionType))
@@ -112,10 +100,7 @@ public static class TransactionMath
         return !await db.Assignments.AnyAsync(a => a.ClearedId == transaction.Id && a.ClearedType == ClearableType.Transaction, ct);
     }
 
-    /// <summary>
-    /// Whether a transaction can be cleared: its type is one that clears, and it has not assigned anything. This is
-    /// upstream's <c>clearable</c> predicate.
-    /// </summary>
+    /// <summary>Whether a transaction can be cleared: its type is one that clears, and it has not assigned anything.</summary>
     public static async Task<bool> IsClearableAsync(this AccountingDbContext db, Transaction transaction, CancellationToken ct = default)
     {
         if (!Assignment.Clearables.Contains(transaction.TransactionType))
@@ -126,10 +111,7 @@ public static class TransactionMath
         return !await db.Assignments.AnyAsync(a => a.TransactionId == transaction.Id, ct);
     }
 
-    /// <summary>
-    /// The record an attachment names (its type is the full name of its class, and its id is the record's). Null when the
-    /// transaction has no attachment. This is upstream's <c>attachment</c> relation.
-    /// </summary>
+    /// <summary>The record an attachment names (its type is the full name of its class, and its id is the record's).</summary>
     public static async Task<object?> GetAttachmentAsync(this AccountingDbContext db, Transaction transaction, CancellationToken ct = default)
     {
         if (transaction.AttachmentType is null || transaction.AttachmentId is not { } id)

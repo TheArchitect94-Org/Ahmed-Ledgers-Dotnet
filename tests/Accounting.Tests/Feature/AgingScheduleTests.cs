@@ -7,13 +7,8 @@ using Accounting.Transactions;
 
 namespace Accounting.Tests.Feature;
 
-/// <summary>
-/// Port of upstream tests/Feature/AgingScheduleTest.php. These transactions set their dates (upstream uses
-/// <c>transaction_date</c> here, which is honoured), and the schedule is as at the end of this year, as upstream.
-/// </summary>
 public class AgingScheduleTests
 {
-    /// <summary>An opening balance in the current reporting period, a year back, as the upstream Balance factory creates.</summary>
     private static async Task OpeningAsync(Harness h, Account account, decimal value)
     {
         var rate = await h.ExchangeRateAsync(1m, h.Currency);
@@ -32,7 +27,6 @@ public class AgingScheduleTests
         await h.Db.SaveChangesAsync();
     }
 
-    /// <summary>A transaction on the account, with one line of the amount on a new operating revenue account.</summary>
     private static async Task<T> PostAsync<T>(Harness h, T transaction, DateTime date, decimal amount) where T : Transaction
     {
         transaction.TransactionDate = date;

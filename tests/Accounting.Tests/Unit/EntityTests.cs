@@ -8,11 +8,6 @@ using Accounting.Support;
 
 namespace Accounting.Tests.Unit;
 
-/// <summary>
-/// Port of upstream tests/Unit/EntityTest.php. The upstream "daughters" and "currencies" relationships are queries here,
-/// since the entity has no collections of them. A missing entity is raised before the database is reached, so the upstream
-/// QueryException on <c>entity_id</c> is a <see cref="MissingEntity"/>.
-/// </summary>
 public class EntityTests
 {
     [Fact]
@@ -27,7 +22,6 @@ public class EntityTests
         db.Entities.Add(entity);
         await db.SaveChangesAsync();
 
-        // The reporting currency is set explicitly, as the upstream test does
         var currency = new Currency { Name = "Test Currency", CurrencyCode = "TST", EntityId = entity.Id };
         db.Currencies.Add(currency);
         await db.SaveChangesAsync();

@@ -4,10 +4,6 @@ using Accounting.Reports;
 
 namespace Accounting.Tests.Feature;
 
-/// <summary>
-/// A statement needs the reporting period of its end date. The reference library finds it when the statement is created; here
-/// the database is first read when the sections are loaded, so that is where a missing period is reported.
-/// </summary>
 public class StatementPeriodTests
 {
     private static DateTime YearWithoutAPeriod => new(DateTime.Now.Year - 10, 6, 30);
