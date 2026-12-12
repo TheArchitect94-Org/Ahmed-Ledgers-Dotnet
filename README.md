@@ -185,6 +185,7 @@ other value exits with code 2. `--table-prefix` names the prefix of the library'
 - **The user is explicit.** It comes from `IAccountingUserContext`, and reports take the entity as an argument.
 - **Async throughout**, and `decimal` amounts.
 - **Statements are idempotent.** `GetSectionsAsync` starts from empty maps, so calling it twice gives the same figures.
+- **Report results are records.** `GetSectionsAsync` and `GetEntriesAsync` return a record built once from the report's maps at the end of the call. The report's maps and properties keep the values of the last call.
 - **Lines take their entry's entity** when they are not given one.
 - **Line checks.** `AddLineAsync` runs the line checks at the call. The synchronous `AddLine` only stages the line, and the same checks run on save.
 - **Report text uses `\n` line endings.**
