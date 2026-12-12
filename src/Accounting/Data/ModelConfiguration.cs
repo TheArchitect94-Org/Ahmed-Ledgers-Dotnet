@@ -31,6 +31,8 @@ public static class ModelConfiguration
         modelBuilder.Entity<PeriodRate>().ToTable(prefix + "period_rates");
         modelBuilder.Entity<Translation>().ToTable(prefix + "translations");
         modelBuilder.Entity<Tombstone>().ToTable(prefix + "tombstones");
+        modelBuilder.Entity<SourceDocument>().ToTable(prefix + "source_documents");
+        modelBuilder.Entity<EntryDocument>().ToTable(prefix + "entry_documents");
 
         // One table for every entry kind, discriminated by the kind code.
         var entries = modelBuilder.Entity<Entry>();
@@ -54,6 +56,9 @@ public static class ModelConfiguration
         modelBuilder.Entity<Currency>().HasOne(c => c.Entity).WithMany().HasForeignKey(c => c.EntityId);
         modelBuilder.Entity<CostCentre>().HasOne(c => c.ParentCostCentre).WithMany(c => c.ChildCostCentres).HasForeignKey(c => c.ParentCostCentreId).IsRequired(false);
         modelBuilder.Entity<Account>().HasOne(a => a.ParentAccount).WithMany(a => a.ChildAccounts).HasForeignKey(a => a.ParentAccountId).IsRequired(false);
+        modelBuilder.Entity<EntryDocument>().HasOne(d => d.Entry).WithMany(e => e.Documents).HasForeignKey(d => d.EntryId);
+        modelBuilder.Entity<EntryDocument>().HasOne(d => d.SourceDocument).WithMany().HasForeignKey(d => d.SourceDocumentId);
+        modelBuilder.Entity<SourceDocument>().Property(d => d.Location).HasMaxLength(SourceDocument.MaxLocationLength);
 
         RestrictDeletes(modelBuilder);
         AddIndexes(modelBuilder);
@@ -103,6 +108,10 @@ public static class ModelConfiguration
                 {
                     property.SetValueConverter(new EntryKindConverter());
                 }
+                else if (clrType == typeof(DocumentKind))
+                {
+                    property.SetValueConverter(new EnumNameConverter<DocumentKind>(ToUpperSnake));
+                }
             }
         }
 
@@ -128,6 +137,8 @@ public static class ModelConfiguration
         modelBuilder.Entity<Entry>().HasIndex(t => new { t.EntityId, t.EntryDate });
         modelBuilder.Entity<EntryLine>().HasIndex(l => l.EntryId);
         modelBuilder.Entity<Period>().HasIndex(p => new { p.EntityId, p.CalendarYear });
+        // A removed link is soft deleted, so the index only covers live links and a document can be linked again.
+        modelBuilder.Entity<EntryDocument>().HasIndex(d => new { d.EntryId, d.SourceDocumentId }).IsUnique().HasFilter("deleted_at IS NULL");
     }
 
     public static string ToSnakeCase(string name)

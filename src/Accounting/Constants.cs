@@ -86,6 +86,17 @@ public enum PeriodStatus
     Adjusting,
 }
 
+/// <summary>Kinds of source document that support entries.</summary>
+public enum DocumentKind
+{
+    Invoice = 1,
+    Receipt,
+    Statement,
+    Contract,
+    Voucher,
+    Other,
+}
+
 /// <summary>Kinds of record that can be cleared by a settlement.</summary>
 public static class SettlementTarget
 {

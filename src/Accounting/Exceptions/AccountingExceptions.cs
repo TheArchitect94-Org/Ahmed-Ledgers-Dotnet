@@ -206,3 +206,23 @@ public sealed class InvalidParentCostCentre(string reason, string? message = nul
 /// <summary>A cost centre that has child cost centres cannot be deleted.</summary>
 public sealed class HangingChildCostCentres(string? message = null) : AccountingException(
     "Cost Centre cannot be deleted because it has child Cost Centres", message);
+
+/// <summary>A source document cannot be used: it is in another entity, deleted, or has a field that is not valid.</summary>
+public sealed class InvalidSourceDocument(string reason, string? message = null) : AccountingException(
+    "Source Document " + reason, message);
+
+/// <summary>A content hash is set but is not 64 hexadecimal characters (a SHA-256 digest).</summary>
+public sealed class InvalidContentHash(string? message = null) : AccountingException(
+    "Content Hash must be 64 hexadecimal characters (SHA-256)", message);
+
+/// <summary>A source document is already linked to the entry.</summary>
+public sealed class DuplicateDocumentLink(string documentLabel, string? message = null) : AccountingException(
+    "Source Document " + documentLabel + " is already linked to this Entry", message);
+
+/// <summary>A source document that is linked to entries cannot be soft deleted.</summary>
+public sealed class DocumentInUse(string documentLabel, string? message = null) : AccountingException(
+    "Source Document " + documentLabel + " cannot be deleted because entries use it", message);
+
+/// <summary>A source document's kind is not one of the defined kinds.</summary>
+public sealed class MissingDocumentKind(string? message = null) : AccountingException(
+    "Document kind is Required", message);

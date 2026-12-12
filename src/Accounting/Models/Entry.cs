@@ -60,8 +60,6 @@ public abstract class Entry : SegregatedModel
 
     public decimal MainAccountAmount { get; set; }
 
-    public string? AttachmentType { get; set; }
-    public long? AttachmentId { get; set; }
 
     /// <summary>The entry kind.</summary>
     [NotMapped]
@@ -69,6 +67,9 @@ public abstract class Entry : SegregatedModel
 
     public ICollection<EntryLine> Lines { get; set; } = [];
     public ICollection<Posting> Postings { get; set; } = [];
+
+    /// <summary>Source documents linked to the entry. An entry may have none or many.</summary>
+    public ICollection<EntryDocument> Documents { get; set; } = [];
 
     /// <summary>Settlements made by this entry (it clears other entries or balances).</summary>
     public ICollection<Settlement> Settlements { get; set; } = [];

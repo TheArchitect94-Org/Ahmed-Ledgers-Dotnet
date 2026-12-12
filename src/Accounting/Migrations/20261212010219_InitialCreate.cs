@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace Accounting.Migrations;
 
-public partial class _20261212005448_InitialCreate : Migration
+public partial class _20261212010219_InitialCreate : Migration
 {
     protected override void Up(MigrationBuilder migrationBuilder)
     {
@@ -241,6 +241,34 @@ public partial class _20261212005448_InitialCreate : Migration
             });
 
         migrationBuilder.CreateTable(
+            name: "accounting_source_documents",
+            columns: table => new
+            {
+                id = table.Column<long>(type: "INTEGER", nullable: false)
+                    .Annotation("Sqlite:Autoincrement", true),
+                kind = table.Column<string>(type: "TEXT", nullable: false),
+                number = table.Column<string>(type: "TEXT", nullable: true),
+                document_date = table.Column<DateTime>(type: "TEXT", nullable: false),
+                location = table.Column<string>(type: "TEXT", maxLength: 2048, nullable: false),
+                content_hash = table.Column<string>(type: "TEXT", nullable: true),
+                notes = table.Column<string>(type: "TEXT", nullable: true),
+                created_at = table.Column<DateTime>(type: "TEXT", nullable: false),
+                updated_at = table.Column<DateTime>(type: "TEXT", nullable: false),
+                deleted_at = table.Column<DateTime>(type: "TEXT", nullable: true),
+                destroyed_at = table.Column<DateTime>(type: "TEXT", nullable: true),
+                entity_id = table.Column<long>(type: "INTEGER", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("PK_accounting_source_documents", x => x.id);
+                table.ForeignKey(
+                    name: "FK_accounting_source_documents_accounting_entities_entity_id",
+                    column: x => x.entity_id,
+                    principalTable: "accounting_entities",
+                    principalColumn: "id");
+            });
+
+        migrationBuilder.CreateTable(
             name: "accounting_taxes",
             columns: table => new
             {
@@ -313,8 +341,6 @@ public partial class _20261212005448_InitialCreate : Migration
                 credited = table.Column<bool>(type: "INTEGER", nullable: false),
                 compound = table.Column<bool>(type: "INTEGER", nullable: false),
                 main_account_amount = table.Column<decimal>(type: "TEXT", precision: 13, scale: 4, nullable: false),
-                attachment_type = table.Column<string>(type: "TEXT", nullable: true),
-                attachment_id = table.Column<long>(type: "INTEGER", nullable: true),
                 entry_kind = table.Column<string>(type: "TEXT", maxLength: 5, nullable: false),
                 created_at = table.Column<DateTime>(type: "TEXT", nullable: false),
                 updated_at = table.Column<DateTime>(type: "TEXT", nullable: false),
@@ -383,6 +409,41 @@ public partial class _20261212005448_InitialCreate : Migration
                     name: "FK_accounting_period_rates_accounting_periods_period_id",
                     column: x => x.period_id,
                     principalTable: "accounting_periods",
+                    principalColumn: "id");
+            });
+
+        migrationBuilder.CreateTable(
+            name: "accounting_entry_documents",
+            columns: table => new
+            {
+                id = table.Column<long>(type: "INTEGER", nullable: false)
+                    .Annotation("Sqlite:Autoincrement", true),
+                entry_id = table.Column<long>(type: "INTEGER", nullable: false),
+                source_document_id = table.Column<long>(type: "INTEGER", nullable: false),
+                attached_at = table.Column<DateTime>(type: "TEXT", nullable: false),
+                created_at = table.Column<DateTime>(type: "TEXT", nullable: false),
+                updated_at = table.Column<DateTime>(type: "TEXT", nullable: false),
+                deleted_at = table.Column<DateTime>(type: "TEXT", nullable: true),
+                destroyed_at = table.Column<DateTime>(type: "TEXT", nullable: true),
+                entity_id = table.Column<long>(type: "INTEGER", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("PK_accounting_entry_documents", x => x.id);
+                table.ForeignKey(
+                    name: "FK_accounting_entry_documents_accounting_entities_entity_id",
+                    column: x => x.entity_id,
+                    principalTable: "accounting_entities",
+                    principalColumn: "id");
+                table.ForeignKey(
+                    name: "FK_accounting_entry_documents_accounting_entries_entry_id",
+                    column: x => x.entry_id,
+                    principalTable: "accounting_entries",
+                    principalColumn: "id");
+                table.ForeignKey(
+                    name: "FK_accounting_entry_documents_accounting_source_documents_source_document_id",
+                    column: x => x.source_document_id,
+                    principalTable: "accounting_source_documents",
                     principalColumn: "id");
             });
 
@@ -690,6 +751,23 @@ public partial class _20261212005448_InitialCreate : Migration
             column: "exchange_rate_id");
 
         migrationBuilder.CreateIndex(
+            name: "IX_accounting_entry_documents_entity_id",
+            table: "accounting_entry_documents",
+            column: "entity_id");
+
+        migrationBuilder.CreateIndex(
+            name: "IX_accounting_entry_documents_entry_id_source_document_id",
+            table: "accounting_entry_documents",
+            columns: new[] { "entry_id", "source_document_id" },
+            unique: true,
+            filter: "deleted_at IS NULL");
+
+        migrationBuilder.CreateIndex(
+            name: "IX_accounting_entry_documents_source_document_id",
+            table: "accounting_entry_documents",
+            column: "source_document_id");
+
+        migrationBuilder.CreateIndex(
             name: "IX_accounting_entry_lines_account_id",
             table: "accounting_entry_lines",
             column: "account_id");
@@ -798,6 +876,11 @@ public partial class _20261212005448_InitialCreate : Migration
             name: "IX_accounting_settlements_target_type_target_id",
             table: "accounting_settlements",
             columns: new[] { "target_type", "target_id" });
+
+        migrationBuilder.CreateIndex(
+            name: "IX_accounting_source_documents_entity_id",
+            table: "accounting_source_documents",
+            column: "entity_id");
 
         migrationBuilder.CreateIndex(
             name: "IX_accounting_taxes_account_id",
@@ -932,6 +1015,9 @@ public partial class _20261212005448_InitialCreate : Migration
             name: "accounting_balances");
 
         migrationBuilder.DropTable(
+            name: "accounting_entry_documents");
+
+        migrationBuilder.DropTable(
             name: "accounting_period_rates");
 
         migrationBuilder.DropTable(
@@ -945,6 +1031,9 @@ public partial class _20261212005448_InitialCreate : Migration
 
         migrationBuilder.DropTable(
             name: "accounting_translations");
+
+        migrationBuilder.DropTable(
+            name: "accounting_source_documents");
 
         migrationBuilder.DropTable(
             name: "accounting_entry_lines");

@@ -10,8 +10,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Accounting.Migrations;
 
 [DbContext(typeof(AccountingDbContext))]
-[Migration("20261212005448_InitialCreate")]
-partial class _20261212005448_InitialCreate
+[Migration("20261212010219_InitialCreate")]
+partial class _20261212010219_InitialCreate
 {
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
     {
@@ -426,14 +426,6 @@ partial class _20261212005448_InitialCreate
                     .HasColumnType("INTEGER")
                     .HasColumnName("account_id");
 
-                b.Property<long?>("AttachmentId")
-                    .HasColumnType("INTEGER")
-                    .HasColumnName("attachment_id");
-
-                b.Property<string>("AttachmentType")
-                    .HasColumnType("TEXT")
-                    .HasColumnName("attachment_type");
-
                 b.Property<bool>("Compound")
                     .HasColumnType("INTEGER")
                     .HasColumnName("compound");
@@ -519,6 +511,58 @@ partial class _20261212005448_InitialCreate
                 b.HasDiscriminator<string>("entry_kind").HasValue("Entry");
 
                 b.UseTphMappingStrategy();
+            });
+
+        modelBuilder.Entity("Accounting.Models.EntryDocument", b =>
+            {
+                b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("id");
+
+                b.Property<DateTime>("AttachedAt")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("attached_at");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("created_at");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("deleted_at");
+
+                b.Property<DateTime?>("DestroyedAt")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("destroyed_at");
+
+                b.Property<long>("EntityId")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("entity_id");
+
+                b.Property<long>("EntryId")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("entry_id");
+
+                b.Property<long>("SourceDocumentId")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("source_document_id");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("Id");
+
+                b.HasIndex("EntityId");
+
+                b.HasIndex("SourceDocumentId");
+
+                b.HasIndex("EntryId", "SourceDocumentId")
+                    .IsUnique()
+                    .HasFilter("deleted_at IS NULL");
+
+                b.ToTable("accounting_entry_documents");
             });
 
         modelBuilder.Entity("Accounting.Models.EntryLine", b =>
@@ -908,6 +952,67 @@ partial class _20261212005448_InitialCreate
                 b.HasIndex("TargetType", "TargetId");
 
                 b.ToTable("accounting_settlements");
+            });
+
+        modelBuilder.Entity("Accounting.Models.SourceDocument", b =>
+            {
+                b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("id");
+
+                b.Property<string>("ContentHash")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("content_hash");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("created_at");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("deleted_at");
+
+                b.Property<DateTime?>("DestroyedAt")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("destroyed_at");
+
+                b.Property<DateTime>("DocumentDate")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("document_date");
+
+                b.Property<long>("EntityId")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("entity_id");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasColumnType("TEXT")
+                    .HasColumnName("kind");
+
+                b.Property<string>("Location")
+                    .IsRequired()
+                    .HasMaxLength(2048)
+                    .HasColumnType("TEXT")
+                    .HasColumnName("location");
+
+                b.Property<string>("Notes")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("notes");
+
+                b.Property<string>("Number")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("number");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("Id");
+
+                b.HasIndex("EntityId");
+
+                b.ToTable("accounting_source_documents");
             });
 
         modelBuilder.Entity("Accounting.Models.Tax", b =>
@@ -1328,6 +1433,33 @@ partial class _20261212005448_InitialCreate
                 b.Navigation("ExchangeRate");
             });
 
+        modelBuilder.Entity("Accounting.Models.EntryDocument", b =>
+            {
+                b.HasOne("Accounting.Models.Entity", "Entity")
+                    .WithMany()
+                    .HasForeignKey("EntityId")
+                    .OnDelete(DeleteBehavior.ClientNoAction)
+                    .IsRequired();
+
+                b.HasOne("Accounting.Models.Entry", "Entry")
+                    .WithMany("Documents")
+                    .HasForeignKey("EntryId")
+                    .OnDelete(DeleteBehavior.ClientNoAction)
+                    .IsRequired();
+
+                b.HasOne("Accounting.Models.SourceDocument", "SourceDocument")
+                    .WithMany()
+                    .HasForeignKey("SourceDocumentId")
+                    .OnDelete(DeleteBehavior.ClientNoAction)
+                    .IsRequired();
+
+                b.Navigation("Entity");
+
+                b.Navigation("Entry");
+
+                b.Navigation("SourceDocument");
+            });
+
         modelBuilder.Entity("Accounting.Models.EntryLine", b =>
             {
                 b.HasOne("Accounting.Models.Account", "Account")
@@ -1508,6 +1640,17 @@ partial class _20261212005448_InitialCreate
                 b.Navigation("ForexAccount");
             });
 
+        modelBuilder.Entity("Accounting.Models.SourceDocument", b =>
+            {
+                b.HasOne("Accounting.Models.Entity", "Entity")
+                    .WithMany()
+                    .HasForeignKey("EntityId")
+                    .OnDelete(DeleteBehavior.ClientNoAction)
+                    .IsRequired();
+
+                b.Navigation("Entity");
+            });
+
         modelBuilder.Entity("Accounting.Models.Tax", b =>
             {
                 b.HasOne("Accounting.Models.Account", "Account")
@@ -1601,6 +1744,8 @@ partial class _20261212005448_InitialCreate
 
         modelBuilder.Entity("Accounting.Models.Entry", b =>
             {
+                b.Navigation("Documents");
+
                 b.Navigation("Lines");
 
                 b.Navigation("Postings");

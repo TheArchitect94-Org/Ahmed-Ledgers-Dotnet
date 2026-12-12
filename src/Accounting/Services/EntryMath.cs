@@ -110,17 +110,4 @@ public static class EntryMath
 
         return !await db.Settlements.AnyAsync(a => a.EntryId == entry.Id, ct);
     }
-
-    /// <summary>The record an attachment names (its type is the full name of its class, and its id is the record's).</summary>
-    public static async Task<object?> GetAttachmentAsync(this AccountingDbContext db, Entry entry, CancellationToken ct = default)
-    {
-        if (entry.AttachmentType is null || entry.AttachmentId is not { } id)
-        {
-            return null;
-        }
-
-        var type = Type.GetType(entry.AttachmentType)
-            ?? throw new InvalidOperationException($"The attachment type {entry.AttachmentType} is not known.");
-        return await db.FindAsync(type, [id], ct);
-    }
 }

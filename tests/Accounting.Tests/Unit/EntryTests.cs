@@ -618,12 +618,19 @@ public class EntryTests
     }
 
     [Fact]
-    public async Task EntryAttachments()
+    public async Task EntryLinksSourceDocument()
     {
         await using var h = await Harness.CreateAsync();
         var account = await h.AccountAsync(AccountType.Receivable);
-        var category = new Category { Name = "Bank attachments", CategoryType = AccountType.Bank, EntityId = h.Entity.Id };
-        h.Db.Categories.Add(category);
+        var document = new SourceDocument
+        {
+            Kind = DocumentKind.Invoice,
+            Number = "SUP-1",
+            DocumentDate = DateTime.Now,
+            Location = "file:///invoices/sup-1.pdf",
+            EntityId = h.Entity.Id,
+        };
+        h.Db.SourceDocuments.Add(document);
         await h.Db.SaveChangesAsync();
 
         var entry = new JournalEntry
@@ -631,15 +638,15 @@ public class EntryTests
             AccountId = account.Id,
             EntryDate = DateTime.Now,
             Narration = "journal",
-            AttachmentType = typeof(Category).FullName,
-            AttachmentId = category.Id,
         };
         entry.AddLine(Harness.Line(await h.AccountAsync(AccountType.OperatingExpense), 125m));
+        entry.Documents.Add(new EntryDocument { SourceDocument = document, EntityId = h.Entity.Id });
+        h.Db.Entries.Add(entry);
         await h.Db.SaveChangesAsync();
         await h.Db.Entry(entry).ReloadAsync();
 
-        var attachment = Assert.IsType<Category>(await h.Db.GetAttachmentAsync(entry));
-        Assert.Equal(category.Id, attachment.Id);
-        Assert.Equal(category.Name, attachment.Name);
+        var linked = Assert.Single(await EntryDocuments.DocumentsOfAsync(h.Db, entry.Id, default));
+        Assert.Equal(document.Id, linked.Id);
+        Assert.Equal(document.Location, linked.Location);
     }
 }

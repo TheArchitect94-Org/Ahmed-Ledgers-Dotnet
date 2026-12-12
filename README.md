@@ -92,6 +92,36 @@ parent (`ParentCostCentreId`).
   direct, operating, overhead and other expense accounts, and result is revenue minus expense. Each figure includes all the
   descendants of the cost centre. Postings without a cost centre are not reported.
 
+## Source documents
+
+A source document is a reference to a file that supports entries, such as a supplier's invoice or a receipt. The library stores
+the reference, never the file. `SourceDocument` has these fields:
+
+- **Kind.** A `DocumentKind`: `Invoice`, `Receipt`, `Statement`, `Contract`, `Voucher` or `Other`. It is required (`MissingDocumentKind`).
+- **Number, date and notes.** `Number` is the document's own number, for example the supplier's invoice number. `DocumentDate` is
+  stored to the second. `Notes` is free text.
+- **Location.** A URI or file path, required after trimming and at most 2048 characters (`InvalidSourceDocument`).
+- **Content hash.** `ContentHash` is optional. When set it must be the SHA-256 digest of the file as 64 hexadecimal characters.
+  Uppercase is accepted and stored in lowercase. Anything else is refused (`InvalidContentHash`).
+
+Documents are linked to entries through `EntryDocument` rows:
+
+- **Optional and many.** An entry has zero or more documents, and a document can support several entries. A document can be linked
+  to the same entry only once (`DuplicateDocumentLink`).
+- **Entity.** A document and its link must belong to the entity of the entry (`InvalidSourceDocument`).
+- **Posting.** Documents are not part of the posting rules and do not enter the ledger hash. A link can be added to a posted entry,
+  so evidence can be added later. A link cannot be removed from a posted entry (`PostedEntry`, "Cannot remove documents from a
+  posted Entry"). Removing a link from an unposted entry soft deletes it, and the document can be linked again.
+- **Deleting.** A document can be soft deleted only when no entry links to it (`DocumentInUse`). It is recycled like other
+  segregated records.
+
+Three helpers in `EntryDocuments` answer the common questions:
+
+- `DocumentsOfAsync(db, entryId, ct)` returns the non-deleted documents of an entry, by document date then id.
+- `EntriesUsingAsync(db, documentId, ct)` returns the non-deleted entries that link to a document.
+- `EntriesWithoutDocumentsAsync(db, entity, start, end, ct)` returns the entity's non-deleted entries dated from `start` to the end
+  of `end` that have no document. It is the missing evidence list for audit.
+
 ## Ledger hash
 
 Each posting row has a `Hash` that chains it to the row before it. The hash is the lowercase hex digest of the configured
@@ -183,4 +213,4 @@ other value exits with code 2. `--table-prefix` names the prefix of the library'
 
 ## Status
 
-Test run: 436 total, 436 passed, 0 failed, 0 skipped.
+Test run: 457 total, 457 passed, 0 failed, 0 skipped.

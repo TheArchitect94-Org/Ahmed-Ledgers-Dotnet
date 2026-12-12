@@ -69,6 +69,8 @@ public class AccountingDbContext : DbContext
     public DbSet<PeriodRate> PeriodRates => Set<PeriodRate>();
     public DbSet<Translation> Translations => Set<Translation>();
     public DbSet<Tombstone> Tombstones => Set<Tombstone>();
+    public DbSet<SourceDocument> SourceDocuments => Set<SourceDocument>();
+    public DbSet<EntryDocument> EntryDocuments => Set<EntryDocument>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -92,6 +94,8 @@ public class AccountingDbContext : DbContext
         FilterEntityAndSoftDeletes<PeriodRate>(modelBuilder);
         FilterEntityAndSoftDeletes<Translation>(modelBuilder);
         FilterEntityAndSoftDeletes<Tombstone>(modelBuilder);
+        FilterEntityAndSoftDeletes<SourceDocument>(modelBuilder);
+        FilterEntityAndSoftDeletes<EntryDocument>(modelBuilder);
     }
 
     private void FilterSoftDeletes<T>(ModelBuilder modelBuilder) where T : class

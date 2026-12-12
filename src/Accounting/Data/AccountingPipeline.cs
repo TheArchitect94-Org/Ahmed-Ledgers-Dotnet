@@ -53,12 +53,14 @@ public static class AccountingPipeline
         Account => 4,
         CostCentre => 4,
         Tax => 5,
+        SourceDocument => 5,
         Period => 6,
         PeriodRate => 7,
         Balance => 8,
         Entry => 9,
         EntryLine => 10,
         AppliedTax => 11,
+        EntryDocument => 11,
         Settlement => 12,
         Posting => 13,
         Translation => 14,
@@ -115,7 +117,8 @@ public static class AccountingPipeline
                 added.UpdatedAt = now;
             }
 
-            if (tracked.Entity is SegregatedModel segregated && segregated.EntityId == 0)
+            // A link takes the entity of its entry, which is set when the link is processed.
+            if (tracked.Entity is SegregatedModel segregated && segregated.EntityId == 0 && tracked.Entity is not EntryDocument)
             {
                 segregated.EntityId = db.ResolveEntityId(0);
             }
@@ -157,6 +160,12 @@ public static class AccountingPipeline
             case Settlement settlement:
                 await ProcessSettlementAsync(db, tracked, settlement, ct);
                 break;
+            case SourceDocument document:
+                ProcessSourceDocument(document);
+                break;
+            case EntryDocument link:
+                await ProcessEntryDocumentAsync(db, tracked, link, now, ct);
+                break;
         }
     }
 
@@ -183,6 +192,20 @@ public static class AccountingPipeline
                 if (await db.Unscoped<Posting>().IgnoreQueryFilters().AnyAsync(p => p.CostCentreId == costCentre.Id, ct))
                 {
                     throw new CostCentreInUse(Labels.CostCentre(costCentre));
+                }
+
+                break;
+            case EntryDocument link:
+                if (await db.IsPostedAsync(link.EntryId, ct))
+                {
+                    throw new PostedEntry("remove documents from");
+                }
+
+                break;
+            case SourceDocument document:
+                if (await IsLinkedAsync(db, document, ct))
+                {
+                    throw new DocumentInUse(Labels.SourceDocument(document));
                 }
 
                 break;
@@ -248,6 +271,143 @@ public static class AccountingPipeline
     }
 
     private static bool IsRecyclable(object entity) => entity is not (Posting or Settlement or AppliedTax or Tombstone);
+
+    // ---- Source documents ---------------------------------------------------------------------------
+
+    private static void ProcessSourceDocument(SourceDocument document)
+    {
+        if (!Enum.IsDefined(document.Kind))
+        {
+            throw new MissingDocumentKind();
+        }
+
+        document.Location = document.Location.Trim();
+        if (document.Location.Length == 0)
+        {
+            throw new InvalidSourceDocument("location is required");
+        }
+
+        if (document.Location.Length > SourceDocument.MaxLocationLength)
+        {
+            throw new InvalidSourceDocument($"location is longer than {SourceDocument.MaxLocationLength} characters");
+        }
+
+        if (document.ContentHash is { } hash)
+        {
+            var normalised = hash.ToLowerInvariant();
+            if (normalised.Length != 64 || !normalised.All(char.IsAsciiHexDigit))
+            {
+                throw new InvalidContentHash();
+            }
+
+            document.ContentHash = normalised;
+        }
+
+        document.DocumentDate = PeriodMath.ToSecond(document.DocumentDate);
+    }
+
+    private static async Task ProcessEntryDocumentAsync(AccountingDbContext db, EntityEntry tracked, EntryDocument link, DateTime now,
+        CancellationToken ct)
+    {
+        var restored = tracked.State == EntityState.Modified && link.DeletedAt is null
+            && tracked.OriginalValues.GetValue<DateTime?>(nameof(EntryDocument.DeletedAt)) is not null;
+        if (tracked.State == EntityState.Modified && !restored)
+        {
+            if (tracked.Property(nameof(EntryDocument.EntryId)).IsModified || tracked.Property(nameof(EntryDocument.SourceDocumentId)).IsModified)
+            {
+                throw new InvalidSourceDocument("link cannot be moved to another Entry or document");
+            }
+
+            return;
+        }
+
+        var entry = link.Entry ?? (link.EntryId == 0 ? null : await db.Unscoped<Entry>().FirstOrDefaultAsync(e => e.Id == link.EntryId, ct))
+            ?? throw new InvalidSourceDocument("requires an Entry");
+        var document = link.SourceDocument ?? (link.SourceDocumentId == 0 ? null
+            : await db.Unscoped<SourceDocument>().FirstOrDefaultAsync(d => d.Id == link.SourceDocumentId, ct))
+            ?? throw new InvalidSourceDocument("requires a SourceDocument");
+
+        if (link.EntryId == 0)
+        {
+            link.EntryId = entry.Id;
+        }
+
+        if (link.SourceDocumentId == 0)
+        {
+            link.SourceDocumentId = document.Id;
+        }
+
+        if (link.EntityId == 0)
+        {
+            link.EntityId = entry.EntityId;
+        }
+
+        if (link.EntityId != entry.EntityId || document.EntityId != entry.EntityId)
+        {
+            throw new InvalidSourceDocument("must belong to the same Entity as its Entry");
+        }
+
+        if (document.DeletedAt is not null)
+        {
+            throw new InvalidSourceDocument("is deleted");
+        }
+
+        await EnsureNotLinkedTwiceAsync(db, link, entry, document, ct);
+
+        if (tracked.State == EntityState.Added)
+        {
+            link.AttachedAt = now;
+        }
+    }
+
+    private static async Task EnsureNotLinkedTwiceAsync(AccountingDbContext db, EntryDocument link, Entry entry, SourceDocument document,
+        CancellationToken ct)
+    {
+        var links = db.ChangeTracker.Entries<EntryDocument>()
+            .Where(e => e.State is not (EntityState.Deleted or EntityState.Detached) && !ReferenceEquals(e.Entity, link))
+            .Select(e => e.Entity)
+            .Where(e => e.DeletedAt is null)
+            .ToList();
+        var sameEntry = links.Any(o => (ReferenceEquals(o.Entry, entry) || (entry.Id != 0 && o.EntryId == entry.Id))
+            && (ReferenceEquals(o.SourceDocument, document) || (document.Id != 0 && o.SourceDocumentId == document.Id)));
+        if (sameEntry)
+        {
+            throw new DuplicateDocumentLink(Labels.SourceDocument(document));
+        }
+
+        if (entry.Id == 0 || document.Id == 0)
+        {
+            return;
+        }
+
+        // Stored rows that are tracked are judged by their tracked copy above, so a link removed in this save does not count.
+        var trackedIds = db.ChangeTracker.Entries<EntryDocument>().Select(e => e.Entity.Id).ToHashSet();
+        var storedIds = await db.Unscoped<EntryDocument>()
+            .Where(l => l.EntryId == entry.Id && l.SourceDocumentId == document.Id && l.DeletedAt == null)
+            .Select(l => l.Id)
+            .ToListAsync(ct);
+        if (storedIds.Any(id => !trackedIds.Contains(id)))
+        {
+            throw new DuplicateDocumentLink(Labels.SourceDocument(document));
+        }
+    }
+
+    private static async Task<bool> IsLinkedAsync(AccountingDbContext db, SourceDocument document, CancellationToken ct)
+    {
+        var entries = db.ChangeTracker.Entries<EntryDocument>().Where(e => e.State != EntityState.Detached).ToList();
+        if (entries.Any(e => e.State != EntityState.Deleted && e.Entity.DeletedAt is null
+                             && (e.Entity.SourceDocumentId == document.Id || ReferenceEquals(e.Entity.SourceDocument, document))))
+        {
+            return true;
+        }
+
+        var trackedIds = entries.Select(e => e.Entity.Id).ToHashSet();
+        var storedIds = await db.Unscoped<EntryDocument>()
+            .Where(l => l.SourceDocumentId == document.Id && l.DeletedAt == null)
+            .Select(l => l.Id)
+            .ToListAsync(ct);
+        return storedIds.Any(id => !trackedIds.Contains(id));
+    }
 
     // ---- Entities, currencies, accounts ----------------------------------------------------------
 

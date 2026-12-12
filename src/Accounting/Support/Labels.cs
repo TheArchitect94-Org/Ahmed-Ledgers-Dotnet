@@ -52,6 +52,10 @@ public static class Labels
         withType ? $"{AccountType(options, account.AccountType)}: {account.Name}" : account.Name;
 
     /// <summary>A cost centre's code and name, for example <c>CC1: Head office</c>.</summary>
+    /// <summary>The document's kind and number, or its kind and id when it has no number.</summary>
+    public static string SourceDocument(SourceDocument document) =>
+        string.IsNullOrWhiteSpace(document.Number) ? $"{document.Kind} document {document.Id}" : $"{document.Kind} {document.Number}";
+
     public static string CostCentre(CostCentre costCentre) =>
         string.IsNullOrEmpty(costCentre.Name) ? costCentre.Code : costCentre.Code + ": " + costCentre.Name;
 
