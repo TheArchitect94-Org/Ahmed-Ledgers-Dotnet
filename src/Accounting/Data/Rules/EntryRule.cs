@@ -27,7 +27,7 @@ internal sealed class EntryRule : ISaveRule
             : entry.Account is { } loadedAccount && loadedAccount.Id == entry.AccountId
                 ? loadedAccount
                 : await db.Unscoped<Account>().FirstOrDefaultAsync(a => a.Id == entry.AccountId, ct);
-        entry.ValidateMainAccount(account!, options);
+        Entries.Rules.CheckMain(options, entry.EntryKind, account);
         if (account is null)
         {
             throw new MissingAccount(Entries.Rules.TypeLabel(db.AccountingOptions, entry.EntryKind));
@@ -102,7 +102,10 @@ internal sealed class EntryRule : ISaveRule
             entry.Number = await NextEntryNumberAsync(db, entry.EntryKind, entry.EntryDate, period, entity, ct);
         }
 
-        entry.ValidateBeforeSave(options);
+        if (EntryKindRegistry.For(entry.EntryKind).AllowsCompound && entry.Compound && entry.MainAccountAmount == 0)
+        {
+            throw new MissingMainAccountAmount();
+        }
 
         await LineRule.FlushLinesAsync(db, entry, ct);
     }
@@ -115,7 +118,7 @@ internal sealed class EntryRule : ISaveRule
         var end = PeriodMath.EndOfDay(entity.PeriodEndFor(date));
         var count = await db.Entries.IgnoreQueryFilters()
             .Where(t => t.EntityId == entity.Id
-                        && EF.Property<string>(t, "entry_kind") == code
+                        && t.EntryKind == type
                         && t.EntryDate >= start
                         && t.EntryDate <= end)
             .CountAsync(ct);

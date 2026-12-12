@@ -10,8 +10,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Accounting.Migrations;
 
 [DbContext(typeof(AccountingDbContext))]
-[Migration("20261212010219_InitialCreate")]
-partial class _20261212010219_InitialCreate
+[Migration("20261212013739_InitialCreate")]
+partial class _20261212013739_InitialCreate
 {
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
     {
@@ -172,6 +172,7 @@ partial class _20261212010219_InitialCreate
 
                 b.Property<string>("EntryKind")
                     .IsRequired()
+                    .HasMaxLength(5)
                     .HasColumnType("TEXT")
                     .HasColumnName("entry_kind");
 
@@ -462,6 +463,12 @@ partial class _20261212010219_InitialCreate
                     .HasColumnType("TEXT")
                     .HasColumnName("entry_date");
 
+                b.Property<string>("EntryKind")
+                    .IsRequired()
+                    .HasMaxLength(5)
+                    .HasColumnType("TEXT")
+                    .HasColumnName("entry_kind");
+
                 b.Property<long>("ExchangeRateId")
                     .HasColumnType("INTEGER")
                     .HasColumnName("exchange_rate_id");
@@ -489,11 +496,6 @@ partial class _20261212010219_InitialCreate
                     .HasColumnType("TEXT")
                     .HasColumnName("updated_at");
 
-                b.Property<string>("entry_kind")
-                    .IsRequired()
-                    .HasMaxLength(5)
-                    .HasColumnType("TEXT");
-
                 b.HasKey("Id");
 
                 b.HasIndex("AccountId");
@@ -507,10 +509,6 @@ partial class _20261212010219_InitialCreate
                 b.HasIndex("EntityId", "EntryDate");
 
                 b.ToTable("accounting_entries");
-
-                b.HasDiscriminator<string>("entry_kind").HasValue("Entry");
-
-                b.UseTphMappingStrategy();
             });
 
         modelBuilder.Entity("Accounting.Models.EntryDocument", b =>
@@ -1167,76 +1165,6 @@ partial class _20261212010219_InitialCreate
                 b.HasIndex("PeriodId");
 
                 b.ToTable("accounting_translations");
-            });
-
-        modelBuilder.Entity("Accounting.Entries.BankTransfer", b =>
-            {
-                b.HasBaseType("Accounting.Models.Entry");
-
-                b.HasDiscriminator().HasValue("CE");
-            });
-
-        modelBuilder.Entity("Accounting.Entries.CashPurchase", b =>
-            {
-                b.HasBaseType("Accounting.Models.Entry");
-
-                b.HasDiscriminator().HasValue("CP");
-            });
-
-        modelBuilder.Entity("Accounting.Entries.CashSale", b =>
-            {
-                b.HasBaseType("Accounting.Models.Entry");
-
-                b.HasDiscriminator().HasValue("CS");
-            });
-
-        modelBuilder.Entity("Accounting.Entries.CreditNote", b =>
-            {
-                b.HasBaseType("Accounting.Models.Entry");
-
-                b.HasDiscriminator().HasValue("CN");
-            });
-
-        modelBuilder.Entity("Accounting.Entries.DebitNote", b =>
-            {
-                b.HasBaseType("Accounting.Models.Entry");
-
-                b.HasDiscriminator().HasValue("DN");
-            });
-
-        modelBuilder.Entity("Accounting.Entries.JournalEntry", b =>
-            {
-                b.HasBaseType("Accounting.Models.Entry");
-
-                b.HasDiscriminator().HasValue("JN");
-            });
-
-        modelBuilder.Entity("Accounting.Entries.PurchaseBill", b =>
-            {
-                b.HasBaseType("Accounting.Models.Entry");
-
-                b.HasDiscriminator().HasValue("BL");
-            });
-
-        modelBuilder.Entity("Accounting.Entries.PurchasePayment", b =>
-            {
-                b.HasBaseType("Accounting.Models.Entry");
-
-                b.HasDiscriminator().HasValue("PY");
-            });
-
-        modelBuilder.Entity("Accounting.Entries.SalesInvoice", b =>
-            {
-                b.HasBaseType("Accounting.Models.Entry");
-
-                b.HasDiscriminator().HasValue("IN");
-            });
-
-        modelBuilder.Entity("Accounting.Entries.SalesReceipt", b =>
-            {
-                b.HasBaseType("Accounting.Models.Entry");
-
-                b.HasDiscriminator().HasValue("RC");
             });
 
         modelBuilder.Entity("Accounting.Models.Account", b =>

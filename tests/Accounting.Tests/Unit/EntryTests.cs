@@ -170,7 +170,7 @@ public class EntryTests
 
         var recycled = await db.Tombstones.SingleAsync();
         Assert.Equal(entry.Id, recycled.SubjectId);
-        Assert.Equal(typeof(JournalEntry).FullName, recycled.SubjectType);
+        Assert.Equal(typeof(Entry).FullName, recycled.SubjectType);
 
         Assert.True(await db.RestoreAsync(entry));
         Assert.Empty(await db.Tombstones.ToListAsync());
@@ -202,14 +202,17 @@ public class EntryTests
     }
 
     [Fact]
-    public async Task EntryClassmap()
+    public async Task EntryKindIsAColumnOfTheEntriesTable()
     {
         await using var h = await Harness.CreateAsync();
-        var model = h.Db.Model;
+        var entryType = h.Db.Model.FindEntityType(typeof(Entry))!;
 
-        // The stored entry kind is the discriminator of each class
-        Assert.Equal("CS", model.FindEntityType(typeof(CashSale))!.GetDiscriminatorValue());
-        Assert.Equal("IN", model.FindEntityType(typeof(SalesInvoice))!.GetDiscriminatorValue());
+        // The kind is stored as its code in one column, with no discriminator and no derived mapped types
+        var column = entryType.FindProperty(nameof(Entry.EntryKind))!;
+        Assert.Equal("entry_kind", column.GetColumnName());
+        Assert.Equal(5, column.GetMaxLength());
+        Assert.False(column.IsNullable);
+        Assert.Empty(entryType.GetDirectlyDerivedTypes());
     }
 
     [Fact]

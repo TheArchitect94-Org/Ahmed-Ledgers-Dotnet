@@ -101,7 +101,7 @@ internal sealed class LineRule : ISaveRule
                 throw new RedundantEntry();
             }
 
-            entry.ValidateLineAccount(lineAccount, options);
+            Entries.Rules.CheckLine(options, entry.EntryKind, lineAccount);
             item.Account = lineAccount;
             item.AccountId = lineAccount.Id;
 
@@ -112,7 +112,7 @@ internal sealed class LineRule : ISaveRule
             }
 
             await TaxRule.SyncTaxesAsync(db, item, ct);
-            entry.ValidateLine(item, options);
+            Entries.Rules.CheckTax(options, entry.EntryKind, item);
 
             if (db.Entry(item).State == EntityState.Detached)
             {

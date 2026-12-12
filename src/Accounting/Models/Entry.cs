@@ -1,12 +1,24 @@
 using System.ComponentModel.DataAnnotations.Schema;
+using Accounting.Entries;
 using Accounting.Exceptions;
 
 
 namespace Accounting.Models;
 
 /// <summary>An entry: a document that posts to the general ledger.</summary>
-public abstract class Entry : SegregatedModel
+public class Entry : SegregatedModel
 {
+    /// <summary>Creates an entry of the kind.</summary>
+    public Entry(EntryKind kind)
+    {
+        _entryKind = kind;
+        _credited = EntryKindRegistry.For(kind).MainSide != Side.Debit;
+    }
+
+    private Entry()
+    {
+    }
+
     public long AccountId { get; set; }
     public Account? Account { get; set; }
 
@@ -32,28 +44,20 @@ public abstract class Entry : SegregatedModel
     public string? Reference { get; set; }
     public string Narration { get; set; } = "";
 
-    /// <summary>Whether the main account is credited (true) or debited (false).</summary>
+    /// <summary>Whether the main account is credited (true) or debited (false). The side of every kind but journal entries is fixed by the kind.</summary>
     public bool Credited
     {
-        get => _credited;
+        get => EntryKindRegistry.For(_entryKind).MainSide is { } side ? side == Side.Credit : _credited;
         set
         {
-            if (!_creditedFixed)
+            if (EntryKindRegistry.For(_entryKind).MainSide is null)
             {
                 _credited = value;
             }
         }
     }
 
-    private bool _credited = true;
-    private bool _creditedFixed;
-
-    /// <summary>Fixes the entry side of the entry kind.</summary>
-    protected void FixCredited(bool credited)
-    {
-        _credited = credited;
-        _creditedFixed = true;
-    }
+    private bool _credited;
 
     /// <summary>Compound journal entries post each line to its own side.</summary>
     public bool Compound { get; set; }
@@ -61,9 +65,10 @@ public abstract class Entry : SegregatedModel
     public decimal MainAccountAmount { get; set; }
 
 
-    /// <summary>The entry kind.</summary>
-    [NotMapped]
-    public abstract EntryKind EntryKind { get; }
+    /// <summary>The entry kind. It is set by the constructor and stored as its code.</summary>
+    public EntryKind EntryKind => _entryKind;
+
+    private EntryKind _entryKind;
 
     public ICollection<EntryLine> Lines { get; set; } = [];
     public ICollection<Posting> Postings { get; set; } = [];
@@ -103,6 +108,11 @@ public abstract class Entry : SegregatedModel
     /// <summary>Adds a line to the entry.</summary>
     public virtual bool AddLine(EntryLine entryLine)
     {
+        if (EntryKindRegistry.For(_entryKind).AllowsCompound && Compound && entryLine.GetTaxes().Count > 0)
+        {
+            throw new MultipleTaxError("Compound Journal Entries cannot have Tax");
+        }
+
         if (!Compound)
         {
             entryLine.Credited = !Credited;
@@ -160,22 +170,6 @@ public abstract class Entry : SegregatedModel
         }
 
         _stagedLines.Clear();
-    }
-
-    protected internal virtual void ValidateMainAccount(Account account, AccountingOptions options)
-    {
-    }
-
-    protected internal virtual void ValidateLineAccount(Account account, AccountingOptions options)
-    {
-    }
-
-    protected internal virtual void ValidateLine(EntryLine entryLine, AccountingOptions options)
-    {
-    }
-
-    protected internal virtual void ValidateBeforeSave(AccountingOptions options)
-    {
     }
 
     /// <summary>Compound entries of this entry.</summary>

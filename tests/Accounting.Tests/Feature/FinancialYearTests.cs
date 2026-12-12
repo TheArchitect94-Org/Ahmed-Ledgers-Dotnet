@@ -92,7 +92,7 @@ public class FinancialYearTests
         await db.SaveChangesAsync();
     }
 
-    private static async Task<(Account Account, Period Period, Account Forex, List<JournalEntry> Translations)> TranslateBalanceAsync(
+    private static async Task<(Account Account, Period Period, Account Forex, List<Entry> Translations)> TranslateBalanceAsync(
         Harness h, AccountingDbContext db)
     {
         var period = await PeriodAsync(h, db, 2024);

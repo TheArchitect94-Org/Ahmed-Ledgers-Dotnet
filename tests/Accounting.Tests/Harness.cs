@@ -74,20 +74,7 @@ public sealed class Harness : IAsyncDisposable
     /// <summary>A new entry of the kind, with the properties set by <paramref name="configure"/>.</summary>
     public static Entry NewEntry(EntryKind kind, Action<Entry>? configure = null)
     {
-        Entry entry = kind switch
-        {
-            EntryKind.CashSale => new CashSale(),
-            EntryKind.Invoice => new SalesInvoice(),
-            EntryKind.CreditNote => new CreditNote(),
-            EntryKind.Receipt => new SalesReceipt(),
-            EntryKind.CashPurchase => new CashPurchase(),
-            EntryKind.Bill => new PurchaseBill(),
-            EntryKind.DebitNote => new DebitNote(),
-            EntryKind.Payment => new PurchasePayment(),
-            EntryKind.Contra => new BankTransfer(),
-            EntryKind.Journal => new JournalEntry(),
-            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
-        };
+        var entry = new Entry(kind);
         configure?.Invoke(entry);
         return entry;
     }

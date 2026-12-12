@@ -16,70 +16,70 @@ public class EntryKindCharacterizationTests
 
     private static readonly KindCase[] Cases =
     [
-        new(EntryKind.CashSale, typeof(CashSale), AccountType.Bank, false,
+        new(EntryKind.CashSale, typeof(Entry), AccountType.Bank, false,
             id => Harness.NewEntry(EntryKind.CashSale, e =>
             {
                 e.AccountId = id;
                 e.EntryDate = DateTime.Now;
                 e.Narration = "sale";
             })),
-        new(EntryKind.Invoice, typeof(SalesInvoice), AccountType.Receivable, false,
+        new(EntryKind.Invoice, typeof(Entry), AccountType.Receivable, false,
             id => Harness.NewEntry(EntryKind.Invoice, e =>
             {
                 e.AccountId = id;
                 e.EntryDate = DateTime.Now;
                 e.Narration = "invoice";
             })),
-        new(EntryKind.CreditNote, typeof(CreditNote), AccountType.Receivable, true,
+        new(EntryKind.CreditNote, typeof(Entry), AccountType.Receivable, true,
             id => Harness.NewEntry(EntryKind.CreditNote, e =>
             {
                 e.AccountId = id;
                 e.EntryDate = DateTime.Now;
                 e.Narration = "note";
             })),
-        new(EntryKind.Receipt, typeof(SalesReceipt), AccountType.Receivable, true,
+        new(EntryKind.Receipt, typeof(Entry), AccountType.Receivable, true,
             id => Harness.NewEntry(EntryKind.Receipt, e =>
             {
                 e.AccountId = id;
                 e.EntryDate = DateTime.Now;
                 e.Narration = "receipt";
             })),
-        new(EntryKind.CashPurchase, typeof(CashPurchase), AccountType.Bank, true,
+        new(EntryKind.CashPurchase, typeof(Entry), AccountType.Bank, true,
             id => Harness.NewEntry(EntryKind.CashPurchase, e =>
             {
                 e.AccountId = id;
                 e.EntryDate = DateTime.Now;
                 e.Narration = "purchase";
             })),
-        new(EntryKind.Bill, typeof(PurchaseBill), AccountType.Payable, true,
+        new(EntryKind.Bill, typeof(Entry), AccountType.Payable, true,
             id => Harness.NewEntry(EntryKind.Bill, e =>
             {
                 e.AccountId = id;
                 e.EntryDate = DateTime.Now;
                 e.Narration = "bill";
             })),
-        new(EntryKind.DebitNote, typeof(DebitNote), AccountType.Payable, false,
+        new(EntryKind.DebitNote, typeof(Entry), AccountType.Payable, false,
             id => Harness.NewEntry(EntryKind.DebitNote, e =>
             {
                 e.AccountId = id;
                 e.EntryDate = DateTime.Now;
                 e.Narration = "note";
             })),
-        new(EntryKind.Payment, typeof(PurchasePayment), AccountType.Payable, false,
+        new(EntryKind.Payment, typeof(Entry), AccountType.Payable, false,
             id => Harness.NewEntry(EntryKind.Payment, e =>
             {
                 e.AccountId = id;
                 e.EntryDate = DateTime.Now;
                 e.Narration = "payment";
             })),
-        new(EntryKind.Contra, typeof(BankTransfer), AccountType.Bank, false,
+        new(EntryKind.Contra, typeof(Entry), AccountType.Bank, false,
             id => Harness.NewEntry(EntryKind.Contra, e =>
             {
                 e.AccountId = id;
                 e.EntryDate = DateTime.Now;
                 e.Narration = "contra";
             })),
-        new(EntryKind.Journal, typeof(JournalEntry), AccountType.Bank, null,
+        new(EntryKind.Journal, typeof(Entry), AccountType.Bank, null,
             id => Harness.NewEntry(EntryKind.Journal, e =>
             {
                 e.AccountId = id;

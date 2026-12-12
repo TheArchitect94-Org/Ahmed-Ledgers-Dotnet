@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace Accounting.Migrations;
 
-public partial class _20261212010219_InitialCreate : Migration
+public partial class _20261212013739_InitialCreate : Migration
 {
     protected override void Up(MigrationBuilder migrationBuilder)
     {
@@ -68,7 +68,7 @@ public partial class _20261212010219_InitialCreate : Migration
                 number = table.Column<string>(type: "TEXT", nullable: false),
                 reference = table.Column<string>(type: "TEXT", nullable: true),
                 entry_date = table.Column<DateTime>(type: "TEXT", nullable: false),
-                entry_kind = table.Column<string>(type: "TEXT", nullable: false),
+                entry_kind = table.Column<string>(type: "TEXT", maxLength: 5, nullable: false),
                 balance_type = table.Column<string>(type: "TEXT", nullable: false),
                 balance = table.Column<decimal>(type: "TEXT", precision: 13, scale: 4, nullable: false),
                 created_at = table.Column<DateTime>(type: "TEXT", nullable: false),

@@ -48,7 +48,7 @@ public static class Revaluation
     }
 
     /// <summary>Prepares the forex translation of the period's foreign currency balances at the end of the period.</summary>
-    public static async Task<List<JournalEntry>> PrepareBalancesTranslationAsync(this AccountingDbContext db, Period period,
+    public static async Task<List<Entry>> PrepareBalancesTranslationAsync(this AccountingDbContext db, Period period,
         long forexAccountId, long? accountId = null, CancellationToken ct = default)
     {
         var forex = await db.Unscoped<Account>().FirstOrDefaultAsync(a => a.Id == forexAccountId, ct)
@@ -80,7 +80,7 @@ public static class Revaluation
             .OrderBy(a => a.Id)
             .ToListAsync(ct);
 
-        var translations = new List<JournalEntry>();
+        var translations = new List<Entry>();
         foreach (var account in accounts)
         {
             if (await db.IsClosedAsync(account, period.CalendarYear, ct))
@@ -195,7 +195,7 @@ public static class Revaluation
         throw new MissingPeriodRate(currency.CurrencyCode);
     }
 
-    private static async Task<JournalEntry> BalanceAccountAsync(AccountingDbContext db, long forexAccountId, Account account, decimal localBalance,
+    private static async Task<Entry> BalanceAccountAsync(AccountingDbContext db, long forexAccountId, Account account, decimal localBalance,
         decimal foreignBalance, DateTime closingDate, Period period, Entity entity, EntryCurrency currency, CancellationToken ct)
     {
         var difference = foreignBalance - localBalance;
@@ -203,7 +203,7 @@ public static class Revaluation
         var isLiability = db.AccountingOptions.StatementSections[Statements.Liabilities].Contains(account.AccountType);
         var credited = (isAsset && difference > 0) || (isLiability && difference < 0);
 
-        var journal = new JournalEntry
+        var journal = new Entry(EntryKind.Journal)
         {
             AccountId = account.Id,
             EntryDate = closingDate,

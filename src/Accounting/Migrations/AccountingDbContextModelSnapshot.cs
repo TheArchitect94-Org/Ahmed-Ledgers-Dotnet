@@ -14,7 +14,7 @@ partial class AccountingDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212010219_InitialCreate";
+    public override string LastMigrationId => "20261212013739_InitialCreate";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -175,6 +175,7 @@ partial class AccountingDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("EntryKind")
                     .IsRequired()
+                    .HasMaxLength(5)
                     .HasColumnType("TEXT")
                     .HasColumnName("entry_kind");
 
@@ -465,6 +466,12 @@ partial class AccountingDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("TEXT")
                     .HasColumnName("entry_date");
 
+                b.Property<string>("EntryKind")
+                    .IsRequired()
+                    .HasMaxLength(5)
+                    .HasColumnType("TEXT")
+                    .HasColumnName("entry_kind");
+
                 b.Property<long>("ExchangeRateId")
                     .HasColumnType("INTEGER")
                     .HasColumnName("exchange_rate_id");
@@ -492,11 +499,6 @@ partial class AccountingDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("TEXT")
                     .HasColumnName("updated_at");
 
-                b.Property<string>("entry_kind")
-                    .IsRequired()
-                    .HasMaxLength(5)
-                    .HasColumnType("TEXT");
-
                 b.HasKey("Id");
 
                 b.HasIndex("AccountId");
@@ -510,10 +512,6 @@ partial class AccountingDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("EntityId", "EntryDate");
 
                 b.ToTable("accounting_entries");
-
-                b.HasDiscriminator<string>("entry_kind").HasValue("Entry");
-
-                b.UseTphMappingStrategy();
             });
 
         modelBuilder.Entity("Accounting.Models.EntryDocument", b =>
@@ -1170,76 +1168,6 @@ partial class AccountingDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("PeriodId");
 
                 b.ToTable("accounting_translations");
-            });
-
-        modelBuilder.Entity("Accounting.Entries.BankTransfer", b =>
-            {
-                b.HasBaseType("Accounting.Models.Entry");
-
-                b.HasDiscriminator().HasValue("CE");
-            });
-
-        modelBuilder.Entity("Accounting.Entries.CashPurchase", b =>
-            {
-                b.HasBaseType("Accounting.Models.Entry");
-
-                b.HasDiscriminator().HasValue("CP");
-            });
-
-        modelBuilder.Entity("Accounting.Entries.CashSale", b =>
-            {
-                b.HasBaseType("Accounting.Models.Entry");
-
-                b.HasDiscriminator().HasValue("CS");
-            });
-
-        modelBuilder.Entity("Accounting.Entries.CreditNote", b =>
-            {
-                b.HasBaseType("Accounting.Models.Entry");
-
-                b.HasDiscriminator().HasValue("CN");
-            });
-
-        modelBuilder.Entity("Accounting.Entries.DebitNote", b =>
-            {
-                b.HasBaseType("Accounting.Models.Entry");
-
-                b.HasDiscriminator().HasValue("DN");
-            });
-
-        modelBuilder.Entity("Accounting.Entries.JournalEntry", b =>
-            {
-                b.HasBaseType("Accounting.Models.Entry");
-
-                b.HasDiscriminator().HasValue("JN");
-            });
-
-        modelBuilder.Entity("Accounting.Entries.PurchaseBill", b =>
-            {
-                b.HasBaseType("Accounting.Models.Entry");
-
-                b.HasDiscriminator().HasValue("BL");
-            });
-
-        modelBuilder.Entity("Accounting.Entries.PurchasePayment", b =>
-            {
-                b.HasBaseType("Accounting.Models.Entry");
-
-                b.HasDiscriminator().HasValue("PY");
-            });
-
-        modelBuilder.Entity("Accounting.Entries.SalesInvoice", b =>
-            {
-                b.HasBaseType("Accounting.Models.Entry");
-
-                b.HasDiscriminator().HasValue("IN");
-            });
-
-        modelBuilder.Entity("Accounting.Entries.SalesReceipt", b =>
-            {
-                b.HasBaseType("Accounting.Models.Entry");
-
-                b.HasDiscriminator().HasValue("RC");
             });
 
         modelBuilder.Entity("Accounting.Models.Account", b =>

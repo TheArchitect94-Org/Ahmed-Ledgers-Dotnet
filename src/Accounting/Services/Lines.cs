@@ -18,8 +18,8 @@ public static class Lines
             : await db.Unscoped<Account>().FirstOrDefaultAsync(a => a.Id == item.AccountId, ct)
               ?? throw new MissingAccount(Rules.TypeLabel(options, entry.EntryKind) + " Line");
 
-        entry.ValidateLineAccount(account, options);
-        entry.ValidateLine(item, options);
+        Rules.CheckLine(options, entry.EntryKind, account);
+        Rules.CheckTax(options, entry.EntryKind, item);
 
         var currencyId = entry.CurrencyId;
         if (currencyId == 0 && entry.AccountId != 0)

@@ -34,20 +34,10 @@ public static class ModelConfiguration
         modelBuilder.Entity<SourceDocument>().ToTable(prefix + "source_documents");
         modelBuilder.Entity<EntryDocument>().ToTable(prefix + "entry_documents");
 
-        // One table for every entry kind, discriminated by the kind code.
+        // One table for every entry kind. The kind is stored as its code in the entry_kind column.
         var entries = modelBuilder.Entity<Entry>();
         entries.ToTable(prefix + "entries");
-        entries.HasDiscriminator<string>("entry_kind")
-            .HasValue(typeof(CashSale), EntryKinds.Code(EntryKind.CashSale))
-            .HasValue(typeof(SalesInvoice), EntryKinds.Code(EntryKind.Invoice))
-            .HasValue(typeof(CreditNote), EntryKinds.Code(EntryKind.CreditNote))
-            .HasValue(typeof(SalesReceipt), EntryKinds.Code(EntryKind.Receipt))
-            .HasValue(typeof(CashPurchase), EntryKinds.Code(EntryKind.CashPurchase))
-            .HasValue(typeof(PurchaseBill), EntryKinds.Code(EntryKind.Bill))
-            .HasValue(typeof(DebitNote), EntryKinds.Code(EntryKind.DebitNote))
-            .HasValue(typeof(PurchasePayment), EntryKinds.Code(EntryKind.Payment))
-            .HasValue(typeof(BankTransfer), EntryKinds.Code(EntryKind.Contra))
-            .HasValue(typeof(JournalEntry), EntryKinds.Code(EntryKind.Journal));
+        entries.Property(e => e.EntryKind).HasField("_entryKind").HasMaxLength(5).IsRequired();
 
         ApplyColumnsAndTypes(modelBuilder, options);
         // Entity and Currency reference each other, and both navigations are singular, so EF would read them as one-to-one
@@ -117,6 +107,7 @@ public static class ModelConfiguration
 
         // Column names that do not follow the property name.
         modelBuilder.Entity<Balance>().Property(b => b.BalanceValue).HasColumnName("balance");
+        modelBuilder.Entity<Balance>().Property(b => b.EntryKind).HasMaxLength(5).IsRequired();
     }
 
     private static void RestrictDeletes(ModelBuilder modelBuilder)
