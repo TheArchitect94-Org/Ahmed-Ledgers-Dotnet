@@ -222,7 +222,7 @@ public class RemainingFixesTests
     }
 
     [Fact]
-    public async Task BulkAssignStopsWhenExhausted()
+    public async Task BulkSettleStopsWhenExhausted()
     {
         await using var h = await Harness.CreateAsync();
         var client = await AccountAsync(h, AccountType.Receivable);
@@ -232,7 +232,7 @@ public class RemainingFixesTests
 
         var receipt = await ReceiptAsync(h, client, DateTime.Now, 100m);
 
-        await h.Db.BulkAssignAsync(receipt);
+        await h.Db.BulkSettleAsync(receipt);
 
         Assert.Equal(new[] { 100m }, await h.Db.Settlements.Where(a => a.EntryId == receipt.Id).Select(a => a.Amount).ToListAsync());
     }

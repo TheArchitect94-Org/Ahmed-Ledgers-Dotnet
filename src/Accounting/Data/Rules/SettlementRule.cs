@@ -42,9 +42,9 @@ internal sealed class SettlementRule : ISaveRule
         var entryCode = Entries.Rules.TypeLabel(db.AccountingOptions, entryKind);
         var clearedCode = Entries.Rules.TypeLabel(db.AccountingOptions, clearedType);
 
-        if (!Settlement.Assignables.Contains(entryKind))
+        if (!Settlement.Settleables.Contains(entryKind))
         {
-            throw new UnassignableEntry(entryCode, string.Join(", ", Settlement.Assignables.Select(t => Entries.Rules.TypeLabel(db.AccountingOptions, t))));
+            throw new UnsettleableEntry(entryCode, string.Join(", ", Settlement.Settleables.Select(t => Entries.Rules.TypeLabel(db.AccountingOptions, t))));
         }
 
         if (!Settlement.Clearables.Contains(clearedType))

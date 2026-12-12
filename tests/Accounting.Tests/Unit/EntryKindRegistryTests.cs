@@ -70,7 +70,7 @@ public class EntryKindRegistryTests
     {
         var definition = EntryKindRegistry.For(kind);
 
-        Assert.Equal(Settlement.Assignables.Contains(kind), definition.CanSettle);
+        Assert.Equal(Settlement.Settleables.Contains(kind), definition.CanSettle);
         Assert.Equal(Settlement.Clearables.Contains(kind), definition.CanBeSettled);
     }
 }

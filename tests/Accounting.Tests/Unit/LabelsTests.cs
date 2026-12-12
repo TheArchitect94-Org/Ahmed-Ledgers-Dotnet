@@ -21,8 +21,8 @@ public class LabelsTests
             SettlementDate = new DateTime(2026, 12, 8),
         };
 
-        Assert.Equal("Assigning RC01/0001 on 2026-12-08 00:00:00", Labels.Settlement(settlement));
-        Assert.Equal("Settlement: Assigning RC01/0001 on 2026-12-08 00:00:00", Labels.Settlement(settlement, withType: true));
+        Assert.Equal("Settling RC01/0001 on 2026-12-08 00:00:00", Labels.Settlement(settlement));
+        Assert.Equal("Settlement: Settling RC01/0001 on 2026-12-08 00:00:00", Labels.Settlement(settlement, withType: true));
     }
 
     [Fact]

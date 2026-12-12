@@ -109,7 +109,7 @@ public static class EntryPosting
     }
 
     /// <summary>Clears as much of the entry's balance as the account allows, against its outstanding items oldest first.</summary>
-    public static async Task BulkAssignAsync(this AccountingDbContext db, Entry entry, CancellationToken ct = default)
+    public static async Task BulkSettleAsync(this AccountingDbContext db, Entry entry, CancellationToken ct = default)
     {
         var balance = await db.GetBalanceAsync(entry, ct);
         var account = await db.Unscoped<Account>().FirstAsync(a => a.Id == entry.AccountId, ct);

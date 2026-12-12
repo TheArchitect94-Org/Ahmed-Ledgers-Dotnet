@@ -41,7 +41,7 @@ public class EntryTests
         return tax;
     }
 
-    private static async Task AssignAsync(Harness h, Entry entry, Entry cleared, decimal amount)
+    private static async Task SettleAsync(Harness h, Entry entry, Entry cleared, decimal amount)
     {
         h.Db.Settlements.Add(new Settlement
         {
@@ -102,7 +102,7 @@ public class EntryTests
 
         for (var i = 0; i < 5; i++)
         {
-            await AssignAsync(h, entry, cleared, 10m);
+            await SettleAsync(h, entry, cleared, 10m);
         }
 
         var loaded = await h.Db.Entries
@@ -531,7 +531,7 @@ public class EntryTests
         var account = await h.AccountAsync(AccountType.Receivable);
         var entry = await JournalAsync(h, account, 50m);
         var cleared = await JournalAsync(h, account, 50m, credited: false);
-        await AssignAsync(h, entry, cleared, 50m);
+        await SettleAsync(h, entry, cleared, 50m);
 
         // The entry that clears another cannot be deleted while the clearance stands
         h.Db.Remove(entry);
@@ -607,16 +607,16 @@ public class EntryTests
         var entry = await JournalAsync(h, account, 125m);
         var cleared = await JournalAsync(h, account, 100m, credited: false);
 
-        Assert.True(await h.Db.IsAssignableAsync(entry));
+        Assert.True(await h.Db.IsSettleableAsync(entry));
         Assert.True(await h.Db.IsClearableAsync(entry));
-        Assert.True(await h.Db.IsAssignableAsync(cleared));
+        Assert.True(await h.Db.IsSettleableAsync(cleared));
         Assert.True(await h.Db.IsClearableAsync(cleared));
 
-        await AssignAsync(h, entry, cleared, 50m);
+        await SettleAsync(h, entry, cleared, 50m);
 
-        Assert.True(await h.Db.IsAssignableAsync(entry));
+        Assert.True(await h.Db.IsSettleableAsync(entry));
         Assert.False(await h.Db.IsClearableAsync(entry));
-        Assert.False(await h.Db.IsAssignableAsync(cleared));
+        Assert.False(await h.Db.IsSettleableAsync(cleared));
         Assert.True(await h.Db.IsClearableAsync(cleared));
     }
 

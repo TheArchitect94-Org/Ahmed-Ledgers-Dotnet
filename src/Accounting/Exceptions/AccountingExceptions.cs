@@ -164,8 +164,8 @@ public sealed class RedundantEntry(string? message = null) : AccountingException
 public sealed class SelfClearance(string? message = null) : AccountingException(
     "Entry cannot be used to clear itself", message);
 
-public sealed class UnassignableEntry(string entryKind, string assignableCodes, string? message = null) : AccountingException(
-    entryKind + " Entry cannot have settlements. Settlement Entry must be one of: " + assignableCodes, message);
+public sealed class UnsettleableEntry(string entryKind, string settleableCodes, string? message = null) : AccountingException(
+    entryKind + " Entry cannot have settlements. Settlement Entry must be one of: " + settleableCodes, message);
 
 public sealed class UnbalancedEntry(string? message = null) : AccountingException(
     "Total Debit amounts do not match total Credit amounts", message);

@@ -10,7 +10,7 @@ public class PublicApiTests
     [Fact]
     public void ExpectedMembersArePublic()
     {
-        Assert.True(typeof(Settlement).GetField("Assignables")!.IsPublic);
+        Assert.True(typeof(Settlement).GetField("Settleables")!.IsPublic);
         Assert.True(typeof(Settlement).GetField("Clearables")!.IsPublic);
         Assert.True(typeof(Account).GetField("Purchasables")!.IsPublic);
         Assert.True(typeof(AccountingPipeline).GetMethod("EntryNumberAsync")!.IsPublic);

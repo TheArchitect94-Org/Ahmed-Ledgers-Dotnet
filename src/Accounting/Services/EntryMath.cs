@@ -90,9 +90,9 @@ public static class EntryMath
     }
 
     /// <summary>Whether an entry can be settled.</summary>
-    public static async Task<bool> IsAssignableAsync(this AccountingDbContext db, Entry entry, CancellationToken ct = default)
+    public static async Task<bool> IsSettleableAsync(this AccountingDbContext db, Entry entry, CancellationToken ct = default)
     {
-        if (!Settlement.Assignables.Contains(entry.EntryKind))
+        if (!Settlement.Settleables.Contains(entry.EntryKind))
         {
             return false;
         }

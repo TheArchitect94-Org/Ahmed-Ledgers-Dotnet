@@ -47,8 +47,8 @@ public class Settlement : SegregatedModel
     /// <summary>The entry kinds that can be cleared by a settlement.</summary>
     public static readonly IReadOnlyList<EntryKind> Clearables = [EntryKind.Invoice, EntryKind.Bill, EntryKind.Journal];
 
-    /// <summary>The entry kinds that can assign (clear) a receivable or payable.</summary>
-    public static readonly IReadOnlyList<EntryKind> Assignables =
+    /// <summary>The entry kinds that can settle (clear) a receivable or payable.</summary>
+    public static readonly IReadOnlyList<EntryKind> Settleables =
         [EntryKind.Receipt, EntryKind.Payment, EntryKind.CreditNote, EntryKind.DebitNote, EntryKind.Journal];
 
     public long EntryId { get; set; }

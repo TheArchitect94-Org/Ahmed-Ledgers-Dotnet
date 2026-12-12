@@ -102,7 +102,7 @@ public static class Labels
     /// <summary>A settlement's description.</summary>
     public static string Settlement(Settlement settlement, bool withType = false)
     {
-        var label = $"Assigning {settlement.Entry!.Number} on {ModelConfiguration.FormatTimestamp(settlement.SettlementDate)}";
+        var label = $"Settling {settlement.Entry!.Number} on {ModelConfiguration.FormatTimestamp(settlement.SettlementDate)}";
         return withType ? $"Settlement: {label}" : label;
     }
 

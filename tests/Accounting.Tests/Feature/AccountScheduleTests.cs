@@ -49,7 +49,7 @@ public class AccountScheduleTests
         return line;
     }
 
-    private static async Task AssignAsync(Harness h, Entry by, long targetId, string clearedType, decimal amount)
+    private static async Task SettleAsync(Harness h, Entry by, long targetId, string clearedType, decimal amount)
     {
         h.Db.Settlements.Add(new Settlement
         {
@@ -106,7 +106,7 @@ public class AccountScheduleTests
         receipt.EntryDate = DateTime.Now;
         receipt.Narration = "receipt";
         await PostInCurrencyAsync(h, receipt, Harness.Line(await h.AccountAsync(AccountType.Bank, currency: currency), 100m), currency, rate);
-        await AssignAsync(h, receipt, balance.Id, SettlementTarget.Balance, 15m);
+        await SettleAsync(h, receipt, balance.Id, SettlementTarget.Balance, 15m);
 
         // An invoice of 100 with tax, cleared 50 by a credit note of 50 with tax
         var invoice = Harness.NewEntry(EntryKind.Invoice);
@@ -120,7 +120,7 @@ public class AccountScheduleTests
         creditNote.EntryDate = DateTime.Now;
         creditNote.Narration = "credit note";
         await PostInCurrencyAsync(h, creditNote, await LineAsync(h, AccountType.OperatingRevenue, 50m, tax: true), currency, rate);
-        await AssignAsync(h, creditNote, invoice.Id, SettlementTarget.Entry, 50m);
+        await SettleAsync(h, creditNote, invoice.Id, SettlementTarget.Entry, 50m);
 
         // A journal debiting the account 75, cleared 30 by a credit journal of 30 (a credit journal is not part of the schedule)
         var debitJournal = Harness.NewEntry(EntryKind.Journal);
@@ -135,7 +135,7 @@ public class AccountScheduleTests
         creditJournal.EntryDate = DateTime.Now;
         creditJournal.Narration = "credit journal";
         await PostInCurrencyAsync(h, creditJournal, await LineAsync(h, AccountType.OtherExpense, 30m), currency, rate);
-        await AssignAsync(h, creditJournal, debitJournal.Id, SettlementTarget.Entry, 30m);
+        await SettleAsync(h, creditJournal, debitJournal.Id, SettlementTarget.Entry, 30m);
 
         var schedule = new AccountSchedule(h.Db, account, currency.Id);
         await schedule.GetEntriesAsync();
@@ -168,7 +168,7 @@ public class AccountScheduleTests
         payment.EntryDate = DateTime.Now;
         payment.Narration = "payment";
         await PostInCurrencyAsync(h, payment, Harness.Line(await h.AccountAsync(AccountType.Bank, currency: currency), 100m), currency, rate);
-        await AssignAsync(h, payment, balance.Id, SettlementTarget.Balance, 24m);
+        await SettleAsync(h, payment, balance.Id, SettlementTarget.Balance, 24m);
 
         // A bill of 300 with tax, cleared 85 by a debit note of 175 with tax
         var bill = Harness.NewEntry(EntryKind.Bill);
@@ -182,7 +182,7 @@ public class AccountScheduleTests
         debitNote.EntryDate = DateTime.Now;
         debitNote.Narration = "debit note";
         await PostInCurrencyAsync(h, debitNote, await LineAsync(h, AccountType.OverheadExpense, 175m, tax: true), currency, rate);
-        await AssignAsync(h, debitNote, bill.Id, SettlementTarget.Entry, 85m);
+        await SettleAsync(h, debitNote, bill.Id, SettlementTarget.Entry, 85m);
 
         // A debit journal of 180 on a payable (not part of the schedule), cleared 112.8 by a credit journal of 240 with tax
         var debitJournal = Harness.NewEntry(EntryKind.Journal);
@@ -197,7 +197,7 @@ public class AccountScheduleTests
         creditJournal.EntryDate = DateTime.Now;
         creditJournal.Narration = "credit journal";
         await PostInCurrencyAsync(h, creditJournal, await LineAsync(h, AccountType.OtherExpense, 240m, tax: true), currency, rate);
-        await AssignAsync(h, debitJournal, creditJournal.Id, SettlementTarget.Entry, 112.8m);
+        await SettleAsync(h, debitJournal, creditJournal.Id, SettlementTarget.Entry, 112.8m);
 
         var schedule = new AccountSchedule(h.Db, account, currency.Id);
         await schedule.GetEntriesAsync();
@@ -232,7 +232,7 @@ public class AccountScheduleTests
         payment1.EntryDate = DateTime.Now;
         payment1.Narration = "payment";
         await PostInCurrencyAsync(h, payment1, Harness.Line(await h.AccountAsync(AccountType.Bank), 100m), h.Currency, baseRate);
-        await AssignAsync(h, payment1, balance1.Id, SettlementTarget.Balance, 24m);
+        await SettleAsync(h, payment1, balance1.Id, SettlementTarget.Balance, 24m);
 
         var bill1 = Harness.NewEntry(EntryKind.Bill);
         bill1.AccountId = account.Id;
@@ -245,7 +245,7 @@ public class AccountScheduleTests
         note1.EntryDate = DateTime.Now;
         note1.Narration = "debit note";
         await PostInCurrencyAsync(h, note1, await LineAsync(h, AccountType.OverheadExpense, 175m, tax: true), h.Currency, baseRate);
-        await AssignAsync(h, note1, bill1.Id, SettlementTarget.Entry, 85m);
+        await SettleAsync(h, note1, bill1.Id, SettlementTarget.Entry, 85m);
 
         // Foreign currency: the same shapes in the foreign currency at 105
         var balance2 = await OpeningAsync(h, account, Side.Credit, 60m, foreign, 105m);
@@ -254,7 +254,7 @@ public class AccountScheduleTests
         payment2.EntryDate = DateTime.Now;
         payment2.Narration = "payment";
         await PostInCurrencyAsync(h, payment2, Harness.Line(await h.AccountAsync(AccountType.Bank, currency: foreign), 100m), foreign, rate);
-        await AssignAsync(h, payment2, balance2.Id, SettlementTarget.Balance, 24m);
+        await SettleAsync(h, payment2, balance2.Id, SettlementTarget.Balance, 24m);
 
         var bill2 = Harness.NewEntry(EntryKind.Bill);
         bill2.AccountId = account.Id;
@@ -267,7 +267,7 @@ public class AccountScheduleTests
         note2.EntryDate = DateTime.Now;
         note2.Narration = "foreign debit note";
         await PostInCurrencyAsync(h, note2, await LineAsync(h, AccountType.OverheadExpense, 175m, tax: true), foreign, rate);
-        await AssignAsync(h, note2, bill2.Id, SettlementTarget.Entry, 85m);
+        await SettleAsync(h, note2, bill2.Id, SettlementTarget.Entry, 85m);
 
         // All currencies: amounts in the reporting currency
         var all = new AccountSchedule(h.Db, account);
