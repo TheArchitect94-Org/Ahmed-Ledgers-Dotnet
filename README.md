@@ -137,7 +137,8 @@ A party is a person or organisation that entries and postings can be tagged with
 `Code`, a `Name`, a `Kind`, the optional `TaxNumber`, `Email` and `Phone`, and an `IsActive` flag (true by default). The parties
 of an entity form a flat list with no hierarchy.
 
-- **Kind.** A `PartyKind`: `Person`, `Organisation` or `Other` (`Person` is the default).
+- **Kind.** A `PartyKind`: `Person`, `Organisation` or `Other`. There is no default, so the kind must be set explicitly. A party whose
+  kind is `Undefined` (the zero value) is refused (`MissingPartyKind`), and so is an entry whose party has an undefined kind.
 - **Code and name.** Both are required (`InvalidParty`). The code is unique among the non-deleted parties of the entity, ignoring
   case (`DuplicatePartyCode`).
 - **Optional or required.** `Entry.PartyId` is optional. `LedgerOptions.PartyRequiredFor` lists the account types that need a party.
@@ -263,4 +264,4 @@ other value exits with code 2. `--table-prefix` names the prefix of the library'
 
 ## Status
 
-Test run: 533 total, 533 passed, 0 failed, 0 skipped.
+Test run: 535 total, 535 passed, 0 failed, 0 skipped.

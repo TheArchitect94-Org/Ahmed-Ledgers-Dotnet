@@ -222,6 +222,10 @@ public sealed class PartyRequired(string accountLabel, string? message = null) :
 public sealed class PartyInUse(string partyLabel, string? message = null) : LedgerException(
     "Party " + partyLabel + " cannot be deleted because postings use it", message);
 
+/// <summary>A party has no Kind: its Kind must be set explicitly to Person, Organisation or Other.</summary>
+public sealed class MissingPartyKind(string? message = null) : LedgerException(
+    "A Party must have a Kind", message);
+
 /// <summary>A party cannot be used: it is in another entity, deleted, inactive, or has a missing code or name.</summary>
 public sealed class InvalidParty(string reason, string? message = null) : LedgerException(
     "Party " + reason, message);

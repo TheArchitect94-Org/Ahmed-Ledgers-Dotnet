@@ -8,7 +8,7 @@ public class Party : SegregatedModel
 
     public string Name { get; set; } = "";
 
-    public PartyKind Kind { get; set; } = PartyKind.Person;
+    public PartyKind Kind { get; set; }
 
     public string? TaxNumber { get; set; }
 

@@ -73,6 +73,29 @@ public class PartyTests
     }
 
     [Fact]
+    public async Task PartyWithoutAKindIsRefused()
+    {
+        await using var h = await Harness.CreateAsync();
+
+        var error = await Assert.ThrowsAsync<MissingPartyKind>(() => PartyAsync(h, "P1", kind: (PartyKind)0));
+        Assert.Equal("A Party must have a Kind", error.Message);
+    }
+
+    [Fact]
+    public async Task EntryWhosePartyHasNoKindIsRefused()
+    {
+        await using var h = await Harness.CreateAsync();
+        var receivable = await h.AccountAsync(AccountType.Receivable, "Debtors");
+        var revenue = await h.AccountAsync(AccountType.OperatingRevenue, "Sales");
+        var party = await PartyAsync(h, "P1", "Acme");
+        await h.Db.Parties.Where(p => p.Id == party.Id).ExecuteUpdateAsync(s => s.SetProperty(p => p.Kind, (PartyKind)0));
+        h.Db.ChangeTracker.Clear();
+
+        var error = await Assert.ThrowsAsync<MissingPartyKind>(() => h.Db.PostAsync(Invoice(receivable, revenue, 100, party, DateTime.Now)));
+        Assert.Equal("A Party must have a Kind", error.Message);
+    }
+
+    [Fact]
     public async Task DuplicateCodeIsRefusedIgnoringCase()
     {
         await using var h = await Harness.CreateAsync();
@@ -88,7 +111,7 @@ public class PartyTests
         await using var h = await Harness.CreateAsync();
         var other = await OtherEntityAsync(h);
         await using var anonymous = h.AnonymousDb();
-        var foreign = new Party { Code = "FOREIGN", Name = "Foreign", EntityId = other.Id };
+        var foreign = new Party { Code = "FOREIGN", Name = "Foreign", Kind = PartyKind.Person, EntityId = other.Id };
         anonymous.Parties.Add(foreign);
         await anonymous.SaveChangesAsync();
         var receivable = await h.AccountAsync(AccountType.Receivable, "Debtors");

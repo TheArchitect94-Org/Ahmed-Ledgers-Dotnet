@@ -27,6 +27,11 @@ internal sealed class PartyRule : ISaveRule
             throw new InvalidParty("name is required");
         }
 
+        if (party.Kind == PartyKind.Undefined)
+        {
+            throw new MissingPartyKind();
+        }
+
         await EnsureUniquePartyCodeAsync(db, party, ct);
     }
 
@@ -90,6 +95,11 @@ internal sealed class PartyRule : ISaveRule
             if (!party.IsActive)
             {
                 throw new InvalidParty(label + " is inactive");
+            }
+
+            if (party.Kind == PartyKind.Undefined)
+            {
+                throw new MissingPartyKind();
             }
         }
 

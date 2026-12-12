@@ -97,9 +97,10 @@ public enum DocumentKind
     Other,
 }
 
-/// <summary>Kinds of party.</summary>
+/// <summary>Kinds of party. Undefined is refused: a party's Kind must be set explicitly.</summary>
 public enum PartyKind
 {
+    Undefined = 0,
     Person = 1,
     Organisation,
     Other,
