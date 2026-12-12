@@ -25,6 +25,7 @@ public static class AccountingPipeline
         new PeriodRateRule(),
         new BalanceRule(),
         new DocumentRule(),
+        new EntryRule(),
     ];
 
     internal static async Task PrepareAsync(AccountingDbContext db, CancellationToken ct)
@@ -129,9 +130,6 @@ public static class AccountingPipeline
             case EntryLine entryLine:
                 await ProcessLineAsync(db, tracked, entryLine, ct);
                 break;
-            case Entry entry:
-                await ProcessEntryAsync(db, tracked, entry, ct);
-                break;
             case Settlement settlement:
                 await ProcessSettlementAsync(db, tracked, settlement, ct);
                 break;
@@ -197,120 +195,15 @@ public static class AccountingPipeline
 
     // ---- Entries ----------------------------------------------------------------------------
 
-    private static async Task ProcessEntryAsync(AccountingDbContext db, EntityEntry tracked, Entry entry, CancellationToken ct)
-    {
-        var options = db.AccountingOptions;
-        var entity = await db.RequireEntityAsync(entry.EntityId, ct);
-
-        var account = entry.AccountId == 0
-            ? null
-            : entry.Account is { } loadedAccount && loadedAccount.Id == entry.AccountId
-                ? loadedAccount
-                : await db.Unscoped<Account>().FirstOrDefaultAsync(a => a.Id == entry.AccountId, ct);
-        entry.ValidateMainAccount(account!, options);
-        if (account is null)
-        {
-            throw new MissingAccount(Entries.Rules.TypeLabel(db.AccountingOptions, entry.EntryKind));
-        }
-
-        if (await AccountRule.HasChildrenAsync(db, account.Id, ct))
-        {
-            throw new GroupAccount(Labels.Account(options, account, true));
-        }
-
-        entry.Account = account;
-
-        if (entry.CostCentre is { Id: not 0 } navigatedCostCentre)
-        {
-            entry.CostCentreId = navigatedCostCentre.Id;
-        }
-
-        var checkCostCentre = tracked.State == EntityState.Added
-            || tracked.Property(nameof(Entry.AccountId)).IsModified
-            || tracked.Property(nameof(Entry.CostCentreId)).IsModified;
-        entry.CostCentre = await CostCentreRule.CheckCostCentreUseAsync(db, account, entry.EntityId, entry.CostCentreId, entry.CostCentre,
-            checkCostCentre, ct);
-
-        // Exchange rate and currency.
-        if (entry.ExchangeRateId == 0 && entry.ExchangeRate is null)
-        {
-            entry.ExchangeRate = await db.FindOrAddDefaultRateAsync(entity, ct);
-        }
-        else if (entry.ExchangeRate is null)
-        {
-            entry.ExchangeRate = await db.Unscoped<ExchangeRate>().FirstAsync(r => r.Id == entry.ExchangeRateId, ct);
-        }
-
-        if (entry.CurrencyId == 0)
-        {
-            entry.CurrencyId = entry.ExchangeRate!.CurrencyId;
-        }
-
-        // Date and period.
-        entry.EntryDate = PeriodMath.ToSecond(entry.EntryDate);
-        var period = await db.GetPeriodAsync(entry.EntryDate, entity, ct);
-        if (entity.PeriodStartFor(entry.EntryDate) == entry.EntryDate)
-        {
-            throw new InvalidEntryDate();
-        }
-
-        if (period.Status == PeriodStatus.Closed)
-        {
-            throw new ClosedPeriod(period.CalendarYear);
-        }
-
-        if (period.Status == PeriodStatus.Adjusting && entry.EntryKind != EntryKind.Journal)
-        {
-            throw new AdjustingPeriod(Entries.Rules.TypeLabel(db.AccountingOptions, EntryKind.Journal));
-        }
-
-        var reportingCurrency = entity.CurrencyId ?? 0;
-        if (options.SingleCurrency.Contains(account.AccountType)
-            && account.CurrencyId != entry.CurrencyId
-            && entry.CurrencyId != reportingCurrency)
-        {
-            throw new InvalidCurrency("Entry", Labels.Account(options, account, true));
-        }
-
-        if (entry.CurrencyId == 0)
-        {
-            entry.CurrencyId = account.CurrencyId;
-        }
-
-        if (string.IsNullOrEmpty(entry.Number))
-        {
-            entry.Number = await NextEntryNumberAsync(db, entry.EntryKind, entry.EntryDate, period, entity, ct);
-        }
-
-        entry.ValidateBeforeSave(options);
-
-        await FlushLinesAsync(db, entry, ct);
-    }
-
     public static async Task<string> EntryNumberAsync(AccountingDbContext db, EntryKind type, DateTime date,
         Entity? entity = null, CancellationToken ct = default)
     {
         var owner = await db.RequireEntityAsync(db.ResolveEntityId(entity?.Id ?? 0), ct);
         var period = await db.GetPeriodAsync(date, owner, ct);
-        return await NextEntryNumberAsync(db, type, date, period, owner, ct);
+        return await EntryRule.NextEntryNumberAsync(db, type, date, period, owner, ct);
     }
 
-    internal static async Task<string> NextEntryNumberAsync(AccountingDbContext db, EntryKind type, DateTime date,
-        Period period, Entity entity, CancellationToken ct)
-    {
-        var code = EntryKinds.Code(type);
-        var start = entity.PeriodStartFor(date);
-        var end = PeriodMath.EndOfDay(entity.PeriodEndFor(date));
-        var count = await db.Entries.IgnoreQueryFilters()
-            .Where(t => t.EntityId == entity.Id
-                        && EF.Property<string>(t, "entry_kind") == code
-                        && t.EntryDate >= start
-                        && t.EntryDate <= end)
-            .CountAsync(ct);
-        return $"{code}{period.PeriodCount:00}/{count + 1:0000}";
-    }
-
-    private static async Task FlushLinesAsync(AccountingDbContext db, Entry entry, CancellationToken ct)
+    internal static async Task FlushLinesAsync(AccountingDbContext db, Entry entry, CancellationToken ct)
     {
         if (entry.StagedLines.Count == 0)
         {
