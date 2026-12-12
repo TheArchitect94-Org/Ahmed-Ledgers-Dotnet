@@ -23,6 +23,14 @@ public sealed class DebitCredit
     public decimal Credit { get; set; }
 }
 
+/// <summary>The result of a trial balance for a period.</summary>
+public sealed record TrialBalanceResult(
+    Period? Period,
+    decimal Debit,
+    decimal Credit,
+    IReadOnlyDictionary<string, IReadOnlyDictionary<string, TrialBalanceGroup>> Accounts,
+    IReadOnlyDictionary<string, DebitCredit> Results);
+
 /// <summary>The trial balance of a period.</summary>
 public sealed class TrialBalance : FinancialStatement
 {
@@ -50,8 +58,8 @@ public sealed class TrialBalance : FinancialStatement
     /// <summary>The debit and credit totals of the income statement and the balance sheet accounts.</summary>
     public Dictionary<string, DebitCredit> Results { get; } = [];
 
-    /// <summary>Loads the closing balance of every account of the entity and sorts it under the income statement or the balance sheet.</summary>
-    public async Task GetSectionsAsync(CancellationToken ct = default)
+    /// <summary>Loads the closing balance of every account of the entity, sorts it under the income statement or the balance sheet, and returns the result.</summary>
+    public async Task<TrialBalanceResult> GetSectionsAsync(CancellationToken ct = default)
     {
         await LoadPeriodAsync(EndDate, ct);
         Debit = 0m;
@@ -93,6 +101,9 @@ public sealed class TrialBalance : FinancialStatement
                 AddTo(Statements.BalanceSheet, account, balance);
             }
         }
+
+        return new TrialBalanceResult(Period, Debit, Credit, Snapshot(Accounts),
+            new Dictionary<string, DebitCredit>(Results));
     }
 
     private void AddTo(string statement, Account account, decimal balance)
