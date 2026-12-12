@@ -198,4 +198,73 @@ public class AccountTreeTests
         Assert.Equal(new[] { middle.Id, leaf.Id }.OrderBy(id => id), descendants.OrderBy(id => id));
         Assert.Empty(await AccountTree.DescendantIdsAsync(h.Db, leaf.Id, default));
     }
+
+    [Fact]
+    public async Task ParentGivenByNavigationOfDifferentTypeIsRefused()
+    {
+        await using var h = await Harness.CreateAsync();
+        var parent = await h.AccountAsync(AccountType.Bank, "Bank group");
+        h.Db.Accounts.Add(new Account
+        {
+            Name = "Receivable child",
+            AccountType = AccountType.Receivable,
+            CurrencyId = h.Currency.Id,
+            EntityId = h.Entity.Id,
+            ParentAccount = parent,
+        });
+
+        var error = await Assert.ThrowsAsync<InvalidParentAccount>(() => h.Db.SaveChangesAsync());
+        Assert.Equal("Parent Account must be of Type " + Labels.AccountType(h.Options, AccountType.Bank), error.Message);
+    }
+
+    [Fact]
+    public async Task NewParentGivenByNavigationOfDifferentTypeIsRefused()
+    {
+        await using var h = await Harness.CreateAsync();
+        var parent = new Account
+        {
+            Name = "New bank group",
+            AccountType = AccountType.Bank,
+            CurrencyId = h.Currency.Id,
+            EntityId = h.Entity.Id,
+        };
+        h.Db.Accounts.Add(new Account
+        {
+            Name = "Receivable child",
+            AccountType = AccountType.Receivable,
+            CurrencyId = h.Currency.Id,
+            EntityId = h.Entity.Id,
+            ParentAccount = parent,
+        });
+
+        var error = await Assert.ThrowsAsync<InvalidParentAccount>(() => h.Db.SaveChangesAsync());
+        Assert.Equal("Parent Account must be of Type " + Labels.AccountType(h.Options, AccountType.Bank), error.Message);
+    }
+
+    [Fact]
+    public async Task NewParentGivenByNavigationIsSavedWithChild()
+    {
+        await using var h = await Harness.CreateAsync();
+        var parent = new Account
+        {
+            Name = "New bank group",
+            AccountType = AccountType.Bank,
+            EntityId = h.Entity.Id,
+        };
+        var child = new Account
+        {
+            Name = "New bank child",
+            AccountType = AccountType.Bank,
+            EntityId = h.Entity.Id,
+            ParentAccount = parent,
+        };
+        h.Db.Accounts.Add(child);
+        h.Db.Accounts.Add(parent);
+
+        await h.Db.SaveChangesAsync();
+
+        Assert.Equal(h.Currency.Id, parent.CurrencyId);
+        Assert.Equal(parent.Id, child.ParentAccountId);
+        Assert.Equal(h.Currency.Id, child.CurrencyId);
+    }
 }

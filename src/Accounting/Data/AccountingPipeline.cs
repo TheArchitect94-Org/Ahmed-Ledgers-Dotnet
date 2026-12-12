@@ -23,6 +23,7 @@ public static class AccountingPipeline
                             || (e.State == EntityState.Unchanged && e.Entity is Entry { StagedLines.Count: > 0 }))
                 .Where(e => !handled.Contains(e.Entity))
                 .OrderBy(e => Rank(e.Entity))
+                .ThenBy(e => AccountDepth(e.Entity))
                 .ToList();
 
             if (pending.Count == 0)
@@ -63,6 +64,24 @@ public static class AccountingPipeline
         Tombstone => 15,
         _ => 16,
     };
+
+    // A parent sits above its children, so it is processed first and its final Type and Currency are known.
+    private static int AccountDepth(object entity)
+    {
+        if (entity is not Account account)
+        {
+            return 0;
+        }
+
+        var depth = 0;
+        var visited = new HashSet<Account>(ReferenceEqualityComparer.Instance) { account };
+        for (var parent = account.ParentAccount; parent is not null && visited.Add(parent); parent = parent.ParentAccount)
+        {
+            depth++;
+        }
+
+        return depth;
+    }
 
     private static async Task ProcessAsync(AccountingDbContext db, EntityEntry tracked, CancellationToken ct)
     {
@@ -244,7 +263,17 @@ public static class AccountingPipeline
             throw new InvalidParentAccount("has child Accounts, so its Type and Currency cannot change");
         }
 
-        if (account.ParentAccountId is { } parentId)
+        var navigatedParent = account.ParentAccount;
+        if (navigatedParent is { Id: not 0 })
+        {
+            account.ParentAccountId = navigatedParent.Id;
+        }
+
+        if (navigatedParent is { Id: 0 })
+        {
+            await ValidateNewParentAsync(db, account, navigatedParent, ct);
+        }
+        else if (account.ParentAccountId is { } parentId)
         {
             await ValidateParentAsync(db, tracked, account, parentId, ct);
         }
@@ -271,7 +300,6 @@ public static class AccountingPipeline
 
     private static async Task ValidateParentAsync(AccountingDbContext db, EntityEntry tracked, Account account, long parentId, CancellationToken ct)
     {
-        var options = db.AccountingOptions;
         if (parentId == account.Id)
         {
             throw new InvalidParentAccount("cannot be the Account itself");
@@ -279,6 +307,31 @@ public static class AccountingPipeline
 
         var parent = await db.Unscoped<Account>().FirstOrDefaultAsync(a => a.Id == parentId && a.DeletedAt == null, ct)
             ?? throw new InvalidParentAccount("does not exist");
+        ValidateParentFields(db.AccountingOptions, account, parent);
+        await EnsureNoCycleAsync(db, account, parent, ct);
+
+        var gainsChild = tracked.State == EntityState.Added
+            || tracked.OriginalValues.GetValue<long?>(nameof(Account.ParentAccountId)) != parentId;
+        if (gainsChild && await HasEntriesAsync(db, parentId, ct))
+        {
+            throw new InvalidParentAccount("already has postings, balances or entries, so it cannot gain a child Account");
+        }
+    }
+
+    // A parent saved in the same pass has no id yet and no postings, so only its own fields and ancestry are checked.
+    private static async Task ValidateNewParentAsync(AccountingDbContext db, Account account, Account parent, CancellationToken ct)
+    {
+        if (ReferenceEquals(parent, account))
+        {
+            throw new InvalidParentAccount("cannot be the Account itself");
+        }
+
+        ValidateParentFields(db.AccountingOptions, account, parent);
+        await EnsureNoCycleAsync(db, account, parent, ct);
+    }
+
+    private static void ValidateParentFields(AccountingOptions options, Account account, Account parent)
+    {
         if (parent.EntityId != account.EntityId)
         {
             throw new InvalidParentAccount("must belong to the same Entity");
@@ -293,14 +346,17 @@ public static class AccountingPipeline
         {
             throw new InvalidParentAccount("must have the same Currency");
         }
+    }
 
-        var visited = new HashSet<long> { parent.Id };
+    private static async Task EnsureNoCycleAsync(AccountingDbContext db, Account account, Account parent, CancellationToken ct)
+    {
+        var visited = new HashSet<Account>(ReferenceEqualityComparer.Instance) { parent };
         var ancestor = parent;
-        while (ancestor.ParentAccountId is { } up)
+        while (await ParentOfAsync(db, ancestor, ct) is { } up)
         {
-            if (up == account.Id)
+            if (ReferenceEquals(up, account) || (account.Id != 0 && up.Id == account.Id))
             {
-                throw new AccountCycle(Labels.Account(options, account, true));
+                throw new AccountCycle(Labels.Account(db.AccountingOptions, account, true));
             }
 
             if (!visited.Add(up))
@@ -308,19 +364,20 @@ public static class AccountingPipeline
                 break;
             }
 
-            ancestor = await db.Unscoped<Account>().FirstOrDefaultAsync(a => a.Id == up, ct);
-            if (ancestor is null)
-            {
-                break;
-            }
+            ancestor = up;
+        }
+    }
+
+    private static async Task<Account?> ParentOfAsync(AccountingDbContext db, Account account, CancellationToken ct)
+    {
+        if (account.ParentAccount is { } navigated)
+        {
+            return navigated;
         }
 
-        var gainsChild = tracked.State == EntityState.Added
-            || tracked.OriginalValues.GetValue<long?>(nameof(Account.ParentAccountId)) != parentId;
-        if (gainsChild && await HasEntriesAsync(db, parentId, ct))
-        {
-            throw new InvalidParentAccount("already has postings, balances or entries, so it cannot gain a child Account");
-        }
+        return account.ParentAccountId is { } id
+            ? await db.Unscoped<Account>().FirstOrDefaultAsync(a => a.Id == id, ct)
+            : null;
     }
 
     internal static async Task<bool> HasChildrenAsync(AccountingDbContext db, long accountId, CancellationToken ct)

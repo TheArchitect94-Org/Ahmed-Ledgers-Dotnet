@@ -10,10 +10,9 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Accounting.Migrations;
 
 [DbContext(typeof(AccountingDbContext))]
-[Migration("20261211235405_InitialCreate")]
-partial class _20261211235405_InitialCreate
+[Migration("20261212004755_InitialCreate")]
+partial class _20261212004755_InitialCreate
 {
-    /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
