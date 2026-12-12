@@ -104,7 +104,7 @@ internal sealed class EntryRule : ISaveRule
 
         entry.ValidateBeforeSave(options);
 
-        await AccountingPipeline.FlushLinesAsync(db, entry, ct);
+        await LineRule.FlushLinesAsync(db, entry, ct);
     }
 
     internal static async Task<string> NextEntryNumberAsync(AccountingDbContext db, EntryKind type, DateTime date,
