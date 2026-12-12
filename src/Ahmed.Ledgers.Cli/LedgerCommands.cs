@@ -28,8 +28,8 @@ public static class LedgerCommands
     public static string Usage =>
         """
         Usage:
-          accounting-cli audit-balances [--entity <id>] --connection <text> [--provider sqlite] [--table-prefix <prefix>]
-          accounting-cli repair-balances [--entity <id>] --connection <text> [--provider sqlite] [--table-prefix <prefix>] [--apply]
+          ledgers-cli audit-balances [--entity <id>] --connection <text> [--provider sqlite] [--table-prefix <prefix>]
+          ledgers-cli repair-balances [--entity <id>] --connection <text> [--provider sqlite] [--table-prefix <prefix>] [--apply]
 
         Options:
           --entity <id>        The entity to check. Without it, every entity is checked.

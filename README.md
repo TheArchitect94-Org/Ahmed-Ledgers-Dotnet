@@ -6,7 +6,7 @@ double-entry accounting library by Edward Mungai.
 ## Projects
 
 - `src/Ahmed.Ledgers`: the library (`LedgerDbContext`, models, posting pipeline, postings, balances, statements, migrations).
-- `src/Ahmed.Ledgers.Cli`: the `accounting-cli` command-line tool (`audit-balances`, `repair-balances`).
+- `src/Ahmed.Ledgers.Cli`: the `ledgers-cli` command-line tool (`audit-balances`, `repair-balances`).
 - `tests/Ahmed.Ledgers.Tests`: xUnit tests on in-memory SQLite databases.
 
 ## Setup
@@ -177,9 +177,9 @@ Things the migration does not cover:
 ## Command-line tool
 
 ```
-accounting-cli audit-balances --connection "Data Source=ledgers.db"                 # every entity
-accounting-cli audit-balances --entity 1 --connection "Data Source=ledgers.db"
-accounting-cli repair-balances --entity 1 --connection "Data Source=ledgers.db" [--apply]
+ledgers-cli audit-balances --connection "Data Source=ledgers.db"                 # every entity
+ledgers-cli audit-balances --entity 1 --connection "Data Source=ledgers.db"
+ledgers-cli repair-balances --entity 1 --connection "Data Source=ledgers.db" [--apply]
 ```
 
 `--connection` is required. `--entity` limits the check to one entity; without it every entity is checked. `--provider sqlite` is the default and the only provider supported; any
@@ -221,8 +221,8 @@ other value exits with code 2. `--table-prefix` names the prefix of the library'
 - **Aging schedules** are scoped to the entity.
 - **Removing a tax** from a line removes only that tax.
 - **Default currency rate** takes the latest `ValidFrom` rate.
-- **The command is `accounting-cli`, not `accounting`.** A program named `accounting` would overwrite the library's
-  `Ahmed.Ledgers.dll` on a case-insensitive file system.
+- **The command is `ledgers-cli`.** The CLI is a separate assembly, so its name does not clash with the library's
+  `Ahmed.Ledgers.dll`.
 
 ## Status
 

@@ -7,7 +7,7 @@
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <RootNamespace>Ahmed.Ledgers.Cli</RootNamespace>
-    <AssemblyName>accounting-cli</AssemblyName>
+    <AssemblyName>ledgers-cli</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>
