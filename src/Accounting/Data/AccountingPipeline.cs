@@ -18,6 +18,7 @@ public static class AccountingPipeline
         new StampRule(),
         new SoftDeleteRule(),
         new RecyclingRule(),
+        new EntityRule(),
     ];
 
     internal static async Task PrepareAsync(AccountingDbContext db, CancellationToken ct)
@@ -119,9 +120,6 @@ public static class AccountingPipeline
 
         switch (tracked.Entity)
         {
-            case Entity entity:
-                ValidateEntity(db, entity);
-                break;
             case ExchangeRate rate:
                 rate.Rate = Math.Abs(rate.Rate);
                 break;
@@ -298,19 +296,6 @@ public static class AccountingPipeline
     }
 
     // ---- Entities, currencies, accounts ----------------------------------------------------------
-
-    private static void ValidateEntity(AccountingDbContext db, Entity entity)
-    {
-        var options = db.AccountingOptions;
-        if (string.IsNullOrEmpty(entity.Locale))
-        {
-            entity.Locale = options.Locales[0];
-        }
-        else if (!options.Locales.Contains(entity.Locale))
-        {
-            throw new UnconfiguredLocale(entity.Locale);
-        }
-    }
 
     private static async Task ProcessAccountAsync(AccountingDbContext db, EntityEntry tracked, Account account, CancellationToken ct)
     {
