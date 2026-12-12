@@ -5,6 +5,12 @@ using Accounting.Support;
 
 namespace Accounting.Reports;
 
+/// <summary>The cash flow statement for a period.</summary>
+public sealed record CashFlowStatementResult(
+    Period? Period,
+    IReadOnlyDictionary<string, decimal> Balances,
+    IReadOnlyDictionary<string, decimal> Results);
+
 /// <summary>The cash flow statement for a period, using the indirect method.</summary>
 public sealed class CashFlowStatement : FinancialStatement
 {
@@ -41,8 +47,8 @@ public sealed class CashFlowStatement : FinancialStatement
     /// <summary>Operations, investment and financing cash flows.</summary>
     public Dictionary<string, decimal> Results { get; } = [];
 
-    /// <summary>Loads the movements and works out the results.</summary>
-    public async Task GetSectionsAsync(CancellationToken ct = default)
+    /// <summary>Loads the movements, works out the results and returns them.</summary>
+    public async Task<CashFlowStatementResult> GetSectionsAsync(CancellationToken ct = default)
     {
         await LoadPeriodAsync(EndDate, ct);
         Balances.Clear();
@@ -75,6 +81,8 @@ public sealed class CashFlowStatement : FinancialStatement
 
         Results[Statements.EndCashBalance] = Balances[Statements.StartCashBalance] + Balances[Statements.NetCashFlow];
         Results[Statements.CashbookBalance] = bank.SectionClosingBalance;
+
+        return new CashFlowStatementResult(Period, new Dictionary<string, decimal>(Balances), new Dictionary<string, decimal>(Results));
     }
 
     public string ToText()
