@@ -59,22 +59,22 @@ public sealed class AccountSchedule
     public DateTime EndDate => _endDate;
 
     /// <summary>The uncleared opening balances and entries, balances first.</summary>
-    public List<ScheduleLine> Entries { get; } = [];
+    internal List<ScheduleLine> Entries { get; } = [];
 
     /// <summary>The sum of the original amounts of the lines.</summary>
-    public decimal OriginalAmount { get; private set; }
+    internal decimal OriginalAmount { get; private set; }
 
     /// <summary>The sum of the amounts cleared by the end date.</summary>
-    public decimal AmountCleared { get; private set; }
+    internal decimal AmountCleared { get; private set; }
 
     /// <summary>The sum of the uncleared amounts.</summary>
-    public decimal UnclearedAmount { get; private set; }
+    internal decimal UnclearedAmount { get; private set; }
 
     /// <summary>The sum of the ages of the lines, in days.</summary>
-    public int TotalAge { get; private set; }
+    internal int TotalAge { get; private set; }
 
     /// <summary>The average age of the lines in whole days, rounded half away from zero.</summary>
-    public decimal AverageAge { get; private set; }
+    internal decimal AverageAge { get; private set; }
 
     /// <summary>Loads the schedule and returns it.</summary>
     public async Task<AccountScheduleResult> GetEntriesAsync(CancellationToken ct = default)

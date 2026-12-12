@@ -43,10 +43,10 @@ public sealed class TrialBalance : FinancialStatement
     public DateTime EndDate { get; }
 
     /// <summary>The accounts of each account type under each of the two statements.</summary>
-    public Dictionary<string, Dictionary<string, TrialBalanceGroup>> Accounts { get; } = [];
+    internal Dictionary<string, Dictionary<string, TrialBalanceGroup>> Accounts { get; } = [];
 
     /// <summary>The debit and credit totals of the income statement and the balance sheet accounts.</summary>
-    public Dictionary<string, DebitCredit> Results { get; } = [];
+    internal Dictionary<string, DebitCredit> Results { get; } = [];
 
     /// <summary>Loads the closing balance of every account of the entity, sorts it under the income statement or the balance sheet, and returns the result.</summary>
     public async Task<TrialBalanceResult> GetSectionsAsync(CancellationToken ct = default)

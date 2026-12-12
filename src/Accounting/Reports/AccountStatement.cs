@@ -46,13 +46,13 @@ public sealed class AccountStatement
     public DateTime EndDate { get; }
 
     /// <summary>The balance at the start of the statement.</summary>
-    public decimal OpeningBalance { get; private set; }
+    internal decimal OpeningBalance { get; private set; }
 
     /// <summary>The balance at the end of the statement: the opening balance and every entry's contribution.</summary>
-    public decimal ClosingBalance { get; private set; }
+    internal decimal ClosingBalance { get; private set; }
 
     /// <summary>The entries of the statement, in date order.</summary>
-    public List<StatementLine> Entries { get; } = [];
+    internal List<StatementLine> Entries { get; } = [];
 
     /// <summary>Loads the opening balance, the entries and the closing balance, and returns the statement.</summary>
     public async Task<AccountStatementResult> GetEntriesAsync(CancellationToken ct = default)

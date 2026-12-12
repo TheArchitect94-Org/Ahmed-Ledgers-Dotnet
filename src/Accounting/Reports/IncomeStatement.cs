@@ -40,16 +40,16 @@ public sealed class IncomeStatement : FinancialStatement
     public DateTime EndDate { get; }
 
     /// <summary>Movement of each account type in each revenue and expense section.</summary>
-    public Dictionary<string, Dictionary<string, decimal>> Balances { get; } = [];
+    internal Dictionary<string, Dictionary<string, decimal>> Balances { get; } = [];
 
     /// <summary>The accounts of each account type in each section, grouped by category.</summary>
-    public Dictionary<string, Dictionary<string, IReadOnlyList<SectionCategory>>> Accounts { get; } = [];
+    internal Dictionary<string, Dictionary<string, IReadOnlyList<SectionCategory>>> Accounts { get; } = [];
 
     /// <summary>The total of each section.</summary>
-    public Dictionary<string, decimal> Totals { get; } = [];
+    internal Dictionary<string, decimal> Totals { get; } = [];
 
     /// <summary>Gross profit, total revenue and net profit.</summary>
-    public Dictionary<string, decimal> Results { get; } = [];
+    internal Dictionary<string, decimal> Results { get; } = [];
 
     /// <summary>Loads the balances of the statement's sections, works out its results and returns them.</summary>
     public async Task<IncomeStatementResult> GetSectionsAsync(CancellationToken ct = default)

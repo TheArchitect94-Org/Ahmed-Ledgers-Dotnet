@@ -36,15 +36,15 @@ await db.PostAsync(sale);
 
 var balances = await db.ClosingBalanceAsync(receivable);          // by currency id
 var statement = new BalanceSheet(db, entity);
-await statement.GetSectionsAsync();
-decimal netAssets = statement.Results["NET_ASSETS"];
+var result = await statement.GetSectionsAsync();
+decimal netAssets = result.Results["NET_ASSETS"];
 Console.Write(statement.ToText());                                // the statement as text
 ```
 
-Statements are `IncomeStatement`, `BalanceSheet`, `CashFlowStatement` and `TrialBalance`. Their maps are keyed by section names such
+Statements are `IncomeStatement`, `BalanceSheet`, `CashFlowStatement` and `TrialBalance`. The result's maps are keyed by section names such
 as `ASSETS` or `NET_PROFIT`, and by account types as upper snake names such as `NON_CURRENT_ASSET`. `ToText()` (and
 `ToText(TextWriter)`) lays out the three printable statements as text. The names come from `AccountingOptions.StatementNames`
-and `AccountNames`. `GetSectionsAsync` returns an immutable result record; the same figures stay in the `Results` map.
+and `AccountNames`. `GetSectionsAsync` returns an immutable result record, and the report's working state is internal.
 
 Two accessors expose posting internals. `PostingHashPayloadAsync` returns the text a posting row's hash is computed from, and
 `PostForexAsync` posts the realised gain or loss of a settlement. A saved settlement already posts that gain or loss when
@@ -193,7 +193,7 @@ other value exits with code 2. `--table-prefix` names the prefix of the library'
 - **The user is explicit.** It comes from `IAccountingUserContext`, and reports take the entity as an argument.
 - **Async throughout**, and `decimal` amounts.
 - **Statements are idempotent.** `GetSectionsAsync` starts from empty maps, so calling it twice gives the same figures.
-- **Report results are records.** `GetSectionsAsync` and `GetEntriesAsync` return a record built once from the report's maps at the end of the call. The report's maps and properties keep the values of the last call.
+- **Report results are records.** `GetSectionsAsync` and `GetEntriesAsync` return a record built once from the report's maps at the end of the call. The report keeps no public figures: a second call starts again from empty working state.
 - **Lines take their entry's entity** when they are not given one.
 - **Line checks.** `AddLineAsync` runs the line checks at the call. The synchronous `AddLine` only stages the line, and the same checks run on save.
 - **Report text uses `\n` line endings.**

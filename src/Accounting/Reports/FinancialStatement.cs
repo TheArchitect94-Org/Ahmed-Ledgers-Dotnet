@@ -25,16 +25,16 @@ public abstract class FinancialStatement
     public Entity Entity { get; }
 
     /// <summary>The sum of the positive closing balances of the statement's accounts.</summary>
-    public decimal Debit { get; protected set; }
+    internal decimal Debit { get; set; }
 
     /// <summary>The sum of the absolute values of the negative closing balances of the statement's accounts.</summary>
-    public decimal Credit { get; protected set; }
+    internal decimal Credit { get; set; }
 
     /// <summary>The key of an account type in the statement maps.</summary>
     public static string Key(AccountType type) => ModelConfiguration.ToUpperSnake(type.ToString());
 
     /// <summary>The period of the statement's end date, found by <c>GetSectionsAsync</c>.</summary>
-    public Period? Period { get; protected set; }
+    internal Period? Period { get; set; }
 
     /// <summary>Finds the period that contains the date, without creating one.</summary>
     protected async Task LoadPeriodAsync(DateTime date, CancellationToken ct)

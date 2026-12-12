@@ -42,10 +42,10 @@ public sealed class CashFlowStatement : FinancialStatement
     public DateTime EndDate { get; }
 
     /// <summary>The movement of each section, and the profit, cash flow net and cash balances.</summary>
-    public Dictionary<string, decimal> Balances { get; } = [];
+    internal Dictionary<string, decimal> Balances { get; } = [];
 
     /// <summary>Operations, investment and financing cash flows.</summary>
-    public Dictionary<string, decimal> Results { get; } = [];
+    internal Dictionary<string, decimal> Results { get; } = [];
 
     /// <summary>Loads the movements, works out the results and returns them.</summary>
     public async Task<CashFlowStatementResult> GetSectionsAsync(CancellationToken ct = default)

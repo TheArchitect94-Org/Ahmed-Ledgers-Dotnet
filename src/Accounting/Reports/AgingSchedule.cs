@@ -45,10 +45,10 @@ public sealed class AgingSchedule
     public IReadOnlyList<AgingBracket> Brackets { get; }
 
     /// <summary>The uncleared amount of all the accounts in each bracket, keyed by the bracket's label.</summary>
-    public Dictionary<string, decimal> Balances { get; } = [];
+    internal Dictionary<string, decimal> Balances { get; } = [];
 
     /// <summary>The accounts with an uncleared amount in any bracket, in account order.</summary>
-    public List<AgingAccount> Accounts { get; } = [];
+    internal List<AgingAccount> Accounts { get; } = [];
 
     /// <summary>Loads the aging and returns it.</summary>
     public async Task<AgingScheduleResult> GetSectionsAsync(CancellationToken ct = default)

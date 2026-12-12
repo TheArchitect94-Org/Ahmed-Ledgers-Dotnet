@@ -38,16 +38,16 @@ public sealed class BalanceSheet : FinancialStatement
     public DateTime EndDate { get; }
 
     /// <summary>Closing balance of each account type in each section, keyed by section then account type.</summary>
-    public Dictionary<string, Dictionary<string, decimal>> Balances { get; } = [];
+    internal Dictionary<string, Dictionary<string, decimal>> Balances { get; } = [];
 
     /// <summary>The accounts of each account type in each section, grouped by category.</summary>
-    public Dictionary<string, Dictionary<string, IReadOnlyList<SectionCategory>>> Accounts { get; } = [];
+    internal Dictionary<string, Dictionary<string, IReadOnlyList<SectionCategory>>> Accounts { get; } = [];
 
     /// <summary>The total of each section.</summary>
-    public Dictionary<string, decimal> Totals { get; } = [];
+    internal Dictionary<string, decimal> Totals { get; } = [];
 
     /// <summary>Net assets and total equity.</summary>
-    public Dictionary<string, decimal> Results { get; } = [];
+    internal Dictionary<string, decimal> Results { get; } = [];
 
     /// <summary>Loads the closing balances of the sections, works out the results and returns them.</summary>
     public async Task<BalanceSheetResult> GetSectionsAsync(CancellationToken ct = default)
