@@ -18,12 +18,11 @@ internal sealed class SoftDeleteRule : ISaveRule
         await HandleDeleteAsync(db, entry, now, ct);
     }
 
-
-    private static async Task<bool> HandleDeleteAsync(AccountingDbContext db, EntityEntry tracked, DateTime now, CancellationToken ct)
+    private static async Task HandleDeleteAsync(AccountingDbContext db, EntityEntry tracked, DateTime now, CancellationToken ct)
     {
         if (tracked.Entity is not SoftDeletableModel softDeletable)
         {
-            return false;
+            return;
         }
 
         switch (tracked.Entity)
@@ -76,29 +75,6 @@ internal sealed class SoftDeleteRule : ISaveRule
         softDeletable.DeletedAt = now;
         softDeletable.UpdatedAt = now;
         tracked.State = EntityState.Modified;
-
-        // An entity has no entity of its own, so its recycle record is kept by the entity of the user who deleted it
-        var recycledBy = tracked.Entity switch
-        {
-            Entity self => db.CurrentEntityId ?? self.Id,
-            SegregatedModel segregated => segregated.EntityId,
-            _ => (long?)null,
-        };
-        // Recycling only functions when a user is signed in
-        if (softDeletable.DestroyedAt is null && db.CurrentUserId is not null && recycledBy is { } recyclerEntityId && IsRecyclable(tracked.Entity))
-        {
-            db.Tombstones.Add(new Tombstone
-            {
-                EntityId = recyclerEntityId,
-                UserId = db.CurrentUserId,
-                SubjectId = softDeletable.Id,
-                SubjectType = tracked.Entity.GetType().FullName ?? tracked.Entity.GetType().Name,
-                CreatedAt = now,
-                UpdatedAt = now,
-            });
-        }
-
-        return true;
     }
 
     private static async Task CheckEntryDeleteAsync(AccountingDbContext db, Entry entry, DateTime now, CancellationToken ct)
@@ -117,6 +93,4 @@ internal sealed class SoftDeleteRule : ISaveRule
             .Where(a => a.TargetId == entry.Id && a.TargetType == SettlementTarget.Entry && a.DeletedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(a => a.DeletedAt, now), ct);
     }
-
-    private static bool IsRecyclable(object entity) => entity is not (Posting or Settlement or AppliedTax or Tombstone);
 }

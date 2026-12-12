@@ -17,6 +17,7 @@ public static class AccountingPipeline
     [
         new StampRule(),
         new SoftDeleteRule(),
+        new RecyclingRule(),
     ];
 
     internal static async Task PrepareAsync(AccountingDbContext db, CancellationToken ct)
