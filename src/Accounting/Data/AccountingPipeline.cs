@@ -5,12 +5,18 @@ using Accounting.Models;
 using Accounting.Services;
 using Accounting.Support;
 using Accounting.Entries;
+using Accounting.Data.Rules;
 
 namespace Accounting.Data;
 
 /// <summary>The save pipeline.</summary>
 public static class AccountingPipeline
 {    private static readonly EntryKind[] BalanceTypes = [EntryKind.Invoice, EntryKind.Bill, EntryKind.Journal];
+
+    private static readonly ISaveRule[] SaveRules =
+    [
+        new StampRule(),
+    ];
 
     internal static async Task PrepareAsync(AccountingDbContext db, CancellationToken ct)
     {
@@ -97,8 +103,14 @@ public static class AccountingPipeline
     private static async Task ProcessAsync(AccountingDbContext db, EntityEntry tracked, CancellationToken ct)
     {
         var now = PeriodMath.ToSecond(DateTime.Now);
+        var state = tracked.State;
 
-        if (tracked.State == EntityState.Deleted)
+        foreach (var rule in SaveRules.Where(r => r.Applies(tracked)).ToList())
+        {
+            await rule.ApplyAsync(db, tracked, now, ct);
+        }
+
+        if (state == EntityState.Deleted)
         {
             if (!await HandleDeleteAsync(db, tracked, now, ct))
             {
@@ -107,25 +119,6 @@ public static class AccountingPipeline
 
             // The soft delete is saved as an update. Its checks are done; do not re-validate.
             return;
-        }
-
-        if (tracked.State == EntityState.Added)
-        {
-            if (tracked.Entity is AccountingModel added)
-            {
-                added.CreatedAt = now;
-                added.UpdatedAt = now;
-            }
-
-            // A link takes the entity of its entry, which is set when the link is processed.
-            if (tracked.Entity is SegregatedModel segregated && segregated.EntityId == 0 && tracked.Entity is not EntryDocument)
-            {
-                segregated.EntityId = db.ResolveEntityId(0);
-            }
-        }
-        else if (tracked.Entity is AccountingModel modified)
-        {
-            modified.UpdatedAt = now;
         }
 
         switch (tracked.Entity)
@@ -475,7 +468,7 @@ public static class AccountingPipeline
             var category = await db.Unscoped<Category>().FirstOrDefaultAsync(c => c.Id == categoryId, ct);
             if (category is not null && category.CategoryType != account.AccountType)
             {
-                throw new InvalidCategoryType(Label(options, account.AccountType), Label(options, category.CategoryType));
+                throw new InvalidCategoryType(Entries.Rules.Label(options, account.AccountType), Entries.Rules.Label(options, category.CategoryType));
             }
         }
 
@@ -523,7 +516,7 @@ public static class AccountingPipeline
 
         if (parent.AccountType != account.AccountType)
         {
-            throw new InvalidParentAccount("must be of Type " + Label(options, parent.AccountType));
+            throw new InvalidParentAccount("must be of Type " + Entries.Rules.Label(options, parent.AccountType));
         }
 
         if (parent.CurrencyId != account.CurrencyId)
@@ -754,15 +747,12 @@ public static class AccountingPipeline
             ?? throw new MissingAccount("Tax");
         if (account.AccountType != AccountType.Control)
         {
-            throw new InvalidAccountType("Tax", Label(db.AccountingOptions, AccountType.Control));
+            throw new InvalidAccountType("Tax", Entries.Rules.Label(db.AccountingOptions, AccountType.Control));
         }
     }
 
     private static string UpperFirst(string value) =>
         string.IsNullOrEmpty(value) ? value : char.ToUpperInvariant(value[0]) + value[1..];
-
-    private static string Label(AccountingOptions options, AccountType type) =>
-        options.AccountNames.TryGetValue(type, out var label) ? label : type.ToString();
 
     // ---- Lines and tax ---------------------------------------------------------------------
 
@@ -797,7 +787,7 @@ public static class AccountingPipeline
             var lineAccount = entryLine.Account is { } loaded && loaded.Id == entryLine.AccountId
                 ? loaded
                 : await db.Unscoped<Account>().FirstOrDefaultAsync(a => a.Id == entryLine.AccountId, ct)
-                  ?? throw new MissingAccount(Rules.TypeLabel(db.AccountingOptions, EntryKind.Journal) + " Line");
+                  ?? throw new MissingAccount(Entries.Rules.TypeLabel(db.AccountingOptions, EntryKind.Journal) + " Line");
             if (entryLine.CostCentre is { Id: not 0 } navigatedCostCentre)
             {
                 entryLine.CostCentreId = navigatedCostCentre.Id;
@@ -878,7 +868,7 @@ public static class AccountingPipeline
         entry.ValidateMainAccount(account!, options);
         if (account is null)
         {
-            throw new MissingAccount(Rules.TypeLabel(db.AccountingOptions, entry.EntryKind));
+            throw new MissingAccount(Entries.Rules.TypeLabel(db.AccountingOptions, entry.EntryKind));
         }
 
         if (await HasChildrenAsync(db, account.Id, ct))
@@ -929,7 +919,7 @@ public static class AccountingPipeline
 
         if (period.Status == PeriodStatus.Adjusting && entry.EntryKind != EntryKind.Journal)
         {
-            throw new AdjustingPeriod(Rules.TypeLabel(db.AccountingOptions, EntryKind.Journal));
+            throw new AdjustingPeriod(Entries.Rules.TypeLabel(db.AccountingOptions, EntryKind.Journal));
         }
 
         var reportingCurrency = entity.CurrencyId ?? 0;
@@ -993,7 +983,7 @@ public static class AccountingPipeline
             var lineAccount = item.Account is { } loaded && loaded.Id == item.AccountId
                 ? loaded
                 : await db.Unscoped<Account>().FirstOrDefaultAsync(a => a.Id == item.AccountId, ct)
-                  ?? throw new MissingAccount(Rules.TypeLabel(db.AccountingOptions, entry.EntryKind) + " Line");
+                  ?? throw new MissingAccount(Entries.Rules.TypeLabel(db.AccountingOptions, entry.EntryKind) + " Line");
 
             if (await HasChildrenAsync(db, lineAccount.Id, ct))
             {
@@ -1181,17 +1171,17 @@ public static class AccountingPipeline
         var clearedRate = cleared.Rate;
         var clearedType = cleared.EntryKind;
 
-        var entryCode = Rules.TypeLabel(db.AccountingOptions, entryKind);
-        var clearedCode = Rules.TypeLabel(db.AccountingOptions, clearedType);
+        var entryCode = Entries.Rules.TypeLabel(db.AccountingOptions, entryKind);
+        var clearedCode = Entries.Rules.TypeLabel(db.AccountingOptions, clearedType);
 
         if (!Settlement.Assignables.Contains(entryKind))
         {
-            throw new UnassignableEntry(entryCode, string.Join(", ", Settlement.Assignables.Select(t => Rules.TypeLabel(db.AccountingOptions, t))));
+            throw new UnassignableEntry(entryCode, string.Join(", ", Settlement.Assignables.Select(t => Entries.Rules.TypeLabel(db.AccountingOptions, t))));
         }
 
         if (!Settlement.Clearables.Contains(clearedType))
         {
-            throw new UnclearableEntry(clearedCode, string.Join(", ", Settlement.Clearables.Select(t => Rules.TypeLabel(db.AccountingOptions, t))));
+            throw new UnclearableEntry(clearedCode, string.Join(", ", Settlement.Clearables.Select(t => Entries.Rules.TypeLabel(db.AccountingOptions, t))));
         }
 
         if (settlement.Amount < 0)
@@ -1242,7 +1232,7 @@ public static class AccountingPipeline
                          == Math.Round(clearedRate, scale, MidpointRounding.AwayFromZero);
         if (!ratesMatch && settlement.ForexAccountId is null)
         {
-            throw new MissingForexAccount(Label(db.AccountingOptions, AccountType.NonOperatingRevenue));
+            throw new MissingForexAccount(Entries.Rules.Label(db.AccountingOptions, AccountType.NonOperatingRevenue));
         }
 
         if (settlement.TargetType != SettlementTarget.Balance
