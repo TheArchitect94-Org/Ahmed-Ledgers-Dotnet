@@ -18,31 +18,27 @@ public class PeriodTests
         await db.SaveChangesAsync();
     }
 
-    private static async Task<SalesReceipt> ReceiptAsync(Harness h, AccountingDbContext db, Account receivable, Currency currency, decimal rate, decimal amount)
+    private static async Task<Entry> ReceiptAsync(Harness h, AccountingDbContext db, Account receivable, Currency currency, decimal rate, decimal amount)
     {
-        var receipt = new SalesReceipt
-        {
-            AccountId = receivable.Id,
-            EntryDate = DateTime.Now,
-            Narration = "receipt",
-            ExchangeRateId = (await h.ExchangeRateAsync(rate, currency, context: db)).Id,
-            CurrencyId = currency.Id,
-        };
+        var receipt = Harness.NewEntry(EntryKind.Receipt);
+        receipt.AccountId = receivable.Id;
+        receipt.EntryDate = DateTime.Now;
+        receipt.Narration = "receipt";
+        receipt.ExchangeRateId = (await h.ExchangeRateAsync(rate, currency, context: db)).Id;
+        receipt.CurrencyId = currency.Id;
         receipt.AddLine(Harness.Line(await h.AccountAsync(AccountType.Bank, "Bank " + Guid.NewGuid().ToString("N")[..6], currency, db), amount));
         await db.PostAsync(receipt);
         return receipt;
     }
 
-    private static async Task<SalesInvoice> InvoiceAsync(Harness h, AccountingDbContext db, Account receivable, Currency currency, decimal rate, decimal amount)
+    private static async Task<Entry> InvoiceAsync(Harness h, AccountingDbContext db, Account receivable, Currency currency, decimal rate, decimal amount)
     {
-        var invoice = new SalesInvoice
-        {
-            AccountId = receivable.Id,
-            EntryDate = DateTime.Now,
-            Narration = "invoice",
-            ExchangeRateId = (await h.ExchangeRateAsync(rate, currency, context: db)).Id,
-            CurrencyId = currency.Id,
-        };
+        var invoice = Harness.NewEntry(EntryKind.Invoice);
+        invoice.AccountId = receivable.Id;
+        invoice.EntryDate = DateTime.Now;
+        invoice.Narration = "invoice";
+        invoice.ExchangeRateId = (await h.ExchangeRateAsync(rate, currency, context: db)).Id;
+        invoice.CurrencyId = currency.Id;
         invoice.AddLine(Harness.Line(await h.AccountAsync(AccountType.OperatingRevenue, context: db), amount));
         await db.PostAsync(invoice);
         return invoice;
@@ -50,14 +46,12 @@ public class PeriodTests
 
     private static async Task PaymentAsync(Harness h, AccountingDbContext db, Account payable, Currency currency, decimal rate, decimal amount)
     {
-        var payment = new PurchasePayment
-        {
-            AccountId = payable.Id,
-            EntryDate = DateTime.Now,
-            Narration = "payment",
-            ExchangeRateId = (await h.ExchangeRateAsync(rate, currency, context: db)).Id,
-            CurrencyId = currency.Id,
-        };
+        var payment = Harness.NewEntry(EntryKind.Payment);
+        payment.AccountId = payable.Id;
+        payment.EntryDate = DateTime.Now;
+        payment.Narration = "payment";
+        payment.ExchangeRateId = (await h.ExchangeRateAsync(rate, currency, context: db)).Id;
+        payment.CurrencyId = currency.Id;
         payment.AddLine(Harness.Line(await h.AccountAsync(AccountType.Bank, "Bank " + Guid.NewGuid().ToString("N")[..6], currency, db), amount));
         await db.PostAsync(payment);
     }
@@ -65,14 +59,12 @@ public class PeriodTests
     private static async Task BillAsync(Harness h, AccountingDbContext db, Account payable, Currency currency, decimal rate, decimal amount,
         Currency? lineCurrency = null)
     {
-        var bill = new PurchaseBill
-        {
-            AccountId = payable.Id,
-            EntryDate = DateTime.Now,
-            Narration = "bill",
-            ExchangeRateId = (await h.ExchangeRateAsync(rate, currency, context: db)).Id,
-            CurrencyId = currency.Id,
-        };
+        var bill = Harness.NewEntry(EntryKind.Bill);
+        bill.AccountId = payable.Id;
+        bill.EntryDate = DateTime.Now;
+        bill.Narration = "bill";
+        bill.ExchangeRateId = (await h.ExchangeRateAsync(rate, currency, context: db)).Id;
+        bill.CurrencyId = currency.Id;
         bill.AddLine(Harness.Line(await h.AccountAsync(AccountType.NonCurrentAsset, currency: lineCurrency, context: db), amount));
         await db.PostAsync(bill);
     }
@@ -282,7 +274,7 @@ public class PeriodTests
         await AssertTranslationAsync(db, entries[1], account4.Id, credited: true, amount: 1000m, currency1.CurrencyCode, h.Period.CalendarYear);
     }
 
-    private static async Task AssertTranslationAsync(AccountingDbContext db, JournalEntry translation, long accountId, bool credited, decimal amount,
+    private static async Task AssertTranslationAsync(AccountingDbContext db, Entry translation, long accountId, bool credited, decimal amount,
         string currencyCode, int calendarYear)
     {
         Assert.Equal(accountId, translation.AccountId);

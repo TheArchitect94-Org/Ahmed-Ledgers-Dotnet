@@ -33,43 +33,37 @@ public class DataIntegrityTests
     private static Task<Balance> FreshAsync(AccountingDbContext db, long id) =>
         db.Balances.AsNoTracking().Include(b => b.ExchangeRate).SingleAsync(b => b.Id == id);
 
-    private static async Task<(SalesInvoice Invoice, SalesReceipt Receipt)> InvoiceAndReceiptAsync(Harness h, decimal invoiced, decimal received)
+    private static async Task<(Entry Invoice, Entry Receipt)> InvoiceAndReceiptAsync(Harness h, decimal invoiced, decimal received)
     {
         var client = await h.AccountAsync(AccountType.Receivable);
 
-        var invoice = new SalesInvoice
-        {
-            AccountId = client.Id,
-            Narration = "invoice",
-            CurrencyId = client.CurrencyId,
-        };
+        var invoice = Harness.NewEntry(EntryKind.Invoice);
+        invoice.AccountId = client.Id;
+        invoice.Narration = "invoice";
+        invoice.CurrencyId = client.CurrencyId;
         invoice.AddLine(Harness.Line(await h.AccountAsync(AccountType.OperatingRevenue), invoiced));
         await h.Db.PostAsync(invoice);
 
-        var receipt = new SalesReceipt
-        {
-            AccountId = client.Id,
-            Narration = "receipt",
-            CurrencyId = client.CurrencyId,
-        };
+        var receipt = Harness.NewEntry(EntryKind.Receipt);
+        receipt.AccountId = client.Id;
+        receipt.Narration = "receipt";
+        receipt.CurrencyId = client.CurrencyId;
         receipt.AddLine(Harness.Line(await h.AccountAsync(AccountType.Bank), received));
         await h.Db.PostAsync(receipt);
 
         return (invoice, receipt);
     }
 
-    private static async Task<JournalEntry> ForeignJournalAsync(AccountingDbContext db, long entityId, Currency currency, Account account)
+    private static async Task<Entry> ForeignJournalAsync(AccountingDbContext db, long entityId, Currency currency, Account account)
     {
         var rate = new ExchangeRate { CurrencyId = currency.Id, ValidFrom = DateTime.Now.AddDays(-1), Rate = 2m, EntityId = entityId };
         db.ExchangeRates.Add(rate);
-        var journal = new JournalEntry
-        {
-            AccountId = account.Id,
-            Narration = "journal",
-            CurrencyId = currency.Id,
-            ExchangeRateId = rate.Id,
-            EntityId = entityId,
-        };
+        var journal = Harness.NewEntry(EntryKind.Journal);
+        journal.AccountId = account.Id;
+        journal.Narration = "journal";
+        journal.CurrencyId = currency.Id;
+        journal.ExchangeRateId = rate.Id;
+        journal.EntityId = entityId;
         db.Entries.Add(journal);
         await db.SaveChangesAsync();
         return journal;

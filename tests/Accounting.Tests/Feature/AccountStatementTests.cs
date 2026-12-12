@@ -40,33 +40,45 @@ public class AccountStatementTests
         return line;
     }
 
-    private static async Task<SalesInvoice> InvoiceAsync(Harness h, Account account, EntryLine line)
+    private static async Task<Entry> InvoiceAsync(Harness h, Account account, EntryLine line)
     {
-        var invoice = new SalesInvoice { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "invoice" };
+        var invoice = Harness.NewEntry(EntryKind.Invoice);
+        invoice.AccountId = account.Id;
+        invoice.EntryDate = DateTime.Now;
+        invoice.Narration = "invoice";
         invoice.AddLine(line);
         await h.Db.PostAsync(invoice);
         return invoice;
     }
 
-    private static async Task<CreditNote> CreditNoteAsync(Harness h, Account account, EntryLine line)
+    private static async Task<Entry> CreditNoteAsync(Harness h, Account account, EntryLine line)
     {
-        var note = new CreditNote { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "credit note" };
+        var note = Harness.NewEntry(EntryKind.CreditNote);
+        note.AccountId = account.Id;
+        note.EntryDate = DateTime.Now;
+        note.Narration = "credit note";
         note.AddLine(line);
         await h.Db.PostAsync(note);
         return note;
     }
 
-    private static async Task<PurchaseBill> BillAsync(Harness h, Account account, EntryLine line)
+    private static async Task<Entry> BillAsync(Harness h, Account account, EntryLine line)
     {
-        var bill = new PurchaseBill { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "bill" };
+        var bill = Harness.NewEntry(EntryKind.Bill);
+        bill.AccountId = account.Id;
+        bill.EntryDate = DateTime.Now;
+        bill.Narration = "bill";
         bill.AddLine(line);
         await h.Db.PostAsync(bill);
         return bill;
     }
 
-    private static async Task<DebitNote> DebitNoteAsync(Harness h, Account account, EntryLine line)
+    private static async Task<Entry> DebitNoteAsync(Harness h, Account account, EntryLine line)
     {
-        var note = new DebitNote { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "debit note" };
+        var note = Harness.NewEntry(EntryKind.DebitNote);
+        note.AccountId = account.Id;
+        note.EntryDate = DateTime.Now;
+        note.Narration = "debit note";
         note.AddLine(line);
         await h.Db.PostAsync(note);
         return note;
@@ -107,41 +119,64 @@ public class AccountStatementTests
         }
 
         // Cash sale of 100 with 16% tax into the bank
-        var cashSale = new CashSale { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "cash sale" };
+        var cashSale = Harness.NewEntry(EntryKind.CashSale);
+        cashSale.AccountId = account.Id;
+        cashSale.EntryDate = DateTime.Now;
+        cashSale.Narration = "cash sale";
         cashSale.AddLine(await LineAsync(h, AccountType.OperatingRevenue, 100m, tax: true));
         await h.Db.PostAsync(cashSale);
 
         // Contra entries: 50 out of the bank, then 50 into it
-        var creditContra = await PostAsync(h, new BankTransfer
+        var bank = await h.AccountAsync(AccountType.Bank);
+        var creditContra = await PostAsync(h, Harness.NewEntry(EntryKind.Contra, e =>
         {
-            AccountId = (await h.AccountAsync(AccountType.Bank)).Id,
-            EntryDate = DateTime.Now,
-        }, Harness.Line(account, 50m));
+            e.AccountId = bank.Id;
+            e.EntryDate = DateTime.Now;
+        }), Harness.Line(account, 50m));
 
-        var debitContra = await PostAsync(h, new BankTransfer { AccountId = account.Id, EntryDate = DateTime.Now },
+        var debitContra = await PostAsync(h, Harness.NewEntry(EntryKind.Contra, e =>
+        {
+            e.AccountId = account.Id;
+            e.EntryDate = DateTime.Now;
+        }),
             Harness.Line(await h.AccountAsync(AccountType.Bank), 50m));
 
         // Client receipt of 100 into the bank, cash purchase of 75 with tax out of it
-        var receipt = await PostAsync(h, new SalesReceipt
+        var receivable = await h.AccountAsync(AccountType.Receivable);
+        var receipt = await PostAsync(h, Harness.NewEntry(EntryKind.Receipt, e =>
         {
-            AccountId = (await h.AccountAsync(AccountType.Receivable)).Id,
-            EntryDate = DateTime.Now,
-        }, Harness.Line(account, 100m));
+            e.AccountId = receivable.Id;
+            e.EntryDate = DateTime.Now;
+        }), Harness.Line(account, 100m));
 
-        var purchase = await PostAsync(h, new CashPurchase { AccountId = account.Id, EntryDate = DateTime.Now },
+        var purchase = await PostAsync(h, Harness.NewEntry(EntryKind.CashPurchase, e =>
+        {
+            e.AccountId = account.Id;
+            e.EntryDate = DateTime.Now;
+        }),
             await LineAsync(h, AccountType.OtherExpense, 75m, tax: true));
 
         // Supplier payment of 50 out of the bank, and journals of 50 each way
-        var payment = await PostAsync(h, new PurchasePayment
+        var payable = await h.AccountAsync(AccountType.Payable);
+        var payment = await PostAsync(h, Harness.NewEntry(EntryKind.Payment, e =>
         {
-            AccountId = (await h.AccountAsync(AccountType.Payable)).Id,
-            EntryDate = DateTime.Now,
-        }, Harness.Line(account, 50m));
+            e.AccountId = payable.Id;
+            e.EntryDate = DateTime.Now;
+        }), Harness.Line(account, 50m));
 
-        var creditJournal = await PostAsync(h, new JournalEntry { AccountId = account.Id, EntryDate = DateTime.Now },
+        var creditJournal = await PostAsync(h, Harness.NewEntry(EntryKind.Journal, e =>
+        {
+            e.AccountId = account.Id;
+            e.EntryDate = DateTime.Now;
+        }),
             Harness.Line(await h.AccountAsync(AccountType.OtherExpense), 50m));
 
-        var debitJournal = await PostAsync(h, new JournalEntry { AccountId = (await h.AccountAsync(AccountType.OtherExpense)).Id, EntryDate = DateTime.Now },
+        var otherExpense = await h.AccountAsync(AccountType.OtherExpense);
+        var debitJournal = await PostAsync(h, Harness.NewEntry(EntryKind.Journal, e =>
+        {
+            e.AccountId = otherExpense.Id;
+            e.EntryDate = DateTime.Now;
+        }),
             Harness.Line(account, 50m));
 
         var statement = new AccountStatement(h.Db, account);
@@ -183,18 +218,27 @@ public class AccountStatementTests
         // A receipt in another currency at rate 1, into a bank account in that currency
         var currency = await h.CurrencyAsync();
         var receiptRate = await h.ExchangeRateAsync(1m, currency);
-        var receipt = await PostAsync(h, new SalesReceipt
+        var receipt = await PostAsync(h, Harness.NewEntry(EntryKind.Receipt, e =>
         {
-            AccountId = account.Id,
-            EntryDate = DateTime.Now,
-            CurrencyId = currency.Id,
-            ExchangeRateId = receiptRate.Id,
-        }, Harness.Line(await h.AccountAsync(AccountType.Bank, currency: currency), 100m));
+            e.AccountId = account.Id;
+            e.EntryDate = DateTime.Now;
+            e.CurrencyId = currency.Id;
+            e.ExchangeRateId = receiptRate.Id;
+        }), Harness.Line(await h.AccountAsync(AccountType.Bank, currency: currency), 100m));
 
-        var creditJournal = await PostAsync(h, new JournalEntry { AccountId = account.Id, EntryDate = DateTime.Now },
+        var creditJournal = await PostAsync(h, Harness.NewEntry(EntryKind.Journal, e =>
+        {
+            e.AccountId = account.Id;
+            e.EntryDate = DateTime.Now;
+        }),
             Harness.Line(await h.AccountAsync(AccountType.OtherExpense), 50m));
 
-        var debitJournal = await PostAsync(h, new JournalEntry { AccountId = (await h.AccountAsync(AccountType.OtherExpense)).Id, EntryDate = DateTime.Now },
+        var otherExpense = await h.AccountAsync(AccountType.OtherExpense);
+        var debitJournal = await PostAsync(h, Harness.NewEntry(EntryKind.Journal, e =>
+        {
+            e.AccountId = otherExpense.Id;
+            e.EntryDate = DateTime.Now;
+        }),
             Harness.Line(account, 50m));
 
         var statement = new AccountStatement(h.Db, account);
@@ -232,18 +276,27 @@ public class AccountStatementTests
         // A payment in another currency at rate 1, out of a bank account in that currency
         var currency = await h.CurrencyAsync();
         var paymentRate = await h.ExchangeRateAsync(1m, currency);
-        var payment = await PostAsync(h, new PurchasePayment
+        var payment = await PostAsync(h, Harness.NewEntry(EntryKind.Payment, e =>
         {
-            AccountId = account.Id,
-            EntryDate = DateTime.Now,
-            CurrencyId = currency.Id,
-            ExchangeRateId = paymentRate.Id,
-        }, Harness.Line(await h.AccountAsync(AccountType.Bank, currency: currency), 100m));
+            e.AccountId = account.Id;
+            e.EntryDate = DateTime.Now;
+            e.CurrencyId = currency.Id;
+            e.ExchangeRateId = paymentRate.Id;
+        }), Harness.Line(await h.AccountAsync(AccountType.Bank, currency: currency), 100m));
 
-        var creditJournal = await PostAsync(h, new JournalEntry { AccountId = account.Id, EntryDate = DateTime.Now },
+        var creditJournal = await PostAsync(h, Harness.NewEntry(EntryKind.Journal, e =>
+        {
+            e.AccountId = account.Id;
+            e.EntryDate = DateTime.Now;
+        }),
             Harness.Line(await h.AccountAsync(AccountType.OtherExpense), 50m));
 
-        var debitJournal = await PostAsync(h, new JournalEntry { AccountId = (await h.AccountAsync(AccountType.OtherExpense)).Id, EntryDate = DateTime.Now },
+        var otherExpense = await h.AccountAsync(AccountType.OtherExpense);
+        var debitJournal = await PostAsync(h, Harness.NewEntry(EntryKind.Journal, e =>
+        {
+            e.AccountId = otherExpense.Id;
+            e.EntryDate = DateTime.Now;
+        }),
             Harness.Line(account, 50m));
 
         var statement = new AccountStatement(h.Db, account);
@@ -278,28 +331,28 @@ public class AccountStatementTests
         var invoice1 = await InvoiceAsync(h, account, await LineAsync(h, AccountType.OperatingRevenue, 100m, tax: true));
 
         var invoice2Line = await LineAsync(h, AccountType.OperatingRevenue, 100m, tax: true);
-        var invoice2 = new SalesInvoice
-        {
-            AccountId = account.Id,
-            EntryDate = DateTime.Now,
-            Narration = "foreign invoice",
-            CurrencyId = foreign.Id,
-            ExchangeRateId = rate.Id,
-        };
+        var invoice2 = Harness.NewEntry(EntryKind.Invoice);
+        invoice2.AccountId = account.Id;
+        invoice2.EntryDate = DateTime.Now;
+        invoice2.Narration = "foreign invoice";
+        invoice2.CurrencyId = foreign.Id;
+        invoice2.ExchangeRateId = rate.Id;
         invoice2.AddLine(invoice2Line);
         await h.Db.PostAsync(invoice2);
 
-        var receipt1 = await PostAsync(h, new SalesReceipt { AccountId = account.Id, EntryDate = DateTime.Now },
+        var receipt1 = await PostAsync(h, Harness.NewEntry(EntryKind.Receipt, e =>
+        {
+            e.AccountId = account.Id;
+            e.EntryDate = DateTime.Now;
+        }),
             Harness.Line(await h.AccountAsync(AccountType.Bank), 100m));
 
-        var receipt2 = new SalesReceipt
-        {
-            AccountId = account.Id,
-            EntryDate = DateTime.Now,
-            Narration = "foreign receipt",
-            CurrencyId = foreign.Id,
-            ExchangeRateId = rate.Id,
-        };
+        var receipt2 = Harness.NewEntry(EntryKind.Receipt);
+        receipt2.AccountId = account.Id;
+        receipt2.EntryDate = DateTime.Now;
+        receipt2.Narration = "foreign receipt";
+        receipt2.CurrencyId = foreign.Id;
+        receipt2.ExchangeRateId = rate.Id;
         receipt2.AddLine(Harness.Line(await h.AccountAsync(AccountType.Bank, currency: foreign), 100m));
         await h.Db.PostAsync(receipt2);
 

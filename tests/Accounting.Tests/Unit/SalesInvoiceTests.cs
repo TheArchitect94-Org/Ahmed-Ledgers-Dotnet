@@ -15,7 +15,10 @@ public class SalesInvoiceTests
         await using var h = await Harness.CreateAsync();
         var clientAccount = await h.AccountAsync(AccountType.Receivable);
 
-        var invoice = new SalesInvoice { AccountId = clientAccount.Id, EntryDate = DateTime.Now, Narration = "invoice" };
+        var invoice = Harness.NewEntry(EntryKind.Invoice);
+        invoice.AccountId = clientAccount.Id;
+        invoice.EntryDate = DateTime.Now;
+        invoice.Narration = "invoice";
         h.Db.Entries.Add(invoice);
         await h.Db.SaveChangesAsync();
 
@@ -31,7 +34,10 @@ public class SalesInvoiceTests
         var revenue = await h.AccountAsync(AccountType.OperatingRevenue);
         var tax = await h.TaxAsync(16);
 
-        var invoice = new SalesInvoice { AccountId = clientAccount.Id, EntryDate = DateTime.Now, Narration = "invoice" };
+        var invoice = Harness.NewEntry(EntryKind.Invoice);
+        invoice.AccountId = clientAccount.Id;
+        invoice.EntryDate = DateTime.Now;
+        invoice.Narration = "invoice";
         var entryLine = Harness.Line(revenue, 100);
         entryLine.AddTax(tax);
         invoice.AddLine(entryLine);
@@ -73,7 +79,10 @@ public class SalesInvoiceTests
 
         var ex = await Assert.ThrowsAsync<LineAccount>(async () =>
         {
-            var invoice = new SalesInvoice { AccountId = clientAccount.Id, EntryDate = DateTime.Now, Narration = "invoice" };
+            var invoice = Harness.NewEntry(EntryKind.Invoice);
+            invoice.AccountId = clientAccount.Id;
+            invoice.EntryDate = DateTime.Now;
+            invoice.Narration = "invoice";
             var entryLine = Harness.Line(reconciliation, 100);
             entryLine.AddTax(tax);
             invoice.AddLine(entryLine);
@@ -93,7 +102,10 @@ public class SalesInvoiceTests
 
         var ex = await Assert.ThrowsAsync<MainAccount>(async () =>
         {
-            var invoice = new SalesInvoice { AccountId = reconciliation.Id, EntryDate = DateTime.Now, Narration = "invoice" };
+            var invoice = Harness.NewEntry(EntryKind.Invoice);
+            invoice.AccountId = reconciliation.Id;
+            invoice.EntryDate = DateTime.Now;
+            invoice.Narration = "invoice";
             var entryLine = Harness.Line(revenue, 100);
             entryLine.AddTax(tax);
             invoice.AddLine(entryLine);
@@ -109,11 +121,15 @@ public class SalesInvoiceTests
         await using var h = await Harness.CreateAsync();
         var account = await h.AccountAsync(AccountType.Receivable);
 
-        var entry = new SalesInvoice { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "invoice" };
+        var entry = Harness.NewEntry(EntryKind.Invoice);
+        entry.AccountId = account.Id;
+        entry.EntryDate = DateTime.Now;
+        entry.Narration = "invoice";
         h.Db.Entries.Add(entry);
         await h.Db.SaveChangesAsync();
 
-        var found = await h.Db.Entries.OfType<SalesInvoice>().FirstAsync(t => t.Id == entry.Id);
+        var found = await h.Db.Entries.FirstAsync(t => t.Id == entry.Id);
+        Assert.Equal(EntryKind.Invoice, found.EntryKind);
         Assert.Equal(entry.Number, found.Number);
     }
 }

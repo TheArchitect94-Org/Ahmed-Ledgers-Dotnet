@@ -50,13 +50,11 @@ public class FinancialYearTests
     private static async Task PostJournalAsync(Harness h, AccountingDbContext db, Account account, DateTime date, decimal amount, bool credited,
         AccountType lineType = AccountType.Control)
     {
-        var journal = new JournalEntry
-        {
-            AccountId = account.Id,
-            EntryDate = date,
-            Narration = "journal",
-            Credited = credited,
-        };
+        var journal = Harness.NewEntry(EntryKind.Journal);
+        journal.AccountId = account.Id;
+        journal.EntryDate = date;
+        journal.Narration = "journal";
+        journal.Credited = credited;
         journal.AddLine(Harness.Line(await h.AccountAsync(lineType, context: db), amount));
         await db.PostAsync(journal);
     }
@@ -102,14 +100,12 @@ public class FinancialYearTests
         await PeriodRateAsync(h, db, period, currency, 2m);
 
         var account = await h.AccountAsync(AccountType.Receivable, "Foreign receivable", currency, db);
-        var receipt = new SalesReceipt
-        {
-            AccountId = account.Id,
-            EntryDate = new DateTime(2024, 3, 15),
-            Narration = "receipt",
-            ExchangeRateId = (await h.ExchangeRateAsync(110m, currency, context: db)).Id,
-            CurrencyId = currency.Id,
-        };
+        var receipt = Harness.NewEntry(EntryKind.Receipt);
+        receipt.AccountId = account.Id;
+        receipt.EntryDate = new DateTime(2024, 3, 15);
+        receipt.Narration = "receipt";
+        receipt.ExchangeRateId = (await h.ExchangeRateAsync(110m, currency, context: db)).Id;
+        receipt.CurrencyId = currency.Id;
         receipt.AddLine(Harness.Line(await h.AccountAsync(AccountType.Bank, "Foreign bank", currency, db), 100m));
         await db.PostAsync(receipt);
 
@@ -500,14 +496,12 @@ public class FinancialYearTests
         await PeriodRateAsync(h, db, period, currency, 2m);
 
         var account = await h.AccountAsync(AccountType.Receivable, "Foreign receivable", currency, db);
-        var receipt = new SalesReceipt
-        {
-            AccountId = account.Id,
-            EntryDate = new DateTime(2025, 3, 15),
-            Narration = "receipt",
-            ExchangeRateId = (await h.ExchangeRateAsync(110m, currency, context: db)).Id,
-            CurrencyId = currency.Id,
-        };
+        var receipt = Harness.NewEntry(EntryKind.Receipt);
+        receipt.AccountId = account.Id;
+        receipt.EntryDate = new DateTime(2025, 3, 15);
+        receipt.Narration = "receipt";
+        receipt.ExchangeRateId = (await h.ExchangeRateAsync(110m, currency, context: db)).Id;
+        receipt.CurrencyId = currency.Id;
         receipt.AddLine(Harness.Line(await h.AccountAsync(AccountType.Bank, "Foreign bank", currency, db), 100m));
         await db.PostAsync(receipt);
 

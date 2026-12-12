@@ -42,11 +42,17 @@ public class AuditBalancesTests
     private static async Task<Entry> ClearInvoiceAsync(Harness h, AccountingDbContext db, decimal overBy)
     {
         var client = await h.AccountAsync(AccountType.Receivable, context: db);
-        var invoice = new SalesInvoice { AccountId = client.Id, EntryDate = DateTime.Now, Narration = "invoice" };
+        var invoice = Harness.NewEntry(EntryKind.Invoice);
+        invoice.AccountId = client.Id;
+        invoice.EntryDate = DateTime.Now;
+        invoice.Narration = "invoice";
         invoice.AddLine(Harness.Line(await h.AccountAsync(AccountType.OperatingRevenue, context: db), 100m));
         await db.PostAsync(invoice);
 
-        var receipt = new SalesReceipt { AccountId = client.Id, EntryDate = DateTime.Now, Narration = "receipt" };
+        var receipt = Harness.NewEntry(EntryKind.Receipt);
+        receipt.AccountId = client.Id;
+        receipt.EntryDate = DateTime.Now;
+        receipt.Narration = "receipt";
         receipt.AddLine(Harness.Line(await h.AccountAsync(AccountType.Bank, context: db), 200m));
         await db.PostAsync(receipt);
 

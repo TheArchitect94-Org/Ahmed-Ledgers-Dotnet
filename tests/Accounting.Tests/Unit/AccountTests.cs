@@ -78,14 +78,12 @@ public class AccountTests
 
     private static async Task ReceiptAsync(Harness h, Account receivable, Currency currency, decimal rate)
     {
-        var receipt = new SalesReceipt
-        {
-            AccountId = receivable.Id,
-            EntryDate = DateTime.Now,
-            Narration = "receipt",
-            ExchangeRateId = (await h.ExchangeRateAsync(rate, currency)).Id,
-            CurrencyId = currency.Id,
-        };
+        var receipt = Harness.NewEntry(EntryKind.Receipt);
+        receipt.AccountId = receivable.Id;
+        receipt.EntryDate = DateTime.Now;
+        receipt.Narration = "receipt";
+        receipt.ExchangeRateId = (await h.ExchangeRateAsync(rate, currency)).Id;
+        receipt.CurrencyId = currency.Id;
         var bank = await h.AccountAsync(AccountType.Bank, null, currency);
         receipt.AddLine(Harness.Line(bank, 100m));
         await h.Db.PostAsync(receipt);
@@ -320,14 +318,12 @@ public class AccountTests
         var foreign = await h.CurrencyAsync("GBX");
         var rate = await h.ExchangeRateAsync(105m, foreign);
         var client = await h.AccountAsync(AccountType.Receivable, null, foreign);
-        var invoice = new SalesInvoice
-        {
-            AccountId = client.Id,
-            EntryDate = DateTime.Now,
-            Narration = "invoice",
-            CurrencyId = rate.CurrencyId,
-            ExchangeRateId = rate.Id,
-        };
+        var invoice = Harness.NewEntry(EntryKind.Invoice);
+        invoice.AccountId = client.Id;
+        invoice.EntryDate = DateTime.Now;
+        invoice.Narration = "invoice";
+        invoice.CurrencyId = rate.CurrencyId;
+        invoice.ExchangeRateId = rate.Id;
         var line = Harness.Line(await h.AccountAsync(AccountType.OperatingRevenue), 100m);
         line.AddTax(await h.TaxAsync(16m));
         invoice.AddLine(line);
@@ -361,13 +357,11 @@ public class AccountTests
         await BalancesAsync(db, account1, reporting, h.Period, Side.Debit, 50m, 3);
         await BalancesAsync(db, account1, reporting, h.Period, Side.Credit, 40m, 2);
 
-        var invoice = new SalesInvoice
-        {
-            AccountId = account2.Id,
-            EntryDate = DateTime.Now,
-            Narration = "invoice",
-            CurrencyId = h.Currency.Id,
-        };
+        var invoice = Harness.NewEntry(EntryKind.Invoice);
+        invoice.AccountId = account2.Id;
+        invoice.EntryDate = DateTime.Now;
+        invoice.Narration = "invoice";
+        invoice.CurrencyId = h.Currency.Id;
         var line = Harness.Line(account3, 100m);
         line.AddTax(await h.TaxAsync(16m, account4));
         invoice.AddLine(line);
@@ -455,7 +449,11 @@ public class AccountTests
 
         var revenue = await h.AccountAsync(AccountType.OperatingRevenue);
         var tax = await h.AccountAsync(AccountType.Control);
-        var invoice = new SalesInvoice { AccountId = client.Id, EntryDate = DateTime.Now, Narration = "invoice", CurrencyId = h.Currency.Id };
+        var invoice = Harness.NewEntry(EntryKind.Invoice);
+        invoice.AccountId = client.Id;
+        invoice.EntryDate = DateTime.Now;
+        invoice.Narration = "invoice";
+        invoice.CurrencyId = h.Currency.Id;
         var line = Harness.Line(revenue, 100m);
         line.AddTax(await h.TaxAsync(16m, tax));
         invoice.AddLine(line);
@@ -472,7 +470,11 @@ public class AccountTests
         Assert.Equal(0m, (await db.SectionBalancesAsync(h.Entity, new[] { AccountType.Payable })).SectionMovement);
         Assert.Equal(0m, (await db.SectionBalancesAsync(h.Entity, new[] { AccountType.NonCurrentAsset })).SectionMovement);
 
-        var bill = new PurchaseBill { AccountId = supplier.Id, EntryDate = DateTime.Now, Narration = "bill", CurrencyId = h.Currency.Id };
+        var bill = Harness.NewEntry(EntryKind.Bill);
+        bill.AccountId = supplier.Id;
+        bill.EntryDate = DateTime.Now;
+        bill.Narration = "bill";
+        bill.CurrencyId = h.Currency.Id;
         var billLine = Harness.Line(asset, 50m);
         billLine.AddTax(await h.TaxAsync(16m));
         bill.AddLine(billLine);
@@ -511,7 +513,11 @@ public class AccountTests
         var account3 = await h.AccountAsync(AccountType.OperatingRevenue);
         var account4 = await h.AccountAsync(AccountType.Control);
 
-        var invoice = new SalesInvoice { AccountId = account2.Id, EntryDate = DateTime.Now, Narration = "invoice", CurrencyId = h.Currency.Id };
+        var invoice = Harness.NewEntry(EntryKind.Invoice);
+        invoice.AccountId = account2.Id;
+        invoice.EntryDate = DateTime.Now;
+        invoice.Narration = "invoice";
+        invoice.CurrencyId = h.Currency.Id;
         var line = Harness.Line(account3, 100m);
         line.AddTax(await h.TaxAsync(16m, account4));
         invoice.AddLine(line);
@@ -553,7 +559,10 @@ public class AccountTests
 
         var account5 = await h.AccountAsync(AccountType.OperatingRevenue);
         var account6 = await h.AccountAsync(AccountType.Control);
-        var journal = new JournalEntry { AccountId = account1.Id, EntryDate = splitDate, Narration = "journal" };
+        var journal = Harness.NewEntry(EntryKind.Journal);
+        journal.AccountId = account1.Id;
+        journal.EntryDate = splitDate;
+        journal.Narration = "journal";
         journal.AddLine(Harness.Line(account5, 125m));
         journal.AddLine(Harness.Line(account6, 70m));
         await db.PostAsync(journal);
@@ -601,11 +610,19 @@ public class AccountTests
         var client2 = await h.AccountAsync(AccountType.Receivable);
         var revenue = await h.AccountAsync(AccountType.OperatingRevenue);
 
-        var invoice = new SalesInvoice { AccountId = client.Id, EntryDate = DateTime.Now, Narration = "invoice", CurrencyId = h.Currency.Id };
+        var invoice = Harness.NewEntry(EntryKind.Invoice);
+        invoice.AccountId = client.Id;
+        invoice.EntryDate = DateTime.Now;
+        invoice.Narration = "invoice";
+        invoice.CurrencyId = h.Currency.Id;
         invoice.AddLine(Harness.Line(revenue, 100m));
         await db.PostAsync(invoice);
 
-        var invoice2 = new SalesInvoice { AccountId = client2.Id, EntryDate = DateTime.Now, Narration = "invoice", CurrencyId = h.Currency.Id };
+        var invoice2 = Harness.NewEntry(EntryKind.Invoice);
+        invoice2.AccountId = client2.Id;
+        invoice2.EntryDate = DateTime.Now;
+        invoice2.Narration = "invoice";
+        invoice2.CurrencyId = h.Currency.Id;
         invoice2.AddLine(Harness.Line(revenue, 100m));
         await db.PostAsync(invoice2);
 

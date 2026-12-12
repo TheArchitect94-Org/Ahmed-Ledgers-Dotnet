@@ -13,9 +13,13 @@ public class EntryLineTests
 {
     private static async Task<Account> AccountAsync(Harness h, AccountType type) => await h.AccountAsync(type);
 
-    private static async Task<SalesInvoice> PostInvoiceAsync(Harness h, Account client, params EntryLine[] lines)
+    private static async Task<Entry> PostInvoiceAsync(Harness h, Account client, params EntryLine[] lines)
     {
-        var invoice = new SalesInvoice { AccountId = client.Id, EntryDate = DateTime.Now, Narration = "invoice", CurrencyId = h.Currency.Id };
+        var invoice = Harness.NewEntry(EntryKind.Invoice);
+        invoice.AccountId = client.Id;
+        invoice.EntryDate = DateTime.Now;
+        invoice.Narration = "invoice";
+        invoice.CurrencyId = h.Currency.Id;
         foreach (var line in lines)
         {
             invoice.AddLine(line);
@@ -36,7 +40,10 @@ public class EntryLineTests
     {
         await using var h = await Harness.CreateAsync();
         var bank = await h.AccountAsync(AccountType.Bank);
-        var journal = new JournalEntry { AccountId = bank.Id, EntryDate = DateTime.Now, Narration = "journal" };
+        var journal = Harness.NewEntry(EntryKind.Journal);
+        journal.AccountId = bank.Id;
+        journal.EntryDate = DateTime.Now;
+        journal.Narration = "journal";
 
         var account = await AccountAsync(h, AccountType.OperatingExpense);
         var taxAccount = await h.AccountAsync(AccountType.Control);

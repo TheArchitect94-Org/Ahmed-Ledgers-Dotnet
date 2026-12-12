@@ -27,10 +27,13 @@ public class SourceDocumentTests
         return document;
     }
 
-    private static async Task<JournalEntry> SavedJournalAsync(Harness h, string narration = "journal")
+    private static async Task<Entry> SavedJournalAsync(Harness h, string narration = "journal")
     {
         var bank = await h.AccountAsync(AccountType.Bank);
-        var entry = new JournalEntry { AccountId = bank.Id, EntryDate = DateTime.Now, Narration = narration };
+        var entry = Harness.NewEntry(EntryKind.Journal);
+        entry.AccountId = bank.Id;
+        entry.EntryDate = DateTime.Now;
+        entry.Narration = narration;
         entry.AddLine(Harness.Line(await h.AccountAsync(AccountType.OperatingExpense), 100m));
         h.Db.Entries.Add(entry);
         await h.Db.SaveChangesAsync();
@@ -107,7 +110,10 @@ public class SourceDocumentTests
     {
         await using var h = await Harness.CreateAsync();
         var document = await DocumentAsync(h);
-        var entry = new JournalEntry { AccountId = (await h.AccountAsync(AccountType.Bank)).Id, EntryDate = DateTime.Now, Narration = "journal" };
+        var entry = Harness.NewEntry(EntryKind.Journal);
+        entry.AccountId = (await h.AccountAsync(AccountType.Bank)).Id;
+        entry.EntryDate = DateTime.Now;
+        entry.Narration = "journal";
         entry.AddLine(Harness.Line(await h.AccountAsync(AccountType.OperatingExpense), 100m));
         entry.Documents.Add(new EntryDocument { SourceDocument = document, EntityId = h.Entity.Id });
         entry.Documents.Add(new EntryDocument { SourceDocument = document, EntityId = h.Entity.Id });

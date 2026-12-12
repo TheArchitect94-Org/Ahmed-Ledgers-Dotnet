@@ -48,21 +48,44 @@ public class AgingScheduleTests
 
         // Current: an invoice of 100 with a credit note of 50 that clears 50 of it
         var endOfYear = new DateTime(DateTime.Now.Year, 12, 31, 23, 59, 59, 999);
-        var invoice = await PostAsync(h, new SalesInvoice { AccountId = account1.Id, Narration = "invoice" }, endOfYear.AddDays(-20), 100m);
-        var creditNote = await PostAsync(h, new CreditNote { AccountId = account1.Id, Narration = "credit note" }, endOfYear.AddDays(-20), 50m);
+        var invoice = await PostAsync(h, Harness.NewEntry(EntryKind.Invoice, e =>
+        {
+            e.AccountId = account1.Id;
+            e.Narration = "invoice";
+        }), endOfYear.AddDays(-20), 100m);
+        var creditNote = await PostAsync(h, Harness.NewEntry(EntryKind.CreditNote, e =>
+        {
+            e.AccountId = account1.Id;
+            e.Narration = "credit note";
+        }), endOfYear.AddDays(-20), 50m);
         h.Db.Settlements.Add(new Settlement { EntityId = h.Entity.Id, EntryId = creditNote.Id, TargetId = invoice.Id, TargetType = SettlementTarget.Entry, Amount = 50m });
         await h.Db.SaveChangesAsync();
 
         // 91 - 180 days: a journal of 75 debiting the account
-        var journal = new JournalEntry { AccountId = account1.Id, Narration = "journal", Credited = false };
+        var journal = Harness.NewEntry(EntryKind.Journal);
+        journal.AccountId = account1.Id;
+        journal.Narration = "journal";
+        journal.Credited = false;
         await PostAsync(h, journal, endOfYear.AddMonths(-5), 75m);
 
         // 31 - 90 days: an invoice of 100 on the second account
-        await PostAsync(h, new SalesInvoice { AccountId = account2.Id, Narration = "invoice" }, endOfYear.AddMonths(-2), 100m);
+        await PostAsync(h, Harness.NewEntry(EntryKind.Invoice, e =>
+        {
+            e.AccountId = account2.Id;
+            e.Narration = "invoice";
+        }), endOfYear.AddMonths(-2), 100m);
 
         // 181 - 270 days: an invoice of 150, and 271 - 365 days: an invoice of 175
-        await PostAsync(h, new SalesInvoice { AccountId = account2.Id, Narration = "invoice" }, endOfYear.AddMonths(-8), 150m);
-        await PostAsync(h, new SalesInvoice { AccountId = account2.Id, Narration = "invoice" }, endOfYear.AddMonths(-10), 175m);
+        await PostAsync(h, Harness.NewEntry(EntryKind.Invoice, e =>
+        {
+            e.AccountId = account2.Id;
+            e.Narration = "invoice";
+        }), endOfYear.AddMonths(-8), 150m);
+        await PostAsync(h, Harness.NewEntry(EntryKind.Invoice, e =>
+        {
+            e.AccountId = account2.Id;
+            e.Narration = "invoice";
+        }), endOfYear.AddMonths(-10), 175m);
 
         var schedule = new AgingSchedule(h.Db, h.Entity, AccountType.Receivable, new DateTime(endOfYear.Year, 12, 31));
         await schedule.GetSectionsAsync();

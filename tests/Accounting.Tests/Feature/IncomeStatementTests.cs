@@ -23,15 +23,13 @@ public class IncomeStatementTests
         // Operating revenue: a cash sale of 200 in a foreign currency, with 16% tax
         var currency = await h.CurrencyAsync(context: db);
         var currencyRate = await h.ExchangeRateAsync(1m, currency, context: db);
-        var cashSale = new CashSale
-        {
-            AccountId = (await h.AccountAsync(AccountType.Bank, currency: currency, context: db)).Id,
-            EntryDate = DateTime.Now,
-            CurrencyId = currency.Id,
-            ExchangeRateId = currencyRate.Id,
-            Narration = "cash sale",
-            EntityId = owner,
-        };
+        var cashSale = Harness.NewEntry(EntryKind.CashSale);
+        cashSale.AccountId = (await h.AccountAsync(AccountType.Bank, currency: currency, context: db)).Id;
+        cashSale.EntryDate = DateTime.Now;
+        cashSale.CurrencyId = currency.Id;
+        cashSale.ExchangeRateId = currencyRate.Id;
+        cashSale.Narration = "cash sale";
+        cashSale.EntityId = owner;
         var saleLine = Harness.Line(await h.AccountAsync(AccountType.OperatingRevenue, context: db), 200m);
         saleLine.AddTax(await h.TaxAsync(16, context: db));
         cashSale.AddLine(saleLine);
@@ -44,27 +42,23 @@ public class IncomeStatementTests
         var invoiceRate = await h.ExchangeRateAsync(1m, clientCurrency, context: db);
         var client = await h.AccountAsync(AccountType.Receivable, "Client", clientCurrency, context: db);
 
-        var creditNote = new CreditNote
-        {
-            AccountId = client.Id,
-            EntryDate = DateTime.Now,
-            Narration = "credit note",
-            CurrencyId = clientCurrency.Id,
-            ExchangeRateId = creditRate.Id,
-            EntityId = owner,
-        };
+        var creditNote = Harness.NewEntry(EntryKind.CreditNote);
+        creditNote.AccountId = client.Id;
+        creditNote.EntryDate = DateTime.Now;
+        creditNote.Narration = "credit note";
+        creditNote.CurrencyId = clientCurrency.Id;
+        creditNote.ExchangeRateId = creditRate.Id;
+        creditNote.EntityId = owner;
         creditNote.AddLine(Harness.Line(await h.AccountAsync(AccountType.OperatingRevenue, context: db), 50m));
         await db.PostAsync(creditNote);
 
-        var invoice = new SalesInvoice
-        {
-            AccountId = client.Id,
-            EntryDate = DateTime.Now,
-            Narration = "invoice",
-            CurrencyId = clientCurrency.Id,
-            ExchangeRateId = invoiceRate.Id,
-            EntityId = owner,
-        };
+        var invoice = Harness.NewEntry(EntryKind.Invoice);
+        invoice.AccountId = client.Id;
+        invoice.EntryDate = DateTime.Now;
+        invoice.Narration = "invoice";
+        invoice.CurrencyId = clientCurrency.Id;
+        invoice.ExchangeRateId = invoiceRate.Id;
+        invoice.EntityId = owner;
         invoice.AddLine(Harness.Line(await h.AccountAsync(AccountType.OperatingRevenue, context: db), 100m));
         await db.PostAsync(invoice);
 
@@ -84,29 +78,25 @@ public class IncomeStatementTests
         // Non operating revenue: a journal entry of 200 with 16% tax, in its own currency
         var journalCurrency = await h.CurrencyAsync(context: db);
         var journalRate = await h.ExchangeRateAsync(1m, journalCurrency, context: db);
-        var journal = new JournalEntry
-        {
-            AccountId = (await h.AccountAsync(AccountType.Bank, currency: journalCurrency, context: db)).Id,
-            EntryDate = DateTime.Now,
-            Narration = "journal",
-            Credited = false,
-            CurrencyId = journalCurrency.Id,
-            ExchangeRateId = journalRate.Id,
-            EntityId = owner,
-        };
+        var journal = Harness.NewEntry(EntryKind.Journal);
+        journal.AccountId = (await h.AccountAsync(AccountType.Bank, currency: journalCurrency, context: db)).Id;
+        journal.EntryDate = DateTime.Now;
+        journal.Narration = "journal";
+        journal.Credited = false;
+        journal.CurrencyId = journalCurrency.Id;
+        journal.ExchangeRateId = journalRate.Id;
+        journal.EntityId = owner;
         var journalLine = Harness.Line(await h.AccountAsync(AccountType.NonOperatingRevenue, context: db), 200m);
         journalLine.AddTax(await h.TaxAsync(16, context: db));
         journal.AddLine(journalLine);
         await db.PostAsync(journal);
 
         // Operating expense: a supplier bill of 100 with 16% tax
-        var bill = new PurchaseBill
-        {
-            AccountId = (await h.AccountAsync(AccountType.Payable, context: db)).Id,
-            EntryDate = DateTime.Now,
-            Narration = "operating bill",
-            EntityId = owner,
-        };
+        var bill = Harness.NewEntry(EntryKind.Bill);
+        bill.AccountId = (await h.AccountAsync(AccountType.Payable, context: db)).Id;
+        bill.EntryDate = DateTime.Now;
+        bill.Narration = "operating bill";
+        bill.EntityId = owner;
         var operatingLine = Harness.Line(await h.AccountAsync(AccountType.OperatingExpense, context: db), 100m);
         operatingLine.AddTax(await h.TaxAsync(16, context: db));
         bill.AddLine(operatingLine);
@@ -114,49 +104,41 @@ public class IncomeStatementTests
 
         // Non operating expenses: a direct expense bill of 70 with tax, an overhead journal of 70, a cash purchase of 70
         // in another currency, and a debit note of 50 against other expenses
-        var directBill = new PurchaseBill
-        {
-            AccountId = (await h.AccountAsync(AccountType.Payable, context: db)).Id,
-            EntryDate = DateTime.Now,
-            Narration = "direct bill",
-            EntityId = owner,
-        };
+        var directBill = Harness.NewEntry(EntryKind.Bill);
+        directBill.AccountId = (await h.AccountAsync(AccountType.Payable, context: db)).Id;
+        directBill.EntryDate = DateTime.Now;
+        directBill.Narration = "direct bill";
+        directBill.EntityId = owner;
         var directLine = Harness.Line(await h.AccountAsync(AccountType.DirectExpense, context: db), 70m);
         directLine.AddTax(await h.TaxAsync(16, context: db));
         directBill.AddLine(directLine);
         await db.PostAsync(directBill);
 
-        var overheadJournal = new JournalEntry
-        {
-            AccountId = (await h.AccountAsync(AccountType.Payable, context: db)).Id,
-            EntryDate = DateTime.Now,
-            Narration = "overhead journal",
-            EntityId = owner,
-        };
+        var overheadJournal = Harness.NewEntry(EntryKind.Journal);
+        overheadJournal.AccountId = (await h.AccountAsync(AccountType.Payable, context: db)).Id;
+        overheadJournal.EntryDate = DateTime.Now;
+        overheadJournal.Narration = "overhead journal";
+        overheadJournal.EntityId = owner;
         overheadJournal.AddLine(Harness.Line(await h.AccountAsync(AccountType.OverheadExpense, context: db), 70m));
         await db.PostAsync(overheadJournal);
 
         var purchaseCurrency = await h.CurrencyAsync(context: db);
         var purchaseRate = await h.ExchangeRateAsync(1m, purchaseCurrency, context: db);
-        var cashPurchase = new CashPurchase
-        {
-            AccountId = (await h.AccountAsync(AccountType.Bank, currency: purchaseCurrency, context: db)).Id,
-            EntryDate = DateTime.Now,
-            Narration = "cash purchase",
-            CurrencyId = purchaseCurrency.Id,
-            ExchangeRateId = purchaseRate.Id,
-            EntityId = owner,
-        };
+        var cashPurchase = Harness.NewEntry(EntryKind.CashPurchase);
+        cashPurchase.AccountId = (await h.AccountAsync(AccountType.Bank, currency: purchaseCurrency, context: db)).Id;
+        cashPurchase.EntryDate = DateTime.Now;
+        cashPurchase.Narration = "cash purchase";
+        cashPurchase.CurrencyId = purchaseCurrency.Id;
+        cashPurchase.ExchangeRateId = purchaseRate.Id;
+        cashPurchase.EntityId = owner;
         cashPurchase.AddLine(Harness.Line(await h.AccountAsync(AccountType.OtherExpense, context: db), 70m));
         await db.PostAsync(cashPurchase);
 
-        var debitNote = new DebitNote
-        {
-            AccountId = (await h.AccountAsync(AccountType.Payable, context: db)).Id,
-            EntryDate = DateTime.Now,
-            Narration = "debit note",
-            EntityId = owner,
-        };
+        var debitNote = Harness.NewEntry(EntryKind.DebitNote);
+        debitNote.AccountId = (await h.AccountAsync(AccountType.Payable, context: db)).Id;
+        debitNote.EntryDate = DateTime.Now;
+        debitNote.Narration = "debit note";
+        debitNote.EntityId = owner;
         debitNote.AddLine(Harness.Line(await h.AccountAsync(AccountType.OtherExpense, context: db), 50m));
         await db.PostAsync(debitNote);
 

@@ -145,7 +145,11 @@ public class CategoryTests
         }
 
         // A client invoice of 100 on the revenue account, to the client account 3
-        var invoice = new SalesInvoice { AccountId = account3.Id, EntryDate = DateTime.Now, Narration = "invoice", CurrencyId = h.Currency.Id };
+        var invoice = Harness.NewEntry(EntryKind.Invoice);
+        invoice.AccountId = account3.Id;
+        invoice.EntryDate = DateTime.Now;
+        invoice.Narration = "invoice";
+        invoice.CurrencyId = h.Currency.Id;
         invoice.AddLine(Harness.Line(account2, 100m));
         await h.Db.PostAsync(invoice);
 

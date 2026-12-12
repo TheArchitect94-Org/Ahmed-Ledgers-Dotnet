@@ -15,7 +15,10 @@ public class JournalEntryTests
         await using var h = await Harness.CreateAsync();
         var mainAccount = await h.AccountAsync(AccountType.Bank);
 
-        var journalEntry = new JournalEntry { AccountId = mainAccount.Id, EntryDate = DateTime.Now, Narration = "journal" };
+        var journalEntry = Harness.NewEntry(EntryKind.Journal);
+        journalEntry.AccountId = mainAccount.Id;
+        journalEntry.EntryDate = DateTime.Now;
+        journalEntry.Narration = "journal";
         h.Db.Entries.Add(journalEntry);
         await h.Db.SaveChangesAsync();
 
@@ -30,7 +33,10 @@ public class JournalEntryTests
         var account = await h.AccountAsync(AccountType.Bank, "Main");
         var lineAccount = await h.AccountAsync(AccountType.OperatingRevenue, "Line");
 
-        var journalEntry = new JournalEntry { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "journal" };
+        var journalEntry = Harness.NewEntry(EntryKind.Journal);
+        journalEntry.AccountId = account.Id;
+        journalEntry.EntryDate = DateTime.Now;
+        journalEntry.Narration = "journal";
         journalEntry.AddLine(Harness.Line(lineAccount, 100, 1));
         await h.Db.PostAsync(journalEntry);
 
@@ -50,7 +56,11 @@ public class JournalEntryTests
         var lineAccount2 = await h.AccountAsync(AccountType.OperatingRevenue, "Line 2");
         var tax = await h.TaxAsync(16);
 
-        var journalEntry2 = new JournalEntry { AccountId = account2.Id, EntryDate = DateTime.Now, Narration = "journal", Credited = false };
+        var journalEntry2 = Harness.NewEntry(EntryKind.Journal);
+        journalEntry2.AccountId = account2.Id;
+        journalEntry2.EntryDate = DateTime.Now;
+        journalEntry2.Narration = "journal";
+        journalEntry2.Credited = false;
         journalEntry2.AddLine(Harness.Line(lineAccount1, 50, 1));
         var entryLine2 = Harness.Line(lineAccount2, 25, 1);
         entryLine2.AddTax(tax);
@@ -88,11 +98,16 @@ public class JournalEntryTests
         await using var h = await Harness.CreateAsync();
         var account = await h.AccountAsync(AccountType.Bank);
 
-        var entry = new JournalEntry { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "journal", CurrencyId = account.CurrencyId };
+        var entry = Harness.NewEntry(EntryKind.Journal);
+        entry.AccountId = account.Id;
+        entry.EntryDate = DateTime.Now;
+        entry.Narration = "journal";
+        entry.CurrencyId = account.CurrencyId;
         h.Db.Entries.Add(entry);
         await h.Db.SaveChangesAsync();
 
-        var found = await h.Db.Entries.OfType<JournalEntry>().FirstAsync(t => t.Id == entry.Id);
+        var found = await h.Db.Entries.FirstAsync(t => t.Id == entry.Id);
+        Assert.Equal(EntryKind.Journal, found.EntryKind);
         Assert.Equal(entry.Number, found.Number);
     }
 
@@ -101,14 +116,12 @@ public class JournalEntryTests
     {
         await using var h = await Harness.CreateAsync();
         var mainAccount = await h.AccountAsync(AccountType.Bank, "Main");
-        var journalEntry = new JournalEntry
-        {
-            AccountId = mainAccount.Id,
-            EntryDate = DateTime.Now,
-            Narration = "journal",
-            Compound = true,
-            MainAccountAmount = 10,
-        };
+        var journalEntry = Harness.NewEntry(EntryKind.Journal);
+        journalEntry.AccountId = mainAccount.Id;
+        journalEntry.EntryDate = DateTime.Now;
+        journalEntry.Narration = "journal";
+        journalEntry.Compound = true;
+        journalEntry.MainAccountAmount = 10;
         h.Db.Entries.Add(journalEntry);
         await h.Db.SaveChangesAsync();
 
@@ -154,14 +167,12 @@ public class JournalEntryTests
         var mainAccount = await h.AccountAsync(AccountType.Bank);
         var lineAccount = await h.AccountAsync(AccountType.OperatingRevenue);
 
-        var journalEntry = new JournalEntry
-        {
-            AccountId = mainAccount.Id,
-            EntryDate = DateTime.Now,
-            Narration = "journal",
-            Compound = true,
-            MainAccountAmount = 10,
-        };
+        var journalEntry = Harness.NewEntry(EntryKind.Journal);
+        journalEntry.AccountId = mainAccount.Id;
+        journalEntry.EntryDate = DateTime.Now;
+        journalEntry.Narration = "journal";
+        journalEntry.Compound = true;
+        journalEntry.MainAccountAmount = 10;
         journalEntry.AddLine(Harness.Line(lineAccount, 30, 1));
 
         var ex = await Assert.ThrowsAsync<UnbalancedEntry>(() => h.Db.PostAsync(journalEntry));
@@ -174,14 +185,12 @@ public class JournalEntryTests
         await using var h = await Harness.CreateAsync();
         var mainAccount = await h.AccountAsync(AccountType.Bank);
         var lineAccount = await h.AccountAsync(AccountType.OperatingRevenue);
-        var journalEntry = new JournalEntry
-        {
-            AccountId = mainAccount.Id,
-            EntryDate = DateTime.Now,
-            Narration = "journal",
-            Compound = true,
-            MainAccountAmount = 10,
-        };
+        var journalEntry = Harness.NewEntry(EntryKind.Journal);
+        journalEntry.AccountId = mainAccount.Id;
+        journalEntry.EntryDate = DateTime.Now;
+        journalEntry.Narration = "journal";
+        journalEntry.Compound = true;
+        journalEntry.MainAccountAmount = 10;
 
         var entryLine = Harness.Line(lineAccount, 30, 1);
         entryLine.AddTax(await h.TaxAsync(1));
@@ -195,13 +204,11 @@ public class JournalEntryTests
     {
         await using var h = await Harness.CreateAsync();
         var mainAccount = await h.AccountAsync(AccountType.Bank);
-        var journalEntry = new JournalEntry
-        {
-            AccountId = mainAccount.Id,
-            EntryDate = DateTime.Now,
-            Narration = "journal",
-            Compound = true,
-        };
+        var journalEntry = Harness.NewEntry(EntryKind.Journal);
+        journalEntry.AccountId = mainAccount.Id;
+        journalEntry.EntryDate = DateTime.Now;
+        journalEntry.Narration = "journal";
+        journalEntry.Compound = true;
         h.Db.Entries.Add(journalEntry);
 
         var ex = await Assert.ThrowsAsync<MissingMainAccountAmount>(() => h.Db.SaveChangesAsync());

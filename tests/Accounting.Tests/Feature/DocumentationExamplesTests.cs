@@ -49,14 +49,20 @@ public class DocumentationExamplesTests
         var bank = await AccountAsync(h, "Bank Account", AccountType.Bank);
         var revenue = await AccountAsync(h, "Sales Account", AccountType.OperatingRevenue);
 
-        var cashSale = new CashSale { AccountId = bank.Id, EntryDate = DateTime.Now, Narration = "Example Cash Sale" };
+        var cashSale = Harness.NewEntry(EntryKind.CashSale);
+        cashSale.AccountId = bank.Id;
+        cashSale.EntryDate = DateTime.Now;
+        cashSale.Narration = "Example Cash Sale";
 
         var (salesTax, outputTax) = await SalesTaxAsync(h);
         cashSale.AddLine(await SavedLineAsync(h, revenue, "Example Cash Sale Line", 100m, outputTax));
         await h.Db.PostAsync(cashSale);
 
         var discountsAllowed = await AccountAsync(h, "Discounts Allowed Account", AccountType.OtherExpense);
-        var journal = new JournalEntry { AccountId = bank.Id, EntryDate = DateTime.Now, Narration = "Example Discount Allowed entry" };
+        var journal = Harness.NewEntry(EntryKind.Journal);
+        journal.AccountId = bank.Id;
+        journal.EntryDate = DateTime.Now;
+        journal.Narration = "Example Discount Allowed entry";
         journal.AddLine(await SavedLineAsync(h, discountsAllowed, "Example Discount Allowed entry", 10m));
         await h.Db.PostAsync(journal);
 
@@ -75,7 +81,10 @@ public class DocumentationExamplesTests
         var (salesTax, outputTax) = await SalesTaxAsync(h);
         var client = await AccountAsync(h, "Example Client Account", AccountType.Receivable);
 
-        var invoice = new SalesInvoice { AccountId = client.Id, EntryDate = DateTime.Now, Narration = "Example Credit Sale" };
+        var invoice = Harness.NewEntry(EntryKind.Invoice);
+        invoice.AccountId = client.Id;
+        invoice.EntryDate = DateTime.Now;
+        invoice.Narration = "Example Credit Sale";
         invoice.AddLine(await SavedLineAsync(h, revenue, "Example Credit Sale Line", 100m, outputTax, taxInclusive: true));
         await h.Db.PostAsync(invoice);
 
@@ -83,7 +92,10 @@ public class DocumentationExamplesTests
         Assert.Equal(-83.3333m, Math.Round(await ClosingAsync(h, revenue), 4));
         Assert.Equal(-16.6667m, Math.Round(await ClosingAsync(h, salesTax), 4));
 
-        var receipt = new SalesReceipt { AccountId = client.Id, EntryDate = DateTime.Now, Narration = "Example Client Payment" };
+        var receipt = Harness.NewEntry(EntryKind.Receipt);
+        receipt.AccountId = client.Id;
+        receipt.EntryDate = DateTime.Now;
+        receipt.Narration = "Example Client Payment";
         receipt.AddLine(await SavedLineAsync(h, bank, "Payment for Client Invoice", 100m));
         await h.Db.PostAsync(receipt);
 
@@ -98,7 +110,10 @@ public class DocumentationExamplesTests
     {
         await using var h = await Harness.CreateAsync();
         var bank = await AccountAsync(h, "Bank Account", AccountType.Bank);
-        var purchase = new CashPurchase { AccountId = bank.Id, EntryDate = DateTime.Now, Narration = "Example Cash Purchase" };
+        var purchase = Harness.NewEntry(EntryKind.CashPurchase);
+        purchase.AccountId = bank.Id;
+        purchase.EntryDate = DateTime.Now;
+        purchase.Narration = "Example Cash Purchase";
         var expense = await AccountAsync(h, "Operations Expense Account", AccountType.OperatingExpense);
 
         var inputTaxAccount = await AccountAsync(h, "Input tax Account", AccountType.Control);
@@ -110,13 +125,11 @@ public class DocumentationExamplesTests
         await h.Db.PostAsync(purchase);
 
         // The refund is money coming into the bank, so the journal is debited
-        var refund = new JournalEntry
-        {
-            AccountId = bank.Id,
-            EntryDate = DateTime.Now,
-            Narration = "Example refund for goods returned",
-            Credited = false,
-        };
+        var refund = Harness.NewEntry(EntryKind.Journal);
+        refund.AccountId = bank.Id;
+        refund.EntryDate = DateTime.Now;
+        refund.Narration = "Example refund for goods returned";
+        refund.Credited = false;
         refund.AddLine(await SavedLineAsync(h, expense, "Example refund for goods returned", 50m, inputTax));
         await h.Db.PostAsync(refund);
 
@@ -142,7 +155,10 @@ public class DocumentationExamplesTests
         await using var h = await Harness.CreateAsync();
         var accounts = await JournalAccountsAsync(h);
 
-        var journal = new JournalEntry { AccountId = accounts[0].Id, EntryDate = DateTime.Now, Narration = "Basic Journal Entry" };
+        var journal = Harness.NewEntry(EntryKind.Journal);
+        journal.AccountId = accounts[0].Id;
+        journal.EntryDate = DateTime.Now;
+        journal.Narration = "Basic Journal Entry";
         for (var i = 1; i < accounts.Length; i++)
         {
             journal.AddLine(await SavedLineAsync(h, accounts[i], $"Line {i}", 100m));
@@ -163,15 +179,13 @@ public class DocumentationExamplesTests
         var accounts = await JournalAccountsAsync(h);
 
         // The main account is debited, for the amount given on the entry itself
-        var journal = new JournalEntry
-        {
-            AccountId = accounts[0].Id,
-            EntryDate = DateTime.Now,
-            Narration = "Compound Journal Entry",
-            Credited = false,
-            Compound = true,
-            MainAccountAmount = 10m,
-        };
+        var journal = Harness.NewEntry(EntryKind.Journal);
+        journal.AccountId = accounts[0].Id;
+        journal.EntryDate = DateTime.Now;
+        journal.Narration = "Compound Journal Entry";
+        journal.Credited = false;
+        journal.Compound = true;
+        journal.MainAccountAmount = 10m;
 
         var lines = new[]
         {
@@ -207,7 +221,9 @@ public class DocumentationExamplesTests
         await using var h = await Harness.CreateAsync();
         var account = await AccountAsync(h, "Bank Account", AccountType.Bank);
 
-        var journal = new JournalEntry { AccountId = account.Id, Narration = "Example" };
+        var journal = Harness.NewEntry(EntryKind.Journal);
+        journal.AccountId = account.Id;
+        journal.Narration = "Example";
         h.Db.Entries.Add(journal);
         await h.Db.SaveChangesAsync();
 

@@ -16,7 +16,10 @@ public class PostingTests
         var account = await h.AccountAsync(AccountType.Bank, "Main account");
         var lineAccount = await h.AccountAsync(AccountType.OperatingRevenue, "Line account");
 
-        var entry = new JournalEntry { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "journal" };
+        var entry = Harness.NewEntry(EntryKind.Journal);
+        entry.AccountId = account.Id;
+        entry.EntryDate = DateTime.Now;
+        entry.Narration = "journal";
         var entryLine = Harness.Line(lineAccount, 50);
         entry.AddLine(entryLine);
         await h.Db.PostAsync(entry);
@@ -39,7 +42,10 @@ public class PostingTests
         var account = await h.AccountAsync(AccountType.Bank);
         var lineAccount = await h.AccountAsync(AccountType.OperatingRevenue);
 
-        var entry = new JournalEntry { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "journal" };
+        var entry = Harness.NewEntry(EntryKind.Journal);
+        entry.AccountId = account.Id;
+        entry.EntryDate = DateTime.Now;
+        entry.Narration = "journal";
         var entryLine = Harness.Line(lineAccount, 50, 1);
         var zeroRated = await h.TaxAsync(0);
         entryLine.AddTax(zeroRated);
@@ -60,7 +66,10 @@ public class PostingTests
         var lineAccount1 = await h.AccountAsync(AccountType.OperatingRevenue, "Line 1");
         var lineAccount2 = await h.AccountAsync(AccountType.OperatingRevenue, "Line 2");
 
-        var entry = new JournalEntry { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "journal" };
+        var entry = Harness.NewEntry(EntryKind.Journal);
+        entry.AccountId = account.Id;
+        entry.EntryDate = DateTime.Now;
+        entry.Narration = "journal";
         entry.AddLine(Harness.Line(lineAccount1, 75, 1));
         entry.AddLine(Harness.Line(lineAccount2, 120, 1));
         await h.Db.PostAsync(entry);
@@ -99,7 +108,11 @@ public class PostingTests
         var lineAccount2 = await h.AccountAsync(AccountType.OperatingRevenue, "Line 2");
         var rate = await h.ExchangeRateAsync(105);
 
-        var entry = new JournalEntry { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "journal", ExchangeRateId = rate.Id };
+        var entry = Harness.NewEntry(EntryKind.Journal);
+        entry.AccountId = account.Id;
+        entry.EntryDate = DateTime.Now;
+        entry.Narration = "journal";
+        entry.ExchangeRateId = rate.Id;
         var entryLine1 = Harness.Line(lineAccount1, 75, 1);
         entryLine1.AddTax(await h.TaxAsync(10));
         entry.AddLine(entryLine1);
@@ -122,7 +135,11 @@ public class PostingTests
             await h.Db.CurrentBalanceAsync(account, currencyId: rate.CurrencyId));
 
         var rate1 = await h.ExchangeRateAsync(10);
-        var second = new JournalEntry { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "journal", ExchangeRateId = rate1.Id };
+        var second = Harness.NewEntry(EntryKind.Journal);
+        second.AccountId = account.Id;
+        second.EntryDate = DateTime.Now;
+        second.Narration = "journal";
+        second.ExchangeRateId = rate1.Id;
         second.AddLine(Harness.Line(lineAccount1, 75, 1));
         await h.Db.PostAsync(second);
 
@@ -140,7 +157,10 @@ public class PostingTests
         await using var h = await Harness.CreateAsync();
         var bank = await h.AccountAsync(AccountType.Bank);
         var revenue = await h.AccountAsync(AccountType.OperatingRevenue, "Revenue");
-        var first = new JournalEntry { AccountId = bank.Id, EntryDate = DateTime.Now, Narration = "first" };
+        var first = Harness.NewEntry(EntryKind.Journal);
+        first.AccountId = bank.Id;
+        first.EntryDate = DateTime.Now;
+        first.Narration = "first";
         first.AddLine(Harness.Line(revenue, 10));
         await h.Db.PostAsync(first);
         var firstRows = await h.Db.Postings.Where(l => l.EntryId == first.Id).OrderBy(l => l.Id).ToListAsync();
@@ -150,7 +170,10 @@ public class PostingTests
             .Where(l => l.Id == firstRows[1].Id)
             .ExecuteUpdateAsync(s => s.SetProperty(l => l.DeletedAt, DateTime.Now));
 
-        var second = new JournalEntry { AccountId = bank.Id, EntryDate = DateTime.Now, Narration = "second" };
+        var second = Harness.NewEntry(EntryKind.Journal);
+        second.AccountId = bank.Id;
+        second.EntryDate = DateTime.Now;
+        second.Narration = "second";
         second.AddLine(Harness.Line(revenue, 20));
         await h.Db.PostAsync(second);
         var rows = await h.Db.Postings.Where(l => l.EntryId == second.Id).OrderBy(l => l.Id).ToListAsync();

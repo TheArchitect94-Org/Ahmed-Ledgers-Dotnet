@@ -28,18 +28,16 @@ public class SettlementTests
         return settlement;
     }
 
-    private static async Task<JournalEntry> PostedJournalAsync(Harness h, Account account, decimal amount, bool credited = true,
+    private static async Task<Entry> PostedJournalAsync(Harness h, Account account, decimal amount, bool credited = true,
         Currency? currency = null, ExchangeRate? rate = null)
     {
-        var journal = new JournalEntry
-        {
-            AccountId = account.Id,
-            EntryDate = DateTime.Now,
-            Narration = "journal",
-            Credited = credited,
-            CurrencyId = currency?.Id ?? h.Currency.Id,
-            ExchangeRateId = rate?.Id ?? (await h.ExchangeRateAsync(1m)).Id,
-        };
+        var journal = Harness.NewEntry(EntryKind.Journal);
+        journal.AccountId = account.Id;
+        journal.EntryDate = DateTime.Now;
+        journal.Narration = "journal";
+        journal.Credited = credited;
+        journal.CurrencyId = currency?.Id ?? h.Currency.Id;
+        journal.ExchangeRateId = rate?.Id ?? (await h.ExchangeRateAsync(1m)).Id;
         journal.AddLine(Harness.Line(await h.AccountAsync(AccountType.OperatingExpense), amount));
         await h.Db.PostAsync(journal);
         return journal;
@@ -146,7 +144,7 @@ public class SettlementTests
         Assert.Equal(100m, await h.Db.GetClearedAmountAsync(SettlementTarget.Balance, balance.Id));
     }
 
-    private static async Task<(JournalEntry Entry, Balance Balance)> ForeignBalanceAsync(Harness h)
+    private static async Task<(Entry Entry, Balance Balance)> ForeignBalanceAsync(Harness h)
     {
         var account = await h.AccountAsync(AccountType.Receivable);
         var foreign = await h.CurrencyAsync("EUR");
@@ -175,25 +173,21 @@ public class SettlementTests
         var currency = await h.CurrencyAsync();
         var bank = await h.AccountAsync(AccountType.Bank, "Bank", currency);
 
-        var receipt = new SalesReceipt
-        {
-            AccountId = account.Id,
-            EntryDate = DateTime.Now,
-            Narration = "receipt",
-            ExchangeRateId = (await h.ExchangeRateAsync(110m)).Id,
-            CurrencyId = currency.Id,
-        };
+        var receipt = Harness.NewEntry(EntryKind.Receipt);
+        receipt.AccountId = account.Id;
+        receipt.EntryDate = DateTime.Now;
+        receipt.Narration = "receipt";
+        receipt.ExchangeRateId = (await h.ExchangeRateAsync(110m)).Id;
+        receipt.CurrencyId = currency.Id;
         receipt.AddLine(Harness.Line(bank, 100));
         await h.Db.PostAsync(receipt);
 
-        var invoice = new SalesInvoice
-        {
-            AccountId = account.Id,
-            EntryDate = DateTime.Now,
-            Narration = "invoice",
-            ExchangeRateId = (await h.ExchangeRateAsync(100m)).Id,
-            CurrencyId = currency.Id,
-        };
+        var invoice = Harness.NewEntry(EntryKind.Invoice);
+        invoice.AccountId = account.Id;
+        invoice.EntryDate = DateTime.Now;
+        invoice.Narration = "invoice";
+        invoice.ExchangeRateId = (await h.ExchangeRateAsync(100m)).Id;
+        invoice.CurrencyId = currency.Id;
         invoice.AddLine(Harness.Line(await h.AccountAsync(AccountType.OperatingRevenue), 100));
         await h.Db.PostAsync(invoice);
 
@@ -205,25 +199,21 @@ public class SettlementTests
         var payable = await h.AccountAsync(AccountType.Payable);
         var currency2 = await h.CurrencyAsync();
         var bank2 = await h.AccountAsync(AccountType.Bank, "Bank 2", currency2);
-        var payment = new PurchasePayment
-        {
-            AccountId = payable.Id,
-            EntryDate = DateTime.Now,
-            Narration = "payment",
-            ExchangeRateId = (await h.ExchangeRateAsync(100m)).Id,
-            CurrencyId = currency2.Id,
-        };
+        var payment = Harness.NewEntry(EntryKind.Payment);
+        payment.AccountId = payable.Id;
+        payment.EntryDate = DateTime.Now;
+        payment.Narration = "payment";
+        payment.ExchangeRateId = (await h.ExchangeRateAsync(100m)).Id;
+        payment.CurrencyId = currency2.Id;
         payment.AddLine(Harness.Line(bank2, 50));
         await h.Db.PostAsync(payment);
 
-        var bill = new PurchaseBill
-        {
-            AccountId = payable.Id,
-            EntryDate = DateTime.Now,
-            Narration = "bill",
-            ExchangeRateId = (await h.ExchangeRateAsync(110m)).Id,
-            CurrencyId = currency2.Id,
-        };
+        var bill = Harness.NewEntry(EntryKind.Bill);
+        bill.AccountId = payable.Id;
+        bill.EntryDate = DateTime.Now;
+        bill.Narration = "bill";
+        bill.ExchangeRateId = (await h.ExchangeRateAsync(110m)).Id;
+        bill.CurrencyId = currency2.Id;
         bill.AddLine(Harness.Line(await h.AccountAsync(AccountType.NonCurrentAsset), 100));
         await h.Db.PostAsync(bill);
 
@@ -241,25 +231,21 @@ public class SettlementTests
         var currency = await h.CurrencyAsync();
         var bank = await h.AccountAsync(AccountType.Bank, "Bank", currency);
 
-        var receipt = new SalesReceipt
-        {
-            AccountId = account.Id,
-            EntryDate = DateTime.Now,
-            Narration = "receipt",
-            ExchangeRateId = (await h.ExchangeRateAsync(0.0000600m)).Id,
-            CurrencyId = currency.Id,
-        };
+        var receipt = Harness.NewEntry(EntryKind.Receipt);
+        receipt.AccountId = account.Id;
+        receipt.EntryDate = DateTime.Now;
+        receipt.Narration = "receipt";
+        receipt.ExchangeRateId = (await h.ExchangeRateAsync(0.0000600m)).Id;
+        receipt.CurrencyId = currency.Id;
         receipt.AddLine(Harness.Line(bank, 10000000));
         await h.Db.PostAsync(receipt);
 
-        var invoice = new SalesInvoice
-        {
-            AccountId = account.Id,
-            EntryDate = DateTime.Now,
-            Narration = "invoice",
-            ExchangeRateId = (await h.ExchangeRateAsync(0.0000578m)).Id,
-            CurrencyId = currency.Id,
-        };
+        var invoice = Harness.NewEntry(EntryKind.Invoice);
+        invoice.AccountId = account.Id;
+        invoice.EntryDate = DateTime.Now;
+        invoice.Narration = "invoice";
+        invoice.ExchangeRateId = (await h.ExchangeRateAsync(0.0000578m)).Id;
+        invoice.CurrencyId = currency.Id;
         invoice.AddLine(Harness.Line(await h.AccountAsync(AccountType.OperatingRevenue), 10000000));
         await h.Db.PostAsync(invoice);
 
@@ -275,25 +261,21 @@ public class SettlementTests
         await using var h = await Harness.CreateAsync();
         var account = await h.AccountAsync(AccountType.Receivable);
 
-        var receipt = new SalesReceipt
-        {
-            AccountId = account.Id,
-            EntryDate = DateTime.Now,
-            Narration = "receipt",
-            ExchangeRateId = (await h.ExchangeRateAsync(100m, await h.CurrencyAsync())).Id,
-        };
+        var receipt = Harness.NewEntry(EntryKind.Receipt);
+        receipt.AccountId = account.Id;
+        receipt.EntryDate = DateTime.Now;
+        receipt.Narration = "receipt";
+        receipt.ExchangeRateId = (await h.ExchangeRateAsync(100m, await h.CurrencyAsync())).Id;
         receipt.CurrencyId = receipt.ExchangeRateId;
         receipt.AddLine(Harness.Line(await h.AccountAsync(AccountType.Bank), 50));
         await h.Db.PostAsync(receipt);
 
-        var invoice = new SalesInvoice
-        {
-            AccountId = account.Id,
-            EntryDate = DateTime.Now,
-            Narration = "invoice",
-            ExchangeRateId = (await h.ExchangeRateAsync(110m)).Id,
-            CurrencyId = h.Currency.Id,
-        };
+        var invoice = Harness.NewEntry(EntryKind.Invoice);
+        invoice.AccountId = account.Id;
+        invoice.EntryDate = DateTime.Now;
+        invoice.Narration = "invoice";
+        invoice.ExchangeRateId = (await h.ExchangeRateAsync(110m)).Id;
+        invoice.CurrencyId = h.Currency.Id;
         invoice.AddLine(Harness.Line(await h.AccountAsync(AccountType.OperatingRevenue), 100));
         await h.Db.PostAsync(invoice);
 
@@ -303,25 +285,21 @@ public class SettlementTests
 
         var payable = await h.AccountAsync(AccountType.Payable);
         var currency = await h.CurrencyAsync();
-        var payment = new PurchasePayment
-        {
-            AccountId = payable.Id,
-            EntryDate = DateTime.Now,
-            Narration = "payment",
-            ExchangeRateId = (await h.ExchangeRateAsync(110m)).Id,
-            CurrencyId = currency.Id,
-        };
+        var payment = Harness.NewEntry(EntryKind.Payment);
+        payment.AccountId = payable.Id;
+        payment.EntryDate = DateTime.Now;
+        payment.Narration = "payment";
+        payment.ExchangeRateId = (await h.ExchangeRateAsync(110m)).Id;
+        payment.CurrencyId = currency.Id;
         payment.AddLine(Harness.Line(await h.AccountAsync(AccountType.Bank, "Bank", currency), 100));
         await h.Db.PostAsync(payment);
 
-        var bill = new PurchaseBill
-        {
-            AccountId = payable.Id,
-            EntryDate = DateTime.Now,
-            Narration = "bill",
-            ExchangeRateId = (await h.ExchangeRateAsync(100m)).Id,
-            CurrencyId = currency.Id,
-        };
+        var bill = Harness.NewEntry(EntryKind.Bill);
+        bill.AccountId = payable.Id;
+        bill.EntryDate = DateTime.Now;
+        bill.Narration = "bill";
+        bill.ExchangeRateId = (await h.ExchangeRateAsync(100m)).Id;
+        bill.CurrencyId = currency.Id;
         bill.AddLine(Harness.Line(await h.AccountAsync(AccountType.NonCurrentAsset), 100));
         await h.Db.PostAsync(bill);
 
@@ -370,7 +348,10 @@ public class SettlementTests
     {
         await using var h = await Harness.CreateAsync();
         var account = await h.AccountAsync(AccountType.Receivable);
-        var invoice = new SalesInvoice { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "invoice" };
+        var invoice = Harness.NewEntry(EntryKind.Invoice);
+        invoice.AccountId = account.Id;
+        invoice.EntryDate = DateTime.Now;
+        invoice.Narration = "invoice";
         invoice.AddLine(Harness.Line(await h.AccountAsync(AccountType.OperatingRevenue), 125));
         await h.Db.PostAsync(invoice);
         var cleared = await PostedJournalAsync(h, account, 100, credited: true);
@@ -390,7 +371,11 @@ public class SettlementTests
         var entry = await PostedJournalAsync(h, account, 125, credited: false);
 
         var currency = h.Currency;
-        var receipt = new SalesReceipt { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "receipt", CurrencyId = currency.Id };
+        var receipt = Harness.NewEntry(EntryKind.Receipt);
+        receipt.AccountId = account.Id;
+        receipt.EntryDate = DateTime.Now;
+        receipt.Narration = "receipt";
+        receipt.CurrencyId = currency.Id;
         receipt.AddLine(Harness.Line(await h.AccountAsync(AccountType.Bank, "Bank"), 100));
         await h.Db.PostAsync(receipt);
 
@@ -406,7 +391,11 @@ public class SettlementTests
     {
         await using var h = await Harness.CreateAsync();
         var account = await h.AccountAsync(AccountType.Receivable);
-        var entry = new JournalEntry { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "journal", Credited = false };
+        var entry = Harness.NewEntry(EntryKind.Journal);
+        entry.AccountId = account.Id;
+        entry.EntryDate = DateTime.Now;
+        entry.Narration = "journal";
+        entry.Credited = false;
         entry.AddLine(Harness.Line(await h.AccountAsync(AccountType.OperatingExpense), 125));
         h.Db.Entries.Add(entry);
         await h.Db.SaveChangesAsync();
@@ -424,7 +413,10 @@ public class SettlementTests
         var entry = await PostedJournalAsync(h, account, 125, credited: false);
 
         var account2 = await h.AccountAsync(AccountType.Receivable, "Other receivable");
-        var cleared = new JournalEntry { AccountId = account2.Id, EntryDate = DateTime.Now, Narration = "journal" };
+        var cleared = Harness.NewEntry(EntryKind.Journal);
+        cleared.AccountId = account2.Id;
+        cleared.EntryDate = DateTime.Now;
+        cleared.Narration = "journal";
         cleared.AddLine(Harness.Line(await h.AccountAsync(AccountType.Bank, "Bank"), 100));
         await h.Db.PostAsync(cleared);
 
@@ -441,7 +433,11 @@ public class SettlementTests
         var entry = await PostedJournalAsync(h, account, 125, credited: false);
 
         var currency2 = await h.CurrencyAsync();
-        var cleared = new JournalEntry { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "journal", CurrencyId = currency2.Id };
+        var cleared = Harness.NewEntry(EntryKind.Journal);
+        cleared.AccountId = account.Id;
+        cleared.EntryDate = DateTime.Now;
+        cleared.Narration = "journal";
+        cleared.CurrencyId = currency2.Id;
         cleared.AddLine(Harness.Line(await h.AccountAsync(AccountType.Bank, "Bank", currency2), 100));
         await h.Db.PostAsync(cleared);
 
@@ -482,7 +478,11 @@ public class SettlementTests
         var entry = await PostedJournalAsync(h, account, 125, credited: false, currency: currency);
 
         var rate = await h.ExchangeRateAsync(10m, currency);
-        var cleared = new JournalEntry { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "journal", ExchangeRateId = rate.Id };
+        var cleared = Harness.NewEntry(EntryKind.Journal);
+        cleared.AccountId = account.Id;
+        cleared.EntryDate = DateTime.Now;
+        cleared.Narration = "journal";
+        cleared.ExchangeRateId = rate.Id;
         cleared.AddLine(Harness.Line(await h.AccountAsync(AccountType.OperatingExpense), 50));
         await h.Db.PostAsync(cleared);
 
@@ -499,7 +499,11 @@ public class SettlementTests
         var entry = await PostedJournalAsync(h, account, 125, credited: false, currency: currency);
 
         var rate = await h.ExchangeRateAsync(10m, currency);
-        var cleared = new JournalEntry { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "journal", ExchangeRateId = rate.Id };
+        var cleared = Harness.NewEntry(EntryKind.Journal);
+        cleared.AccountId = account.Id;
+        cleared.EntryDate = DateTime.Now;
+        cleared.Narration = "journal";
+        cleared.ExchangeRateId = rate.Id;
         cleared.AddLine(Harness.Line(await h.AccountAsync(AccountType.OperatingExpense), 50));
         await h.Db.PostAsync(cleared);
 
@@ -546,17 +550,15 @@ public class SettlementTests
         var account = await h.AccountAsync(AccountType.Receivable);
         var currency = await h.CurrencyAsync();
         var rate = await h.ExchangeRateAsync(1m, currency);
-        var entry = new JournalEntry
-        {
-            AccountId = account.Id,
-            EntryDate = DateTime.Now,
-            Narration = "journal",
-            ExchangeRateId = rate.Id,
-            CurrencyId = currency.Id,
-            Credited = false,
-            Compound = true,
-            MainAccountAmount = 125,
-        };
+        var entry = Harness.NewEntry(EntryKind.Journal);
+        entry.AccountId = account.Id;
+        entry.EntryDate = DateTime.Now;
+        entry.Narration = "journal";
+        entry.ExchangeRateId = rate.Id;
+        entry.CurrencyId = currency.Id;
+        entry.Credited = false;
+        entry.Compound = true;
+        entry.MainAccountAmount = 125;
         var line = Harness.Line(await h.AccountAsync(AccountType.OperatingExpense), 125);
         line.Credited = true;
         entry.AddLine(line);

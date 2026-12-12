@@ -14,7 +14,10 @@ public class AddEntryLineTests
     {
         await using var h = await Harness.CreateAsync();
         var bank = await h.AccountAsync(AccountType.Bank);
-        var journal = new JournalEntry { AccountId = bank.Id, EntryDate = DateTime.Now, Narration = "journal" };
+        var journal = Harness.NewEntry(EntryKind.Journal);
+        journal.AccountId = bank.Id;
+        journal.EntryDate = DateTime.Now;
+        journal.Narration = "journal";
 
         var ex = await Assert.ThrowsAsync<RedundantEntry>(() => h.Db.AddLineAsync(journal, Harness.Line(bank, 50)));
         Assert.Equal("An Entry Main Account cannot be one of the Line Accounts", ex.Message);
@@ -28,7 +31,10 @@ public class AddEntryLineTests
         var receivable = await h.AccountAsync(AccountType.Receivable);
         var bank = await h.AccountAsync(AccountType.Bank);
         var tax = await h.TaxAsync(16);
-        var receipt = new SalesReceipt { AccountId = receivable.Id, EntryDate = DateTime.Now, Narration = "receipt" };
+        var receipt = Harness.NewEntry(EntryKind.Receipt);
+        receipt.AccountId = receivable.Id;
+        receipt.EntryDate = DateTime.Now;
+        receipt.Narration = "receipt";
         var line = Harness.Line(bank, 100);
         line.AddTax(tax);
 
@@ -43,7 +49,10 @@ public class AddEntryLineTests
         await using var h = await Harness.CreateAsync();
         var receivable = await h.AccountAsync(AccountType.Receivable);
         var bank = await h.AccountAsync(AccountType.Bank, "Bank line");
-        var invoice = new SalesInvoice { AccountId = receivable.Id, EntryDate = DateTime.Now, Narration = "invoice" };
+        var invoice = Harness.NewEntry(EntryKind.Invoice);
+        invoice.AccountId = receivable.Id;
+        invoice.EntryDate = DateTime.Now;
+        invoice.Narration = "invoice";
 
         var ex = await Assert.ThrowsAsync<LineAccount>(() => h.Db.AddLineAsync(invoice, Harness.Line(bank, 50)));
         Assert.Equal("Client Invoice Line Account must be of type Operating Revenue", ex.Message);
@@ -58,7 +67,10 @@ public class AddEntryLineTests
         var receivable = await h.AccountAsync(AccountType.Receivable, "Receivable");
         var usd = await h.CurrencyAsync("USD");
         var usdBank = await h.AccountAsync(AccountType.Bank, "USD bank", usd);
-        var journal = new JournalEntry { AccountId = bank.Id, EntryDate = DateTime.Now, Narration = "journal" };
+        var journal = Harness.NewEntry(EntryKind.Journal);
+        journal.AccountId = bank.Id;
+        journal.EntryDate = DateTime.Now;
+        journal.Narration = "journal";
 
         var ex = await Assert.ThrowsAsync<InvalidCurrency>(() => h.Db.AddLineAsync(journal, Harness.Line(usdBank, 50)));
         Assert.Equal("Entry Currency must be the same as the Bank: USD bank Account Currency", ex.Message);
@@ -72,7 +84,10 @@ public class AddEntryLineTests
         var receivable = await h.AccountAsync(AccountType.Receivable);
         var usd = await h.CurrencyAsync("USD");
         var usdBank = await h.AccountAsync(AccountType.Bank, "USD bank", usd);
-        var invoice = new SalesInvoice { AccountId = receivable.Id, EntryDate = DateTime.Now, Narration = "invoice" };
+        var invoice = Harness.NewEntry(EntryKind.Invoice);
+        invoice.AccountId = receivable.Id;
+        invoice.EntryDate = DateTime.Now;
+        invoice.Narration = "invoice";
 
         var ex = await Assert.ThrowsAsync<LineAccount>(() => h.Db.AddLineAsync(invoice, Harness.Line(usdBank, 50)));
         Assert.Equal("Client Invoice Line Account must be of type Operating Revenue", ex.Message);
@@ -86,7 +101,10 @@ public class AddEntryLineTests
         var bank = await h.AccountAsync(AccountType.Bank);
         var revenue = await h.AccountAsync(AccountType.OperatingRevenue, "Revenue");
         var other = await h.AccountAsync(AccountType.OperatingRevenue, "Other revenue");
-        var journal = new JournalEntry { AccountId = bank.Id, EntryDate = DateTime.Now, Narration = "journal" };
+        var journal = Harness.NewEntry(EntryKind.Journal);
+        journal.AccountId = bank.Id;
+        journal.EntryDate = DateTime.Now;
+        journal.Narration = "journal";
         journal.AddLine(Harness.Line(revenue, 50));
         await h.Db.PostAsync(journal);
 
@@ -101,7 +119,10 @@ public class AddEntryLineTests
         await using var h = await Harness.CreateAsync();
         var bank = await h.AccountAsync(AccountType.Bank);
         var revenue = await h.AccountAsync(AccountType.OperatingRevenue, "Revenue");
-        var journal = new JournalEntry { AccountId = bank.Id, EntryDate = DateTime.Now, Narration = "journal" };
+        var journal = Harness.NewEntry(EntryKind.Journal);
+        journal.AccountId = bank.Id;
+        journal.EntryDate = DateTime.Now;
+        journal.Narration = "journal";
         var item = Harness.Line(revenue, 75);
 
         Assert.True(await h.Db.AddLineAsync(journal, item));
@@ -118,7 +139,10 @@ public class AddEntryLineTests
         await using var h = await Harness.CreateAsync();
         var bank = await h.AccountAsync(AccountType.Bank);
         var revenue = await h.AccountAsync(AccountType.OperatingRevenue, "Revenue");
-        var journal = new JournalEntry { AccountId = bank.Id, EntryDate = DateTime.Now, Narration = "journal" };
+        var journal = Harness.NewEntry(EntryKind.Journal);
+        journal.AccountId = bank.Id;
+        journal.EntryDate = DateTime.Now;
+        journal.Narration = "journal";
         var item = Harness.Line(revenue, 50);
         journal.AddLine(item);
         await h.Db.PostAsync(journal);
@@ -141,18 +165,22 @@ public class AddEntryLineTests
         Assert.Single(item.GetTaxes());
         Assert.False(await h.Db.AddTaxAsync(item, tax));
     }
-    private static async Task<(SalesInvoice Invoice, EntryLine Line, Tax Tax)> PostedInvoiceWithTaxAsync(Harness h)
+    private static async Task<(Entry Invoice, EntryLine Line, Tax Tax)> PostedInvoiceWithTaxAsync(Harness h)
     {
         var receivable = await h.AccountAsync(AccountType.Receivable);
         var revenue = await h.AccountAsync(AccountType.OperatingRevenue);
         var tax = await h.TaxAsync(16);
-        var invoice = new SalesInvoice { AccountId = receivable.Id, EntryDate = DateTime.Now, Narration = "invoice" };
+        var invoice = Harness.NewEntry(EntryKind.Invoice);
+        invoice.AccountId = receivable.Id;
+        invoice.EntryDate = DateTime.Now;
+        invoice.Narration = "invoice";
         var line = Harness.Line(revenue, 100);
         line.AddTax(tax);
         invoice.AddLine(line);
         await h.Db.PostAsync(invoice);
 
-        var freshInvoice = await h.Db.Entries.AsNoTracking().OfType<SalesInvoice>().FirstAsync(t => t.Id == invoice.Id);
+        var freshInvoice = await h.Db.Entries.AsNoTracking().FirstAsync(t => t.Id == invoice.Id);
+        Assert.Equal(EntryKind.Invoice, freshInvoice.EntryKind);
         var freshLine = await h.Db.Lines.AsNoTracking().FirstAsync(l => l.Id == line.Id);
         return (freshInvoice, freshLine, tax);
     }

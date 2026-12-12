@@ -71,6 +71,27 @@ public sealed class Harness : IAsyncDisposable
         return new Harness(connection, db, entity, currency, period);
     }
 
+    /// <summary>A new entry of the kind, with the properties set by <paramref name="configure"/>.</summary>
+    public static Entry NewEntry(EntryKind kind, Action<Entry>? configure = null)
+    {
+        Entry entry = kind switch
+        {
+            EntryKind.CashSale => new CashSale(),
+            EntryKind.Invoice => new SalesInvoice(),
+            EntryKind.CreditNote => new CreditNote(),
+            EntryKind.Receipt => new SalesReceipt(),
+            EntryKind.CashPurchase => new CashPurchase(),
+            EntryKind.Bill => new PurchaseBill(),
+            EntryKind.DebitNote => new DebitNote(),
+            EntryKind.Payment => new PurchasePayment(),
+            EntryKind.Contra => new BankTransfer(),
+            EntryKind.Journal => new JournalEntry(),
+            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
+        };
+        configure?.Invoke(entry);
+        return entry;
+    }
+
     public AccountingDbContext AnonymousDb() => ContextFor(null);
 
     public AccountingDbContext ContextFor(long? entityId) =>
@@ -165,7 +186,7 @@ public sealed class Harness : IAsyncDisposable
         Account? counterAccount = null)
     {
         placeholder ??= await AccountAsync(AccountType.Bank, "Placeholder bank");
-        var journal = new JournalEntry { AccountId = placeholder.Id, EntryDate = DateTime.Now, Narration = "placeholder" };
+        var journal = NewEntry(EntryKind.Journal, e => { e.AccountId = placeholder.Id; e.EntryDate = DateTime.Now; e.Narration = "placeholder"; });
         Db.Entries.Add(journal);
         await Db.SaveChangesAsync();
 

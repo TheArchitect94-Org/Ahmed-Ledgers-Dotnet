@@ -18,15 +18,13 @@ public class PublicAccessorTests
         var bank = await h.AccountAsync(AccountType.Bank);
         var expense = await h.AccountAsync(AccountType.OperatingExpense);
 
-        var journal = new JournalEntry
-        {
-            AccountId = bank.Id,
-            EntryDate = DateTime.Now,
-            Narration = "journal",
-            Credited = true,
-            CurrencyId = h.Currency.Id,
-            ExchangeRateId = (await h.ExchangeRateAsync(1m)).Id,
-        };
+        var journal = Harness.NewEntry(EntryKind.Journal);
+        journal.AccountId = bank.Id;
+        journal.EntryDate = DateTime.Now;
+        journal.Narration = "journal";
+        journal.Credited = true;
+        journal.CurrencyId = h.Currency.Id;
+        journal.ExchangeRateId = (await h.ExchangeRateAsync(1m)).Id;
         journal.AddLine(Harness.Line(expense, 200));
         await h.Db.PostAsync(journal);
 
@@ -54,25 +52,21 @@ public class PublicAccessorTests
         var bank = await h.AccountAsync(AccountType.Bank, "Bank", currency);
 
         // A receipt at 110 and an invoice at 100, so the rate difference is 10 per unit of the settlement
-        var receipt = new SalesReceipt
-        {
-            AccountId = account.Id,
-            EntryDate = DateTime.Now,
-            Narration = "receipt",
-            ExchangeRateId = (await h.ExchangeRateAsync(110m)).Id,
-            CurrencyId = currency.Id,
-        };
+        var receipt = Harness.NewEntry(EntryKind.Receipt);
+        receipt.AccountId = account.Id;
+        receipt.EntryDate = DateTime.Now;
+        receipt.Narration = "receipt";
+        receipt.ExchangeRateId = (await h.ExchangeRateAsync(110m)).Id;
+        receipt.CurrencyId = currency.Id;
         receipt.AddLine(Harness.Line(bank, 100));
         await h.Db.PostAsync(receipt);
 
-        var invoice = new SalesInvoice
-        {
-            AccountId = account.Id,
-            EntryDate = DateTime.Now,
-            Narration = "invoice",
-            ExchangeRateId = (await h.ExchangeRateAsync(100m)).Id,
-            CurrencyId = currency.Id,
-        };
+        var invoice = Harness.NewEntry(EntryKind.Invoice);
+        invoice.AccountId = account.Id;
+        invoice.EntryDate = DateTime.Now;
+        invoice.Narration = "invoice";
+        invoice.ExchangeRateId = (await h.ExchangeRateAsync(100m)).Id;
+        invoice.CurrencyId = currency.Id;
         invoice.AddLine(Harness.Line(await h.AccountAsync(AccountType.OperatingRevenue), 100));
         await h.Db.PostAsync(invoice);
 

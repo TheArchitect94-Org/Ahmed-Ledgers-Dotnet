@@ -14,7 +14,10 @@ public class LabelsTests
     {
         var settlement = new Settlement
         {
-            Entry = new SalesReceipt { Number = "RC01/0001" },
+            Entry = Harness.NewEntry(EntryKind.Receipt, e =>
+            {
+                e.Number = "RC01/0001";
+            }),
             SettlementDate = new DateTime(2026, 12, 8),
         };
 
@@ -53,7 +56,10 @@ public class LabelsTests
         var translation = new Translation
         {
             Period = new Period { CalendarYear = 2026 },
-            Entry = new SalesInvoice { Number = "IN01/0001" },
+            Entry = Harness.NewEntry(EntryKind.Invoice, e =>
+            {
+                e.Number = "IN01/0001";
+            }),
         };
 
         Assert.Equal(
@@ -120,7 +126,8 @@ public class LabelsTests
     [Fact]
     public void EntryDateAsAShortDate()
     {
-        var entry = new JournalEntry { EntryDate = new DateTime(2026, 12, 8, 14, 30, 0) };
+        var entry = Harness.NewEntry(EntryKind.Journal);
+        entry.EntryDate = new DateTime(2026, 12, 8, 14, 30, 0);
 
         Assert.Equal("Dec 8, 2026", entry.Date);
     }

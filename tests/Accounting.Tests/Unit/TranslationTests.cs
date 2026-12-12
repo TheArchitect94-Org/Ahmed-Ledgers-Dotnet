@@ -8,7 +8,7 @@ namespace Accounting.Tests.Unit;
 
 public class TranslationTests
 {
-    private static async Task<JournalEntry> JournalAsync(AccountingDbContext db, long entityId, long currencyId)
+    private static async Task<Entry> JournalAsync(AccountingDbContext db, long entityId, long currencyId)
     {
         var account = new Account
         {
@@ -20,13 +20,11 @@ public class TranslationTests
         db.Accounts.Add(account);
         await db.SaveChangesAsync();
 
-        var journal = new JournalEntry
-        {
-            AccountId = account.Id,
-            EntryDate = DateTime.Now,
-            Narration = "journal",
-            EntityId = entityId,
-        };
+        var journal = Harness.NewEntry(EntryKind.Journal);
+        journal.AccountId = account.Id;
+        journal.EntryDate = DateTime.Now;
+        journal.Narration = "journal";
+        journal.EntityId = entityId;
         db.Add(journal);
         await db.SaveChangesAsync();
         return journal;

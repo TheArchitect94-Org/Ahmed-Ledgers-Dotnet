@@ -17,25 +17,75 @@ public class EntryKindCharacterizationTests
     private static readonly KindCase[] Cases =
     [
         new(EntryKind.CashSale, typeof(CashSale), AccountType.Bank, false,
-            id => new CashSale { AccountId = id, EntryDate = DateTime.Now, Narration = "sale" }),
+            id => Harness.NewEntry(EntryKind.CashSale, e =>
+            {
+                e.AccountId = id;
+                e.EntryDate = DateTime.Now;
+                e.Narration = "sale";
+            })),
         new(EntryKind.Invoice, typeof(SalesInvoice), AccountType.Receivable, false,
-            id => new SalesInvoice { AccountId = id, EntryDate = DateTime.Now, Narration = "invoice" }),
+            id => Harness.NewEntry(EntryKind.Invoice, e =>
+            {
+                e.AccountId = id;
+                e.EntryDate = DateTime.Now;
+                e.Narration = "invoice";
+            })),
         new(EntryKind.CreditNote, typeof(CreditNote), AccountType.Receivable, true,
-            id => new CreditNote { AccountId = id, EntryDate = DateTime.Now, Narration = "note" }),
+            id => Harness.NewEntry(EntryKind.CreditNote, e =>
+            {
+                e.AccountId = id;
+                e.EntryDate = DateTime.Now;
+                e.Narration = "note";
+            })),
         new(EntryKind.Receipt, typeof(SalesReceipt), AccountType.Receivable, true,
-            id => new SalesReceipt { AccountId = id, EntryDate = DateTime.Now, Narration = "receipt" }),
+            id => Harness.NewEntry(EntryKind.Receipt, e =>
+            {
+                e.AccountId = id;
+                e.EntryDate = DateTime.Now;
+                e.Narration = "receipt";
+            })),
         new(EntryKind.CashPurchase, typeof(CashPurchase), AccountType.Bank, true,
-            id => new CashPurchase { AccountId = id, EntryDate = DateTime.Now, Narration = "purchase" }),
+            id => Harness.NewEntry(EntryKind.CashPurchase, e =>
+            {
+                e.AccountId = id;
+                e.EntryDate = DateTime.Now;
+                e.Narration = "purchase";
+            })),
         new(EntryKind.Bill, typeof(PurchaseBill), AccountType.Payable, true,
-            id => new PurchaseBill { AccountId = id, EntryDate = DateTime.Now, Narration = "bill" }),
+            id => Harness.NewEntry(EntryKind.Bill, e =>
+            {
+                e.AccountId = id;
+                e.EntryDate = DateTime.Now;
+                e.Narration = "bill";
+            })),
         new(EntryKind.DebitNote, typeof(DebitNote), AccountType.Payable, false,
-            id => new DebitNote { AccountId = id, EntryDate = DateTime.Now, Narration = "note" }),
+            id => Harness.NewEntry(EntryKind.DebitNote, e =>
+            {
+                e.AccountId = id;
+                e.EntryDate = DateTime.Now;
+                e.Narration = "note";
+            })),
         new(EntryKind.Payment, typeof(PurchasePayment), AccountType.Payable, false,
-            id => new PurchasePayment { AccountId = id, EntryDate = DateTime.Now, Narration = "payment" }),
+            id => Harness.NewEntry(EntryKind.Payment, e =>
+            {
+                e.AccountId = id;
+                e.EntryDate = DateTime.Now;
+                e.Narration = "payment";
+            })),
         new(EntryKind.Contra, typeof(BankTransfer), AccountType.Bank, false,
-            id => new BankTransfer { AccountId = id, EntryDate = DateTime.Now, Narration = "contra" }),
+            id => Harness.NewEntry(EntryKind.Contra, e =>
+            {
+                e.AccountId = id;
+                e.EntryDate = DateTime.Now;
+                e.Narration = "contra";
+            })),
         new(EntryKind.Journal, typeof(JournalEntry), AccountType.Bank, null,
-            id => new JournalEntry { AccountId = id, EntryDate = DateTime.Now, Narration = "journal" }),
+            id => Harness.NewEntry(EntryKind.Journal, e =>
+            {
+                e.AccountId = id;
+                e.EntryDate = DateTime.Now;
+                e.Narration = "journal";
+            })),
     ];
 
     public static IEnumerable<object[]> KindData => Cases.Select(c => new object[] { c.Kind });

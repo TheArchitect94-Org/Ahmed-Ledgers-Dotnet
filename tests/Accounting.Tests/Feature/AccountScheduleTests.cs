@@ -101,23 +101,39 @@ public class AccountScheduleTests
         var balance = await OpeningAsync(h, account, Side.Debit, 50m, currency);
 
         // A receipt of 100 in the currency, clearing 15 of the opening balance
-        var receipt = new SalesReceipt { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "receipt" };
+        var receipt = Harness.NewEntry(EntryKind.Receipt);
+        receipt.AccountId = account.Id;
+        receipt.EntryDate = DateTime.Now;
+        receipt.Narration = "receipt";
         await PostInCurrencyAsync(h, receipt, Harness.Line(await h.AccountAsync(AccountType.Bank, currency: currency), 100m), currency, rate);
         await AssignAsync(h, receipt, balance.Id, SettlementTarget.Balance, 15m);
 
         // An invoice of 100 with tax, cleared 50 by a credit note of 50 with tax
-        var invoice = new SalesInvoice { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "invoice" };
+        var invoice = Harness.NewEntry(EntryKind.Invoice);
+        invoice.AccountId = account.Id;
+        invoice.EntryDate = DateTime.Now;
+        invoice.Narration = "invoice";
         await PostInCurrencyAsync(h, invoice, await LineAsync(h, AccountType.OperatingRevenue, 100m, tax: true), currency, rate);
 
-        var creditNote = new CreditNote { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "credit note" };
+        var creditNote = Harness.NewEntry(EntryKind.CreditNote);
+        creditNote.AccountId = account.Id;
+        creditNote.EntryDate = DateTime.Now;
+        creditNote.Narration = "credit note";
         await PostInCurrencyAsync(h, creditNote, await LineAsync(h, AccountType.OperatingRevenue, 50m, tax: true), currency, rate);
         await AssignAsync(h, creditNote, invoice.Id, SettlementTarget.Entry, 50m);
 
         // A journal debiting the account 75, cleared 30 by a credit journal of 30 (a credit journal is not part of the schedule)
-        var debitJournal = new JournalEntry { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "debit journal", Credited = false };
+        var debitJournal = Harness.NewEntry(EntryKind.Journal);
+        debitJournal.AccountId = account.Id;
+        debitJournal.EntryDate = DateTime.Now;
+        debitJournal.Narration = "debit journal";
+        debitJournal.Credited = false;
         await PostInCurrencyAsync(h, debitJournal, await LineAsync(h, AccountType.OtherExpense, 75m), currency, rate);
 
-        var creditJournal = new JournalEntry { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "credit journal" };
+        var creditJournal = Harness.NewEntry(EntryKind.Journal);
+        creditJournal.AccountId = account.Id;
+        creditJournal.EntryDate = DateTime.Now;
+        creditJournal.Narration = "credit journal";
         await PostInCurrencyAsync(h, creditJournal, await LineAsync(h, AccountType.OtherExpense, 30m), currency, rate);
         await AssignAsync(h, creditJournal, debitJournal.Id, SettlementTarget.Entry, 30m);
 
@@ -147,23 +163,39 @@ public class AccountScheduleTests
         var balance = await OpeningAsync(h, account, Side.Credit, 60m, currency);
 
         // A payment of 100 in the currency, clearing 24 of the opening balance
-        var payment = new PurchasePayment { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "payment" };
+        var payment = Harness.NewEntry(EntryKind.Payment);
+        payment.AccountId = account.Id;
+        payment.EntryDate = DateTime.Now;
+        payment.Narration = "payment";
         await PostInCurrencyAsync(h, payment, Harness.Line(await h.AccountAsync(AccountType.Bank, currency: currency), 100m), currency, rate);
         await AssignAsync(h, payment, balance.Id, SettlementTarget.Balance, 24m);
 
         // A bill of 300 with tax, cleared 85 by a debit note of 175 with tax
-        var bill = new PurchaseBill { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "bill" };
+        var bill = Harness.NewEntry(EntryKind.Bill);
+        bill.AccountId = account.Id;
+        bill.EntryDate = DateTime.Now;
+        bill.Narration = "bill";
         await PostInCurrencyAsync(h, bill, await LineAsync(h, AccountType.DirectExpense, 300m, tax: true), currency, rate);
 
-        var debitNote = new DebitNote { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "debit note" };
+        var debitNote = Harness.NewEntry(EntryKind.DebitNote);
+        debitNote.AccountId = account.Id;
+        debitNote.EntryDate = DateTime.Now;
+        debitNote.Narration = "debit note";
         await PostInCurrencyAsync(h, debitNote, await LineAsync(h, AccountType.OverheadExpense, 175m, tax: true), currency, rate);
         await AssignAsync(h, debitNote, bill.Id, SettlementTarget.Entry, 85m);
 
         // A debit journal of 180 on a payable (not part of the schedule), cleared 112.8 by a credit journal of 240 with tax
-        var debitJournal = new JournalEntry { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "debit journal", Credited = false };
+        var debitJournal = Harness.NewEntry(EntryKind.Journal);
+        debitJournal.AccountId = account.Id;
+        debitJournal.EntryDate = DateTime.Now;
+        debitJournal.Narration = "debit journal";
+        debitJournal.Credited = false;
         await PostInCurrencyAsync(h, debitJournal, await LineAsync(h, AccountType.OtherExpense, 180m), currency, rate);
 
-        var creditJournal = new JournalEntry { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "credit journal" };
+        var creditJournal = Harness.NewEntry(EntryKind.Journal);
+        creditJournal.AccountId = account.Id;
+        creditJournal.EntryDate = DateTime.Now;
+        creditJournal.Narration = "credit journal";
         await PostInCurrencyAsync(h, creditJournal, await LineAsync(h, AccountType.OtherExpense, 240m, tax: true), currency, rate);
         await AssignAsync(h, debitJournal, creditJournal.Id, SettlementTarget.Entry, 112.8m);
 
@@ -195,27 +227,45 @@ public class AccountScheduleTests
 
         // Reporting currency: an opening balance of 60 cleared 24 by a payment; a bill of 300 with tax cleared 85 by a note
         var balance1 = await OpeningAsync(h, account, Side.Credit, 60m);
-        var payment1 = new PurchasePayment { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "payment" };
+        var payment1 = Harness.NewEntry(EntryKind.Payment);
+        payment1.AccountId = account.Id;
+        payment1.EntryDate = DateTime.Now;
+        payment1.Narration = "payment";
         await PostInCurrencyAsync(h, payment1, Harness.Line(await h.AccountAsync(AccountType.Bank), 100m), h.Currency, baseRate);
         await AssignAsync(h, payment1, balance1.Id, SettlementTarget.Balance, 24m);
 
-        var bill1 = new PurchaseBill { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "bill" };
+        var bill1 = Harness.NewEntry(EntryKind.Bill);
+        bill1.AccountId = account.Id;
+        bill1.EntryDate = DateTime.Now;
+        bill1.Narration = "bill";
         await PostInCurrencyAsync(h, bill1, await LineAsync(h, AccountType.DirectExpense, 300m, tax: true), h.Currency, baseRate);
 
-        var note1 = new DebitNote { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "debit note" };
+        var note1 = Harness.NewEntry(EntryKind.DebitNote);
+        note1.AccountId = account.Id;
+        note1.EntryDate = DateTime.Now;
+        note1.Narration = "debit note";
         await PostInCurrencyAsync(h, note1, await LineAsync(h, AccountType.OverheadExpense, 175m, tax: true), h.Currency, baseRate);
         await AssignAsync(h, note1, bill1.Id, SettlementTarget.Entry, 85m);
 
         // Foreign currency: the same shapes in the foreign currency at 105
         var balance2 = await OpeningAsync(h, account, Side.Credit, 60m, foreign, 105m);
-        var payment2 = new PurchasePayment { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "payment" };
+        var payment2 = Harness.NewEntry(EntryKind.Payment);
+        payment2.AccountId = account.Id;
+        payment2.EntryDate = DateTime.Now;
+        payment2.Narration = "payment";
         await PostInCurrencyAsync(h, payment2, Harness.Line(await h.AccountAsync(AccountType.Bank, currency: foreign), 100m), foreign, rate);
         await AssignAsync(h, payment2, balance2.Id, SettlementTarget.Balance, 24m);
 
-        var bill2 = new PurchaseBill { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "foreign bill" };
+        var bill2 = Harness.NewEntry(EntryKind.Bill);
+        bill2.AccountId = account.Id;
+        bill2.EntryDate = DateTime.Now;
+        bill2.Narration = "foreign bill";
         await PostInCurrencyAsync(h, bill2, await LineAsync(h, AccountType.DirectExpense, 300m, tax: true), foreign, rate);
 
-        var note2 = new DebitNote { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "foreign debit note" };
+        var note2 = Harness.NewEntry(EntryKind.DebitNote);
+        note2.AccountId = account.Id;
+        note2.EntryDate = DateTime.Now;
+        note2.Narration = "foreign debit note";
         await PostInCurrencyAsync(h, note2, await LineAsync(h, AccountType.OverheadExpense, 175m, tax: true), foreign, rate);
         await AssignAsync(h, note2, bill2.Id, SettlementTarget.Entry, 85m);
 

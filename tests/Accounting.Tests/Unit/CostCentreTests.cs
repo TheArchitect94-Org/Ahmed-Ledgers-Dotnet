@@ -129,7 +129,10 @@ public class CostCentreTests
         var bank = await h.AccountAsync(AccountType.Bank, "Cash");
         var revenue = await h.AccountAsync(AccountType.OperatingRevenue, "Sales");
 
-        var sale = new CashSale { AccountId = bank.Id, EntryDate = DateTime.Now, Narration = "Sale" };
+        var sale = Harness.NewEntry(EntryKind.CashSale);
+        sale.AccountId = bank.Id;
+        sale.EntryDate = DateTime.Now;
+        sale.Narration = "Sale";
         sale.AddLine(Harness.Line(revenue, 200));
 
         var error = await Assert.ThrowsAsync<CostCentreRequired>(() => h.Db.PostAsync(sale));
@@ -143,7 +146,10 @@ public class CostCentreTests
         var bank = await h.AccountAsync(AccountType.Bank, "Cash");
         var revenue = await h.AccountAsync(AccountType.OperatingRevenue, "Sales");
 
-        var sale = new CashSale { AccountId = bank.Id, EntryDate = DateTime.Now, Narration = "Sale" };
+        var sale = Harness.NewEntry(EntryKind.CashSale);
+        sale.AccountId = bank.Id;
+        sale.EntryDate = DateTime.Now;
+        sale.Narration = "Sale";
         sale.AddLine(Harness.Line(revenue, 200));
 
         var error = await Assert.ThrowsAsync<CostCentreRequired>(() => h.Db.PostAsync(sale));
@@ -158,7 +164,11 @@ public class CostCentreTests
         var revenue = await h.AccountAsync(AccountType.OperatingRevenue, "Sales");
         var costCentre = await CostCentreAsync(h, "OLD", active: false, name: "Retired");
 
-        var sale = new CashSale { AccountId = bank.Id, EntryDate = DateTime.Now, Narration = "Sale", CostCentreId = costCentre.Id };
+        var sale = Harness.NewEntry(EntryKind.CashSale);
+        sale.AccountId = bank.Id;
+        sale.EntryDate = DateTime.Now;
+        sale.Narration = "Sale";
+        sale.CostCentreId = costCentre.Id;
         sale.AddLine(Harness.Line(revenue, 200));
 
         var error = await Assert.ThrowsAsync<InvalidCostCentre>(() => h.Db.PostAsync(sale));
@@ -173,7 +183,10 @@ public class CostCentreTests
         var revenue = await h.AccountAsync(AccountType.OperatingRevenue, "Sales");
         var costCentre = await CostCentreAsync(h, "OLD", active: false);
 
-        var sale = new CashSale { AccountId = bank.Id, EntryDate = DateTime.Now, Narration = "Sale" };
+        var sale = Harness.NewEntry(EntryKind.CashSale);
+        sale.AccountId = bank.Id;
+        sale.EntryDate = DateTime.Now;
+        sale.Narration = "Sale";
         var line = Harness.Line(revenue, 200);
         line.CostCentreId = costCentre.Id;
         sale.AddLine(line);
@@ -193,7 +206,11 @@ public class CostCentreTests
         anonymous.CostCentres.Add(foreign);
         await anonymous.SaveChangesAsync();
 
-        var sale = new CashSale { AccountId = bank.Id, EntryDate = DateTime.Now, Narration = "Sale", CostCentreId = foreign.Id };
+        var sale = Harness.NewEntry(EntryKind.CashSale);
+        sale.AccountId = bank.Id;
+        sale.EntryDate = DateTime.Now;
+        sale.Narration = "Sale";
+        sale.CostCentreId = foreign.Id;
         sale.AddLine(Harness.Line(revenue, 200));
 
         var error = await Assert.ThrowsAsync<InvalidCostCentre>(() => h.Db.PostAsync(sale));
@@ -210,7 +227,10 @@ public class CostCentreTests
         h.Db.CostCentres.Remove(costCentre);
         await h.Db.SaveChangesAsync();
 
-        var sale = new CashSale { AccountId = bank.Id, EntryDate = DateTime.Now, Narration = "Sale" };
+        var sale = Harness.NewEntry(EntryKind.CashSale);
+        sale.AccountId = bank.Id;
+        sale.EntryDate = DateTime.Now;
+        sale.Narration = "Sale";
         var line = Harness.Line(revenue, 200);
         line.CostCentreId = costCentre.Id;
         sale.AddLine(line);
@@ -228,7 +248,11 @@ public class CostCentreTests
         var entryCentre = await CostCentreAsync(h, "HEAD");
         var lineCentre = await CostCentreAsync(h, "SHOP");
 
-        var sale = new CashSale { AccountId = bank.Id, EntryDate = DateTime.Now, Narration = "Sale", CostCentreId = entryCentre.Id };
+        var sale = Harness.NewEntry(EntryKind.CashSale);
+        sale.AccountId = bank.Id;
+        sale.EntryDate = DateTime.Now;
+        sale.Narration = "Sale";
+        sale.CostCentreId = entryCentre.Id;
         var line = Harness.Line(revenue, 200);
         line.CostCentreId = lineCentre.Id;
         sale.AddLine(line);
@@ -249,7 +273,11 @@ public class CostCentreTests
         var first = await CostCentreAsync(h, "FIRST");
         var second = await CostCentreAsync(h, "SECOND");
 
-        var sale = new CashSale { AccountId = bank.Id, EntryDate = DateTime.Now, Narration = "Sale", CostCentreId = first.Id };
+        var sale = Harness.NewEntry(EntryKind.CashSale);
+        sale.AccountId = bank.Id;
+        sale.EntryDate = DateTime.Now;
+        sale.Narration = "Sale";
+        sale.CostCentreId = first.Id;
         sale.AddLine(Harness.Line(revenue, 200));
         await h.Db.PostAsync(sale);
         Assert.True(await h.Db.HasIntegrityAsync(sale.Id));
@@ -272,13 +300,19 @@ public class CostCentreTests
         var shop = await CostCentreAsync(h, "SHOP", parentId: parent.Id);
         var depot = await CostCentreAsync(h, "DEPOT", parentId: parent.Id);
 
-        var sale = new CashSale { AccountId = bank.Id, EntryDate = DateTime.Now, Narration = "Sale" };
+        var sale = Harness.NewEntry(EntryKind.CashSale);
+        sale.AccountId = bank.Id;
+        sale.EntryDate = DateTime.Now;
+        sale.Narration = "Sale";
         var income = Harness.Line(revenue, 100);
         income.CostCentreId = shop.Id;
         sale.AddLine(income);
         await h.Db.PostAsync(sale);
 
-        var purchase = new CashPurchase { AccountId = bank.Id, EntryDate = DateTime.Now, Narration = "Supplies" };
+        var purchase = Harness.NewEntry(EntryKind.CashPurchase);
+        purchase.AccountId = bank.Id;
+        purchase.EntryDate = DateTime.Now;
+        purchase.Narration = "Supplies";
         var cost = Harness.Line(expense, 30);
         cost.CostCentreId = depot.Id;
         purchase.AddLine(cost);
@@ -305,7 +339,11 @@ public class CostCentreTests
         var revenue = await h.AccountAsync(AccountType.OperatingRevenue, "Sales");
         var costCentre = await CostCentreAsync(h, "USED");
 
-        var sale = new CashSale { AccountId = bank.Id, EntryDate = DateTime.Now, Narration = "Sale", CostCentreId = costCentre.Id };
+        var sale = Harness.NewEntry(EntryKind.CashSale);
+        sale.AccountId = bank.Id;
+        sale.EntryDate = DateTime.Now;
+        sale.Narration = "Sale";
+        sale.CostCentreId = costCentre.Id;
         sale.AddLine(Harness.Line(revenue, 200));
         await h.Db.PostAsync(sale);
 

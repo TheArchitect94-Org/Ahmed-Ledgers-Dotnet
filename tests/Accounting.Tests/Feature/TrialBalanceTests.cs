@@ -34,9 +34,13 @@ public class TrialBalanceTests
     private static async Task<EntryLine> LineAsync(Harness h, AccountingDbContext db, decimal amount, AccountType type = AccountType.OtherExpense) =>
         Harness.Line(await h.AccountAsync(type, context: db), amount);
 
-    private static async Task<PurchaseBill> BillAsync(Harness h, AccountingDbContext db, Account payable, EntryLine line, long owner)
+    private static async Task<Entry> BillAsync(Harness h, AccountingDbContext db, Account payable, EntryLine line, long owner)
     {
-        var bill = new PurchaseBill { AccountId = payable.Id, EntryDate = DateTime.Now, Narration = "bill", EntityId = owner };
+        var bill = Harness.NewEntry(EntryKind.Bill);
+        bill.AccountId = payable.Id;
+        bill.EntryDate = DateTime.Now;
+        bill.Narration = "bill";
+        bill.EntityId = owner;
         bill.AddLine(line);
         await db.PostAsync(bill);
         return bill;
@@ -44,14 +48,22 @@ public class TrialBalanceTests
 
     private static async Task JournalAsync(AccountingDbContext db, Account account, EntryLine line, long owner)
     {
-        var journal = new JournalEntry { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "journal", EntityId = owner };
+        var journal = Harness.NewEntry(EntryKind.Journal);
+        journal.AccountId = account.Id;
+        journal.EntryDate = DateTime.Now;
+        journal.Narration = "journal";
+        journal.EntityId = owner;
         journal.AddLine(line);
         await db.PostAsync(journal);
     }
 
     private static async Task InvoiceAsync(AccountingDbContext db, Account receivable, EntryLine line, long owner)
     {
-        var invoice = new SalesInvoice { AccountId = receivable.Id, EntryDate = DateTime.Now, Narration = "invoice", EntityId = owner };
+        var invoice = Harness.NewEntry(EntryKind.Invoice);
+        invoice.AccountId = receivable.Id;
+        invoice.EntryDate = DateTime.Now;
+        invoice.Narration = "invoice";
+        invoice.EntityId = owner;
         invoice.AddLine(line);
         await db.PostAsync(invoice);
     }
@@ -59,15 +71,13 @@ public class TrialBalanceTests
     private static async Task CashPurchaseAsync(Harness h, AccountingDbContext db, Account bank, Currency currency, EntryLine line, long owner)
     {
         var rate = await h.ExchangeRateAsync(1m, currency, context: db);
-        var purchase = new CashPurchase
-        {
-            AccountId = bank.Id,
-            EntryDate = DateTime.Now,
-            Narration = "cash purchase",
-            CurrencyId = currency.Id,
-            ExchangeRateId = rate.Id,
-            EntityId = owner,
-        };
+        var purchase = Harness.NewEntry(EntryKind.CashPurchase);
+        purchase.AccountId = bank.Id;
+        purchase.EntryDate = DateTime.Now;
+        purchase.Narration = "cash purchase";
+        purchase.CurrencyId = currency.Id;
+        purchase.ExchangeRateId = rate.Id;
+        purchase.EntityId = owner;
         purchase.AddLine(line);
         await db.PostAsync(purchase);
     }
@@ -99,15 +109,13 @@ public class TrialBalanceTests
             Harness.Line(inventory, 30m), owner);
 
         await OpeningAsync(h, db, bank, Side.Debit, owner, currency);
-        var bankTransfer = new BankTransfer
-        {
-            AccountId = (await h.AccountAsync(AccountType.Bank, currency: currency, context: db)).Id,
-            EntryDate = DateTime.Now,
-            Narration = "contra entry",
-            CurrencyId = currency.Id,
-            ExchangeRateId = (await h.ExchangeRateAsync(1m, currency, context: db)).Id,
-            EntityId = owner,
-        };
+        var bankTransfer = Harness.NewEntry(EntryKind.Contra);
+        bankTransfer.AccountId = (await h.AccountAsync(AccountType.Bank, currency: currency, context: db)).Id;
+        bankTransfer.EntryDate = DateTime.Now;
+        bankTransfer.Narration = "contra entry";
+        bankTransfer.CurrencyId = currency.Id;
+        bankTransfer.ExchangeRateId = (await h.ExchangeRateAsync(1m, currency, context: db)).Id;
+        bankTransfer.EntityId = owner;
         bankTransfer.AddLine(Harness.Line(bank, 50m));
         await db.PostAsync(bankTransfer);
 

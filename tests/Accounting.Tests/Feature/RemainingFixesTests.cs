@@ -51,35 +51,31 @@ public class RemainingFixesTests
         return balance;
     }
 
-    private static async Task<SalesInvoice> InvoiceAsync(Harness h, Account client, DateTime date, decimal amount)
+    private static async Task<Entry> InvoiceAsync(Harness h, Account client, DateTime date, decimal amount)
     {
-        var invoice = new SalesInvoice
-        {
-            AccountId = client.Id,
-            EntryDate = date,
-            Narration = "invoice",
-            CurrencyId = client.CurrencyId,
-        };
+        var invoice = Harness.NewEntry(EntryKind.Invoice);
+        invoice.AccountId = client.Id;
+        invoice.EntryDate = date;
+        invoice.Narration = "invoice";
+        invoice.CurrencyId = client.CurrencyId;
         invoice.AddLine(Harness.Line(await AccountAsync(h, AccountType.OperatingRevenue), amount));
         await h.Db.PostAsync(invoice);
         return invoice;
     }
 
-    private static async Task<SalesReceipt> ReceiptAsync(Harness h, Account client, DateTime date, decimal amount)
+    private static async Task<Entry> ReceiptAsync(Harness h, Account client, DateTime date, decimal amount)
     {
-        var receipt = new SalesReceipt
-        {
-            AccountId = client.Id,
-            EntryDate = date,
-            Narration = "receipt",
-            CurrencyId = client.CurrencyId,
-        };
+        var receipt = Harness.NewEntry(EntryKind.Receipt);
+        receipt.AccountId = client.Id;
+        receipt.EntryDate = date;
+        receipt.Narration = "receipt";
+        receipt.CurrencyId = client.CurrencyId;
         receipt.AddLine(Harness.Line(await AccountAsync(h, AccountType.Bank), amount));
         await h.Db.PostAsync(receipt);
         return receipt;
     }
 
-    private static async Task ClearAsync(Harness h, SalesReceipt receipt, long targetId, string clearedType, decimal amount)
+    private static async Task ClearAsync(Harness h, Entry receipt, long targetId, string clearedType, decimal amount)
     {
         h.Db.Settlements.Add(new Settlement
         {
@@ -103,7 +99,8 @@ public class RemainingFixesTests
         await ClearAsync(h, receipt, invoice.Id, SettlementTarget.Entry, 40m);
 
         // The subclass and the base type see the same clearances
-        var loaded = await h.Db.Entries.OfType<SalesInvoice>().SingleAsync(t => t.Id == invoice.Id);
+        var loaded = await h.Db.Entries.SingleAsync(t => t.Id == invoice.Id);
+        Assert.Equal(EntryKind.Invoice, loaded.EntryKind);
         Assert.Equal(40m, await h.Db.GetClearedAmountAsync(SettlementTarget.Entry, loaded.Id));
         Assert.Equal(40m, await h.Db.GetClearedAmountAsync(SettlementTarget.Entry, invoice.Id));
     }

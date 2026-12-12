@@ -11,9 +11,13 @@ namespace Accounting.Tests.Unit;
 
 public class EntryTests
 {
-    private static async Task<JournalEntry> JournalAsync(Harness h, Account account, decimal amount, bool credited = true, bool post = true)
+    private static async Task<Entry> JournalAsync(Harness h, Account account, decimal amount, bool credited = true, bool post = true)
     {
-        var journal = new JournalEntry { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "journal", Credited = credited };
+        var journal = Harness.NewEntry(EntryKind.Journal);
+        journal.AccountId = account.Id;
+        journal.EntryDate = DateTime.Now;
+        journal.Narration = "journal";
+        journal.Credited = credited;
         journal.AddLine(Harness.Line(await h.AccountAsync(AccountType.OperatingExpense), amount));
         if (post)
         {
@@ -77,26 +81,22 @@ public class EntryTests
         var rate = await h.ExchangeRateAsync(1m, currency);
         var account = await h.AccountAsync(AccountType.OperatingExpense);
 
-        var entry = new JournalEntry
-        {
-            AccountId = account.Id,
-            EntryDate = DateTime.Now,
-            Narration = "journal",
-            CurrencyId = currency.Id,
-            ExchangeRateId = rate.Id,
-        };
+        var entry = Harness.NewEntry(EntryKind.Journal);
+        entry.AccountId = account.Id;
+        entry.EntryDate = DateTime.Now;
+        entry.Narration = "journal";
+        entry.CurrencyId = currency.Id;
+        entry.ExchangeRateId = rate.Id;
         entry.AddLine(Harness.Line(await h.AccountAsync(AccountType.OperatingExpense), 100m));
         await h.Db.PostAsync(entry);
 
-        var cleared = new JournalEntry
-        {
-            AccountId = account.Id,
-            EntryDate = DateTime.Now,
-            Narration = "cleared",
-            Credited = false,
-            CurrencyId = currency.Id,
-            ExchangeRateId = rate.Id,
-        };
+        var cleared = Harness.NewEntry(EntryKind.Journal);
+        cleared.AccountId = account.Id;
+        cleared.EntryDate = DateTime.Now;
+        cleared.Narration = "cleared";
+        cleared.Credited = false;
+        cleared.CurrencyId = currency.Id;
+        cleared.ExchangeRateId = rate.Id;
         cleared.AddLine(Harness.Line(await h.AccountAsync(AccountType.OperatingExpense), 50m));
         await h.Db.PostAsync(cleared);
 
@@ -134,7 +134,13 @@ public class EntryTests
         await otherDb.SaveChangesAsync();
         for (var i = 0; i < 3; i++)
         {
-            otherDb.Entries.Add(new JournalEntry { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "journal", EntityId = other.Id });
+            otherDb.Entries.Add(Harness.NewEntry(EntryKind.Journal, e =>
+            {
+                e.AccountId = account.Id;
+                e.EntryDate = DateTime.Now;
+                e.Narration = "journal";
+                e.EntityId = other.Id;
+            }));
         }
 
         await otherDb.SaveChangesAsync();
@@ -149,7 +155,10 @@ public class EntryTests
         await using var h = await Harness.CreateAsync();
         var db = h.Db;
         var account = await h.AccountAsync(AccountType.Bank);
-        var entry = new JournalEntry { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "journal" };
+        var entry = Harness.NewEntry(EntryKind.Journal);
+        entry.AccountId = account.Id;
+        entry.EntryDate = DateTime.Now;
+        entry.Narration = "journal";
         var line = Harness.Line(await h.AccountAsync(AccountType.Control), 50m);
         line.AddTax(await h.TaxAsync(0m));
         entry.AddLine(line);
@@ -209,12 +218,18 @@ public class EntryTests
         await using var h = await Harness.CreateAsync();
         var receivable = await h.AccountAsync(AccountType.Receivable);
 
-        var first = new SalesInvoice { AccountId = receivable.Id, EntryDate = DateTime.Now, Narration = "invoice" };
+        var first = Harness.NewEntry(EntryKind.Invoice);
+        first.AccountId = receivable.Id;
+        first.EntryDate = DateTime.Now;
+        first.Narration = "invoice";
         h.Db.Entries.Add(first);
         await h.Db.SaveChangesAsync();
         Assert.Equal($"IN0{h.Period.PeriodCount}/0001", first.Number);
 
-        var second = new SalesInvoice { AccountId = receivable.Id, EntryDate = DateTime.Now, Narration = "invoice" };
+        var second = Harness.NewEntry(EntryKind.Invoice);
+        second.AccountId = receivable.Id;
+        second.EntryDate = DateTime.Now;
+        second.Narration = "invoice";
         h.Db.Entries.Add(second);
         await h.Db.SaveChangesAsync();
         Assert.Equal($"IN0{h.Period.PeriodCount}/0002", second.Number);
@@ -224,7 +239,10 @@ public class EntryTests
         h.Db.Periods.Add(next);
         await h.Db.SaveChangesAsync();
 
-        var third = new SalesInvoice { AccountId = receivable.Id, EntryDate = DateTime.Now.AddYears(1), Narration = "invoice" };
+        var third = Harness.NewEntry(EntryKind.Invoice);
+        third.AccountId = receivable.Id;
+        third.EntryDate = DateTime.Now.AddYears(1);
+        third.Narration = "invoice";
         h.Db.Entries.Add(third);
         await h.Db.SaveChangesAsync();
         Assert.Equal($"IN0{next.PeriodCount}/0001", third.Number);
@@ -235,12 +253,10 @@ public class EntryTests
     {
         await using var h = await Harness.CreateAsync();
         var db = h.Db;
-        var entry = new JournalEntry
-        {
-            AccountId = (await h.AccountAsync(AccountType.Receivable)).Id,
-            EntryDate = DateTime.Now,
-            Narration = "journal",
-        };
+        var entry = Harness.NewEntry(EntryKind.Journal);
+        entry.AccountId = (await h.AccountAsync(AccountType.Receivable)).Id;
+        entry.EntryDate = DateTime.Now;
+        entry.Narration = "journal";
         Assert.Empty(entry.GetLines());
 
         var entryLine = Harness.Line(await h.AccountAsync(AccountType.OperatingExpense), 50m);
@@ -281,7 +297,10 @@ public class EntryTests
         var export = await NamedTaxAsync(h, 10m, "E", "Export 10%");
         var local = await NamedTaxAsync(h, 5m, "L", "Local 5%");
 
-        var entry = new JournalEntry { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "journal" };
+        var entry = Harness.NewEntry(EntryKind.Journal);
+        entry.AccountId = account.Id;
+        entry.EntryDate = DateTime.Now;
+        entry.Narration = "journal";
 
         var first = Harness.Line(await h.AccountAsync(AccountType.OperatingRevenue), 20m);
         first.AddTax(export);
@@ -360,7 +379,9 @@ public class EntryTests
     public async Task MissingEntryLines()
     {
         await using var h = await Harness.CreateAsync();
-        var entry = new JournalEntry { AccountId = (await h.AccountAsync(AccountType.Bank)).Id, EntryDate = DateTime.Now };
+        var entry = Harness.NewEntry(EntryKind.Journal);
+        entry.AccountId = (await h.AccountAsync(AccountType.Bank)).Id;
+        entry.EntryDate = DateTime.Now;
 
         var error = await Assert.ThrowsAsync<MissingLine>(() => h.Db.PostAsync(entry));
         Assert.Equal("An Entry must have at least one EntryLine to be posted", error.Message);
@@ -374,7 +395,9 @@ public class EntryTests
         h.Db.Periods.Add(new Period { CalendarYear = date.Year, PeriodCount = 1, Status = PeriodStatus.Closed, EntityId = h.Entity.Id });
         await h.Db.SaveChangesAsync();
 
-        var entry = new JournalEntry { AccountId = (await h.AccountAsync(AccountType.Bank)).Id, EntryDate = date };
+        var entry = Harness.NewEntry(EntryKind.Journal);
+        entry.AccountId = (await h.AccountAsync(AccountType.Bank)).Id;
+        entry.EntryDate = date;
         h.Db.Entries.Add(entry);
 
         var error = await Assert.ThrowsAsync<ClosedPeriod>(() => h.Db.SaveChangesAsync());
@@ -390,7 +413,9 @@ public class EntryTests
         await h.Db.SaveChangesAsync();
 
         // Only journal entries can be saved to an adjusting period. The message names the journal entry kind by its configured label.
-        var invoice = new SalesInvoice { AccountId = (await h.AccountAsync(AccountType.Receivable)).Id, EntryDate = date };
+        var invoice = Harness.NewEntry(EntryKind.Invoice);
+        invoice.AccountId = (await h.AccountAsync(AccountType.Receivable)).Id;
+        invoice.EntryDate = date;
         h.Db.Entries.Add(invoice);
 
         var error = await Assert.ThrowsAsync<AdjustingPeriod>(() => h.Db.SaveChangesAsync());
@@ -400,14 +425,29 @@ public class EntryTests
     [Fact]
     public void EntrySideIsFixedByTheEntryKindExceptForJournalEntries()
     {
-        Assert.False(new SalesInvoice { Credited = true }.Credited);
-        Assert.True(new CreditNote { Credited = false }.Credited);
-        Assert.False(new CashSale { Credited = true }.Credited);
-        Assert.True(new PurchaseBill { Credited = false }.Credited);
+        Assert.False(Harness.NewEntry(EntryKind.Invoice, e =>
+        {
+            e.Credited = true;
+        }).Credited);
+        Assert.True(Harness.NewEntry(EntryKind.CreditNote, e =>
+        {
+            e.Credited = false;
+        }).Credited);
+        Assert.False(Harness.NewEntry(EntryKind.CashSale, e =>
+        {
+            e.Credited = true;
+        }).Credited);
+        Assert.True(Harness.NewEntry(EntryKind.Bill, e =>
+        {
+            e.Credited = false;
+        }).Credited);
 
         // A journal entry chooses its side
-        Assert.True(new JournalEntry().Credited);
-        Assert.False(new JournalEntry { Credited = false }.Credited);
+        Assert.True(Harness.NewEntry(EntryKind.Journal).Credited);
+        Assert.False(Harness.NewEntry(EntryKind.Journal, e =>
+        {
+            e.Credited = false;
+        }).Credited);
     }
 
     [Fact]
@@ -418,7 +458,12 @@ public class EntryTests
         h.Db.Periods.Add(new Period { CalendarYear = date.Year, PeriodCount = 1, Status = PeriodStatus.Adjusting, EntityId = h.Entity.Id });
         await h.Db.SaveChangesAsync();
 
-        h.Db.Entries.Add(new SalesInvoice { AccountId = (await h.AccountAsync(AccountType.Receivable)).Id, EntryDate = date });
+        var receivable = await h.AccountAsync(AccountType.Receivable);
+        h.Db.Entries.Add(Harness.NewEntry(EntryKind.Invoice, e =>
+        {
+            e.AccountId = receivable.Id;
+            e.EntryDate = date;
+        }));
 
         var error = await Assert.ThrowsAsync<AdjustingPeriod>(() => h.Db.SaveChangesAsync());
         Assert.Equal("Only Adjusting Journal Entries can be posted to a period whose status is ADJUSTING", error.Message);
@@ -429,7 +474,10 @@ public class EntryTests
     {
         await using var h = await Harness.CreateAsync();
         var reconciliation = await h.AccountAsync(AccountType.Reconciliation);
-        var entry = new JournalEntry { AccountId = (await h.AccountAsync(AccountType.Reconciliation)).Id, EntryDate = DateTime.Now, Narration = "journal" };
+        var entry = Harness.NewEntry(EntryKind.Journal);
+        entry.AccountId = (await h.AccountAsync(AccountType.Reconciliation)).Id;
+        entry.EntryDate = DateTime.Now;
+        entry.Narration = "journal";
 
         var entryLine = Harness.Line(reconciliation, 100m);
         entryLine.AddTax(await h.TaxAsync(16m));
@@ -456,7 +504,10 @@ public class EntryTests
     {
         await using var h = await Harness.CreateAsync();
         var account = await h.AccountAsync(AccountType.Reconciliation);
-        var entry = new JournalEntry { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "journal" };
+        var entry = Harness.NewEntry(EntryKind.Journal);
+        entry.AccountId = account.Id;
+        entry.EntryDate = DateTime.Now;
+        entry.Narration = "journal";
 
         var entryLine = Harness.Line(account, 100m);
         entryLine.AddTax(await h.TaxAsync(16m));
@@ -519,12 +570,10 @@ public class EntryTests
     public async Task IntegrityCheck()
     {
         await using var h = await Harness.CreateAsync();
-        var invoice = new SalesInvoice
-        {
-            AccountId = (await h.AccountAsync(AccountType.Receivable)).Id,
-            EntryDate = DateTime.Now,
-            Narration = "invoice",
-        };
+        var invoice = Harness.NewEntry(EntryKind.Invoice);
+        invoice.AccountId = (await h.AccountAsync(AccountType.Receivable)).Id;
+        invoice.EntryDate = DateTime.Now;
+        invoice.Narration = "invoice";
         invoice.AddLine(Harness.Line(await h.AccountAsync(AccountType.OperatingRevenue), 125m));
         await h.Db.PostAsync(invoice);
 
@@ -572,11 +621,9 @@ public class EntryTests
     public async Task InvalidEntryDate()
     {
         await using var h = await Harness.CreateAsync();
-        var entry = new JournalEntry
-        {
-            AccountId = (await h.AccountAsync(AccountType.Bank)).Id,
-            EntryDate = new DateTime(DateTime.Now.Year, 1, 1),
-        };
+        var entry = Harness.NewEntry(EntryKind.Journal);
+        entry.AccountId = (await h.AccountAsync(AccountType.Bank)).Id;
+        entry.EntryDate = new DateTime(DateTime.Now.Year, 1, 1);
         h.Db.Entries.Add(entry);
 
         var error = await Assert.ThrowsAsync<InvalidEntryDate>(() => h.Db.SaveChangesAsync());
@@ -592,14 +639,12 @@ public class EntryTests
         var dollars = await h.CurrencyAsync("USD");
         var rate = await h.ExchangeRateAsync(1m, dollars);
 
-        var journal = new JournalEntry
-        {
-            AccountId = account.Id,
-            EntryDate = DateTime.Now,
-            Narration = "journal",
-            CurrencyId = dollars.Id,
-            ExchangeRateId = rate.Id,
-        };
+        var journal = Harness.NewEntry(EntryKind.Journal);
+        journal.AccountId = account.Id;
+        journal.EntryDate = DateTime.Now;
+        journal.Narration = "journal";
+        journal.CurrencyId = dollars.Id;
+        journal.ExchangeRateId = rate.Id;
         h.Db.Entries.Add(journal);
 
         var error = await Assert.ThrowsAsync<InvalidCurrency>(() => h.Db.SaveChangesAsync());
@@ -633,12 +678,10 @@ public class EntryTests
         h.Db.SourceDocuments.Add(document);
         await h.Db.SaveChangesAsync();
 
-        var entry = new JournalEntry
-        {
-            AccountId = account.Id,
-            EntryDate = DateTime.Now,
-            Narration = "journal",
-        };
+        var entry = Harness.NewEntry(EntryKind.Journal);
+        entry.AccountId = account.Id;
+        entry.EntryDate = DateTime.Now;
+        entry.Narration = "journal";
         entry.AddLine(Harness.Line(await h.AccountAsync(AccountType.OperatingExpense), 125m));
         entry.Documents.Add(new EntryDocument { SourceDocument = document, EntityId = h.Entity.Id });
         h.Db.Entries.Add(entry);

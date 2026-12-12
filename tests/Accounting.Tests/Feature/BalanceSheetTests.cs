@@ -45,13 +45,11 @@ public class BalanceSheetTests
         await OpeningBalanceAsync(h, db, await h.AccountAsync(AccountType.CurrentLiability, context: db), Side.Credit, 100m, loggedOut);
 
         // A supplier bill: 100 of non current assets plus 16% tax on the payable
-        var bill = new PurchaseBill
-        {
-            AccountId = (await h.AccountAsync(AccountType.Payable, context: db)).Id,
-            EntryDate = DateTime.Now,
-            Narration = "bill",
-            EntityId = loggedOut ? h.Entity.Id : 0,
-        };
+        var bill = Harness.NewEntry(EntryKind.Bill);
+        bill.AccountId = (await h.AccountAsync(AccountType.Payable, context: db)).Id;
+        bill.EntryDate = DateTime.Now;
+        bill.Narration = "bill";
+        bill.EntityId = loggedOut ? h.Entity.Id : 0;
         var billLine = Harness.Line(await h.AccountAsync(AccountType.NonCurrentAsset, context: db), 100m);
         billLine.AddTax(await h.TaxAsync(16, context: db));
         bill.AddLine(billLine);
@@ -60,29 +58,25 @@ public class BalanceSheetTests
         // A cash sale in a foreign currency: 200 of revenue plus 16% tax into a bank account in that currency
         var currency = await h.CurrencyAsync(context: db);
         var currencyRate = await h.ExchangeRateAsync(1m, currency, context: db);
-        var cashSale = new CashSale
-        {
-            AccountId = (await h.AccountAsync(AccountType.Bank, currency: currency, context: db)).Id,
-            EntryDate = DateTime.Now,
-            CurrencyId = currency.Id,
-            ExchangeRateId = currencyRate.Id,
-            Narration = "sale",
-            EntityId = loggedOut ? h.Entity.Id : 0,
-        };
+        var cashSale = Harness.NewEntry(EntryKind.CashSale);
+        cashSale.AccountId = (await h.AccountAsync(AccountType.Bank, currency: currency, context: db)).Id;
+        cashSale.EntryDate = DateTime.Now;
+        cashSale.CurrencyId = currency.Id;
+        cashSale.ExchangeRateId = currencyRate.Id;
+        cashSale.Narration = "sale";
+        cashSale.EntityId = loggedOut ? h.Entity.Id : 0;
         var saleLine = Harness.Line(await h.AccountAsync(AccountType.OperatingRevenue, context: db), 200m);
         saleLine.AddTax(await h.TaxAsync(16, context: db));
         cashSale.AddLine(saleLine);
         await db.PostAsync(cashSale);
 
         // A journal entry debiting equity 70 and crediting reconciliation 70
-        var journal = new JournalEntry
-        {
-            AccountId = (await h.AccountAsync(AccountType.Equity, context: db)).Id,
-            EntryDate = DateTime.Now,
-            Narration = "journal",
-            Credited = false,
-            EntityId = loggedOut ? h.Entity.Id : 0,
-        };
+        var journal = Harness.NewEntry(EntryKind.Journal);
+        journal.AccountId = (await h.AccountAsync(AccountType.Equity, context: db)).Id;
+        journal.EntryDate = DateTime.Now;
+        journal.Narration = "journal";
+        journal.Credited = false;
+        journal.EntityId = loggedOut ? h.Entity.Id : 0;
         journal.AddLine(Harness.Line(await h.AccountAsync(AccountType.Reconciliation, context: db), 70m));
         await db.PostAsync(journal);
 

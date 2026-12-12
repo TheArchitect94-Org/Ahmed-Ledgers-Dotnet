@@ -28,28 +28,68 @@ public class EntryKindTests
     {
         ["CS"] = new("CS", false, AccountType.Bank, AccountType.OperatingRevenue, AccountType.Reconciliation,
             "Cash Sale Line Account must be of type Operating Revenue", AccountType.Reconciliation,
-            "Cash Sale Main Account must be of type Bank", true, id => new CashSale { AccountId = id, EntryDate = DateTime.Now, Narration = "sale" }),
+            "Cash Sale Main Account must be of type Bank", true, id => Harness.NewEntry(EntryKind.CashSale, e =>
+            {
+                e.AccountId = id;
+                e.EntryDate = DateTime.Now;
+                e.Narration = "sale";
+            })),
         ["CN"] = new("CN", true, AccountType.Receivable, AccountType.OperatingRevenue, AccountType.Reconciliation,
             "Credit Note Line Account must be of type Operating Revenue", AccountType.Reconciliation,
-            "Credit Note Main Account must be of type Receivable", true, id => new CreditNote { AccountId = id, EntryDate = DateTime.Now, Narration = "note" }),
+            "Credit Note Main Account must be of type Receivable", true, id => Harness.NewEntry(EntryKind.CreditNote, e =>
+            {
+                e.AccountId = id;
+                e.EntryDate = DateTime.Now;
+                e.Narration = "note";
+            })),
         ["DN"] = new("DN", false, AccountType.Payable, AccountType.DirectExpense, AccountType.Reconciliation,
             "Debit Note Line Account must be of type " + PurchasableMessage, AccountType.Reconciliation,
-            "Debit Note Main Account must be of type Payable", true, id => new DebitNote { AccountId = id, EntryDate = DateTime.Now, Narration = "note" }),
+            "Debit Note Main Account must be of type Payable", true, id => Harness.NewEntry(EntryKind.DebitNote, e =>
+            {
+                e.AccountId = id;
+                e.EntryDate = DateTime.Now;
+                e.Narration = "note";
+            })),
         ["CP"] = new("CP", true, AccountType.Bank, AccountType.OperatingExpense, AccountType.Reconciliation,
             "Cash Purchase Line Account must be of type " + PurchasableMessage, AccountType.Reconciliation,
-            "Cash Purchase Main Account must be of type Bank", true, id => new CashPurchase { AccountId = id, EntryDate = DateTime.Now, Narration = "purchase" }),
+            "Cash Purchase Main Account must be of type Bank", true, id => Harness.NewEntry(EntryKind.CashPurchase, e =>
+            {
+                e.AccountId = id;
+                e.EntryDate = DateTime.Now;
+                e.Narration = "purchase";
+            })),
         ["BL"] = new("BL", true, AccountType.Payable, AccountType.DirectExpense, AccountType.Reconciliation,
             "Supplier Bill Line Account must be of type " + PurchasableMessage, AccountType.Reconciliation,
-            "Supplier Bill Main Account must be of type Payable", true, id => new PurchaseBill { AccountId = id, EntryDate = DateTime.Now, Narration = "bill" }),
+            "Supplier Bill Main Account must be of type Payable", true, id => Harness.NewEntry(EntryKind.Bill, e =>
+            {
+                e.AccountId = id;
+                e.EntryDate = DateTime.Now;
+                e.Narration = "bill";
+            })),
         ["RC"] = new("RC", true, AccountType.Receivable, AccountType.Bank, AccountType.Reconciliation,
             "Client Receipt Line Account must be of type Bank", AccountType.Reconciliation,
-            "Client Receipt Main Account must be of type Receivable", false, id => new SalesReceipt { AccountId = id, EntryDate = DateTime.Now, Narration = "receipt" }),
+            "Client Receipt Main Account must be of type Receivable", false, id => Harness.NewEntry(EntryKind.Receipt, e =>
+            {
+                e.AccountId = id;
+                e.EntryDate = DateTime.Now;
+                e.Narration = "receipt";
+            })),
         ["PY"] = new("PY", false, AccountType.Payable, AccountType.Bank, AccountType.Reconciliation,
             "Supplier Payment Line Account must be of type Bank", AccountType.Reconciliation,
-            "Supplier Payment Main Account must be of type Payable", false, id => new PurchasePayment { AccountId = id, EntryDate = DateTime.Now, Narration = "payment" }),
+            "Supplier Payment Main Account must be of type Payable", false, id => Harness.NewEntry(EntryKind.Payment, e =>
+            {
+                e.AccountId = id;
+                e.EntryDate = DateTime.Now;
+                e.Narration = "payment";
+            })),
         ["CE"] = new("CE", false, AccountType.Bank, AccountType.Bank, AccountType.Reconciliation,
             "Contra Entry Line Account must be of type Bank", AccountType.Reconciliation,
-            "Contra Entry Main Account must be of type Bank", false, id => new BankTransfer { AccountId = id, EntryDate = DateTime.Now, Narration = "contra" }),
+            "Contra Entry Main Account must be of type Bank", false, id => Harness.NewEntry(EntryKind.Contra, e =>
+            {
+                e.AccountId = id;
+                e.EntryDate = DateTime.Now;
+                e.Narration = "contra";
+            })),
     };
 
     public static TheoryData<string> Codes => new("CS", "CN", "DN", "CP", "BL", "RC", "PY", "CE");
@@ -199,7 +239,10 @@ public class EntryKindTests
 
         var ex = await Assert.ThrowsAsync<TaxCharge>(async () =>
         {
-            var receipt = new SalesReceipt { AccountId = account.Id, EntryDate = DateTime.Now, Narration = "receipt" };
+            var receipt = Harness.NewEntry(EntryKind.Receipt);
+            receipt.AccountId = account.Id;
+            receipt.EntryDate = DateTime.Now;
+            receipt.Narration = "receipt";
             var entryLine = Harness.Line(bank, 100, 1);
             entryLine.AddTax(tax);
             receipt.AddLine(entryLine);

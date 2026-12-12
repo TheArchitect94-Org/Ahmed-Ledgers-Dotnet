@@ -13,21 +13,6 @@ public class EntryKindRegistryTests
         .Where(k => k != EntryKind.Journal)
         .Select(k => new object[] { k });
 
-    private static Entry NewEntry(EntryKind kind) => kind switch
-    {
-        EntryKind.CashSale => new CashSale(),
-        EntryKind.Invoice => new SalesInvoice(),
-        EntryKind.CreditNote => new CreditNote(),
-        EntryKind.Receipt => new SalesReceipt(),
-        EntryKind.CashPurchase => new CashPurchase(),
-        EntryKind.Bill => new PurchaseBill(),
-        EntryKind.DebitNote => new DebitNote(),
-        EntryKind.Payment => new PurchasePayment(),
-        EntryKind.Contra => new BankTransfer(),
-        EntryKind.Journal => new JournalEntry(),
-        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
-    };
-
     [Fact]
     public void EveryEntryKindHasADefinition()
     {
@@ -52,7 +37,7 @@ public class EntryKindRegistryTests
     public void FixedSideMatchesTheCreditedValueOfTheEntry(EntryKind kind)
     {
         var definition = EntryKindRegistry.For(kind);
-        var entry = NewEntry(kind);
+        var entry = Harness.NewEntry(kind);
 
         Assert.Equal(definition.MainSide == Side.Credit, entry.Credited);
 

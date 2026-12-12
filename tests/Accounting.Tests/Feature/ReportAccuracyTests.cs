@@ -34,28 +34,32 @@ public class ReportAccuracyTests
 
     private static async Task PostJournalAsync(Harness h, Account account, DateTime date, decimal amount, AccountType lineType, bool credited = false)
     {
-        var journal = new JournalEntry
-        {
-            AccountId = account.Id,
-            EntryDate = date,
-            Narration = "journal",
-            Credited = credited,
-        };
+        var journal = Harness.NewEntry(EntryKind.Journal);
+        journal.AccountId = account.Id;
+        journal.EntryDate = date;
+        journal.Narration = "journal";
+        journal.Credited = credited;
         journal.AddLine(Harness.Line(await AccountOfAsync(h, lineType), amount));
         await h.Db.PostAsync(journal);
     }
 
-    private static async Task<SalesInvoice> PostInvoiceAsync(Harness h, Account client)
+    private static async Task<Entry> PostInvoiceAsync(Harness h, Account client)
     {
-        var invoice = new SalesInvoice { AccountId = client.Id, EntryDate = new DateTime(2024, 3, 10), Narration = "invoice" };
+        var invoice = Harness.NewEntry(EntryKind.Invoice);
+        invoice.AccountId = client.Id;
+        invoice.EntryDate = new DateTime(2024, 3, 10);
+        invoice.Narration = "invoice";
         invoice.AddLine(Harness.Line(await AccountOfAsync(h, AccountType.OperatingRevenue), 100m));
         await h.Db.PostAsync(invoice);
         return invoice;
     }
 
-    private static async Task ClearInvoiceAsync(Harness h, Account client, SalesInvoice invoice)
+    private static async Task ClearInvoiceAsync(Harness h, Account client, Entry invoice)
     {
-        var receipt = new SalesReceipt { AccountId = client.Id, EntryDate = new DateTime(2024, 8, 1), Narration = "receipt" };
+        var receipt = Harness.NewEntry(EntryKind.Receipt);
+        receipt.AccountId = client.Id;
+        receipt.EntryDate = new DateTime(2024, 8, 1);
+        receipt.Narration = "receipt";
         receipt.AddLine(Harness.Line(await AccountOfAsync(h, AccountType.Bank), 100m));
         await h.Db.PostAsync(receipt);
 

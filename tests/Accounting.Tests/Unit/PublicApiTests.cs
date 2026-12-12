@@ -22,7 +22,10 @@ public class PublicApiTests
         await using var h = await Harness.CreateAsync();
         var bank = await h.AccountAsync(AccountType.Bank);
         var revenue = await h.AccountAsync(AccountType.OperatingRevenue, "Revenue");
-        var first = new JournalEntry { AccountId = bank.Id, EntryDate = DateTime.Now, Narration = "journal" };
+        var first = Harness.NewEntry(EntryKind.Journal);
+        first.AccountId = bank.Id;
+        first.EntryDate = DateTime.Now;
+        first.Narration = "journal";
         first.AddLine(Harness.Line(revenue, 10));
         await h.Db.PostAsync(first);
 

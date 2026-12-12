@@ -115,7 +115,10 @@ public class AccountTreeTests
         var group = await h.AccountAsync(AccountType.Bank, "Group");
         await ChildAsync(h, group, AccountType.Bank, "Group child");
 
-        var journal = new JournalEntry { AccountId = group.Id, EntryDate = DateTime.Now, Narration = "group main" };
+        var journal = Harness.NewEntry(EntryKind.Journal);
+        journal.AccountId = group.Id;
+        journal.EntryDate = DateTime.Now;
+        journal.Narration = "group main";
         var line = await h.AccountAsync(AccountType.OperatingRevenue, "Revenue");
         journal.AddLine(Harness.Line(line, 100, 1));
 
@@ -130,7 +133,10 @@ public class AccountTreeTests
         var group = await h.AccountAsync(AccountType.OperatingRevenue, "Revenue group");
         await ChildAsync(h, group, AccountType.OperatingRevenue, "Revenue child");
 
-        var journal = new JournalEntry { AccountId = main.Id, EntryDate = DateTime.Now, Narration = "group line" };
+        var journal = Harness.NewEntry(EntryKind.Journal);
+        journal.AccountId = main.Id;
+        journal.EntryDate = DateTime.Now;
+        journal.Narration = "group line";
         journal.AddLine(Harness.Line(group, 100, 1));
 
         var error = await Assert.ThrowsAsync<GroupAccount>(() => h.Db.PostAsync(journal));
