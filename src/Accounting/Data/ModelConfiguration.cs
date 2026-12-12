@@ -19,6 +19,7 @@ public static class ModelConfiguration
         modelBuilder.Entity<Currency>().ToTable(prefix + "currencies");
         modelBuilder.Entity<ExchangeRate>().ToTable(prefix + "exchange_rates");
         modelBuilder.Entity<Category>().ToTable(prefix + "categories");
+        modelBuilder.Entity<CostCentre>().ToTable(prefix + "cost_centres");
         modelBuilder.Entity<Account>().ToTable(prefix + "accounts");
         modelBuilder.Entity<Tax>().ToTable(prefix + "taxes");
         modelBuilder.Entity<AppliedTax>().ToTable(prefix + "applied_taxes");
@@ -51,6 +52,7 @@ public static class ModelConfiguration
         modelBuilder.Entity<Entity>().HasOne(e => e.Currency).WithMany().HasForeignKey(e => e.CurrencyId).IsRequired(false);
         modelBuilder.Entity<Entity>().HasOne(e => e.Parent).WithMany(e => e.Daughters).HasForeignKey(e => e.ParentId).IsRequired(false);
         modelBuilder.Entity<Currency>().HasOne(c => c.Entity).WithMany().HasForeignKey(c => c.EntityId);
+        modelBuilder.Entity<CostCentre>().HasOne(c => c.ParentCostCentre).WithMany(c => c.ChildCostCentres).HasForeignKey(c => c.ParentCostCentreId).IsRequired(false);
         modelBuilder.Entity<Account>().HasOne(a => a.ParentAccount).WithMany(a => a.ChildAccounts).HasForeignKey(a => a.ParentAccountId).IsRequired(false);
 
         RestrictDeletes(modelBuilder);

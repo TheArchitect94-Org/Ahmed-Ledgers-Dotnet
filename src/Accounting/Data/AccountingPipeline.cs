@@ -23,7 +23,7 @@ public static class AccountingPipeline
                             || (e.State == EntityState.Unchanged && e.Entity is Entry { StagedLines.Count: > 0 }))
                 .Where(e => !handled.Contains(e.Entity))
                 .OrderBy(e => Rank(e.Entity))
-                .ThenBy(e => AccountDepth(e.Entity))
+                .ThenBy(e => TreeDepth(e.Entity))
                 .ToList();
 
             if (pending.Count == 0)
@@ -51,6 +51,7 @@ public static class AccountingPipeline
         ExchangeRate => 2,
         Category => 3,
         Account => 4,
+        CostCentre => 4,
         Tax => 5,
         Period => 6,
         PeriodRate => 7,
@@ -66,16 +67,24 @@ public static class AccountingPipeline
     };
 
     // A parent sits above its children, so it is processed first and its final Type and Currency are known.
-    private static int AccountDepth(object entity)
+    private static int TreeDepth(object entity)
     {
-        if (entity is not Account account)
+        switch (entity)
         {
-            return 0;
+            case Account account:
+                return DepthOf(account.ParentAccount, p => p.ParentAccount, account);
+            case CostCentre costCentre:
+                return DepthOf(costCentre.ParentCostCentre, p => p.ParentCostCentre, costCentre);
+            default:
+                return 0;
         }
+    }
 
+    private static int DepthOf<T>(T? parent, Func<T, T?> up, T self) where T : class
+    {
         var depth = 0;
-        var visited = new HashSet<Account>(ReferenceEqualityComparer.Instance) { account };
-        for (var parent = account.ParentAccount; parent is not null && visited.Add(parent); parent = parent.ParentAccount)
+        var visited = new HashSet<T>(ReferenceEqualityComparer.Instance) { self };
+        for (var current = parent; current is not null && visited.Add(current); current = up(current))
         {
             depth++;
         }
@@ -127,6 +136,9 @@ public static class AccountingPipeline
             case Account account:
                 await ProcessAccountAsync(db, tracked, account, ct);
                 break;
+            case CostCentre costCentre:
+                await ProcessCostCentreAsync(db, costCentre, ct);
+                break;
             case Tax tax:
                 await ProcessTaxAsync(db, tax, ct);
                 break;
@@ -161,6 +173,18 @@ public static class AccountingPipeline
         {
             case Entry entry:
                 await CheckEntryDeleteAsync(db, entry, now, ct);
+                break;
+            case CostCentre costCentre:
+                if (await HasChildCostCentresAsync(db, costCentre.Id, ct))
+                {
+                    throw new HangingChildCostCentres();
+                }
+
+                if (await db.Unscoped<Posting>().IgnoreQueryFilters().AnyAsync(p => p.CostCentreId == costCentre.Id, ct))
+                {
+                    throw new CostCentreInUse(Labels.CostCentre(costCentre));
+                }
+
                 break;
             case Account account:
                 if (await HasChildrenAsync(db, account.Id, ct))
@@ -399,6 +423,158 @@ public static class AccountingPipeline
         || await db.Entries.IgnoreQueryFilters().AnyAsync(e => e.AccountId == accountId, ct)
         || await db.Lines.IgnoreQueryFilters().AnyAsync(l => l.AccountId == accountId, ct);
 
+    // ---- Cost centres -----------------------------------------------------------------------------
+
+    private static async Task ProcessCostCentreAsync(AccountingDbContext db, CostCentre costCentre, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(costCentre.Code))
+        {
+            throw new InvalidCostCentre("code is required");
+        }
+
+        if (costCentre.ParentCostCentre is { Id: not 0 } navigatedParent)
+        {
+            costCentre.ParentCostCentreId = navigatedParent.Id;
+        }
+
+        if (costCentre.ParentCostCentre is { Id: 0 } newParent)
+        {
+            await ValidateParentCostCentreAsync(db, costCentre, newParent, ct);
+        }
+        else if (costCentre.ParentCostCentreId is { } parentId)
+        {
+            var parent = await db.CostCentres.IgnoreQueryFilters().FirstOrDefaultAsync(c => c.Id == parentId && c.DeletedAt == null, ct)
+                ?? throw new InvalidParentCostCentre("does not exist");
+            await ValidateParentCostCentreAsync(db, costCentre, parent, ct);
+        }
+
+        await EnsureUniqueCostCentreCodeAsync(db, costCentre, ct);
+    }
+
+    private static async Task ValidateParentCostCentreAsync(AccountingDbContext db, CostCentre costCentre, CostCentre parent, CancellationToken ct)
+    {
+        if (ReferenceEquals(parent, costCentre) || (costCentre.Id != 0 && parent.Id == costCentre.Id))
+        {
+            throw new InvalidParentCostCentre("cannot be the Cost Centre itself");
+        }
+
+        if (parent.EntityId != costCentre.EntityId)
+        {
+            throw new InvalidParentCostCentre("must belong to the same Entity");
+        }
+
+        var visited = new HashSet<CostCentre>(ReferenceEqualityComparer.Instance) { parent };
+        var ancestor = parent;
+        while (await ParentOfCostCentreAsync(db, ancestor, ct) is { } up)
+        {
+            if (ReferenceEquals(up, costCentre) || (costCentre.Id != 0 && up.Id == costCentre.Id))
+            {
+                throw new CostCentreCycle(Labels.CostCentre(costCentre));
+            }
+
+            if (!visited.Add(up))
+            {
+                break;
+            }
+
+            ancestor = up;
+        }
+    }
+
+    private static async Task<CostCentre?> ParentOfCostCentreAsync(AccountingDbContext db, CostCentre costCentre, CancellationToken ct)
+    {
+        if (costCentre.ParentCostCentre is { } navigated)
+        {
+            return navigated;
+        }
+
+        return costCentre.ParentCostCentreId is { } id
+            ? await db.CostCentres.IgnoreQueryFilters().FirstOrDefaultAsync(c => c.Id == id, ct)
+            : null;
+    }
+
+    private static async Task EnsureUniqueCostCentreCodeAsync(AccountingDbContext db, CostCentre costCentre, CancellationToken ct)
+    {
+        var live = db.ChangeTracker.Entries<CostCentre>()
+            .Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Unchanged)
+            .Select(e => e.Entity)
+            .Where(c => !ReferenceEquals(c, costCentre) && c.EntityId == costCentre.EntityId && c.DeletedAt == null)
+            .ToList();
+        if (live.Any(c => string.Equals(c.Code, costCentre.Code, StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new DuplicateCostCentreCode(costCentre.Code);
+        }
+
+        // Stored rows are compared in memory, so that the case rule matches the one used for tracked rows.
+        var trackedIds = db.ChangeTracker.Entries<CostCentre>().Select(e => e.Entity.Id).ToHashSet();
+        var stored = await db.Unscoped<CostCentre>()
+            .Where(c => c.EntityId == costCentre.EntityId && c.Id != costCentre.Id)
+            .Select(c => new { c.Id, c.Code })
+            .ToListAsync(ct);
+        if (stored.Any(c => !trackedIds.Contains(c.Id) && string.Equals(c.Code, costCentre.Code, StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new DuplicateCostCentreCode(costCentre.Code);
+        }
+    }
+
+    private static async Task<bool> HasChildCostCentresAsync(AccountingDbContext db, long costCentreId, CancellationToken ct)
+    {
+        var tracked = db.ChangeTracker.Entries<CostCentre>().Where(e => e.State != EntityState.Detached).ToList();
+        if (tracked.Any(e => e.Entity.ParentCostCentreId == costCentreId && e.Entity.DeletedAt == null && e.State != EntityState.Deleted))
+        {
+            return true;
+        }
+
+        var trackedIds = tracked.Select(e => e.Entity.Id).ToHashSet();
+        return await db.Unscoped<CostCentre>()
+            .AnyAsync(c => c.ParentCostCentreId == costCentreId && c.DeletedAt == null && !trackedIds.Contains(c.Id), ct);
+    }
+
+    /// <summary>Checks the cost centre of an entry's main account or a line's account. Returns the cost centre in use, if any.</summary>
+    private static async Task<CostCentre?> CheckCostCentreUseAsync(AccountingDbContext db, Account account, long entityId, long? costCentreId,
+        CostCentre? navigated, bool checkUse, CancellationToken ct)
+    {
+        var options = db.AccountingOptions;
+        var costCentre = navigated is { Id: 0 }
+            ? navigated
+            : costCentreId is { } id
+                ? await db.CostCentres.IgnoreQueryFilters().FirstOrDefaultAsync(c => c.Id == id, ct)
+                  ?? throw new InvalidCostCentre("does not exist")
+                : null;
+
+        if (costCentre is null)
+        {
+            if (checkUse && options.CostCentreRequiredFor.Contains(account.AccountType))
+            {
+                throw new CostCentreRequired(Labels.Account(options, account, true));
+            }
+
+            return null;
+        }
+
+        // Inactive cost centres stay valid on rows already saved, so only new or re-pointed rows are checked.
+        if (checkUse)
+        {
+            var label = Labels.CostCentre(costCentre);
+            if (costCentre.EntityId != entityId)
+            {
+                throw new InvalidCostCentre(label + " must belong to the same Entity");
+            }
+
+            if (costCentre.DeletedAt is not null)
+            {
+                throw new InvalidCostCentre(label + " is deleted");
+            }
+
+            if (!costCentre.IsActive)
+            {
+                throw new InvalidCostCentre(label + " is inactive");
+            }
+        }
+
+        return costCentre;
+    }
+
     private static async Task ProcessTaxAsync(AccountingDbContext db, Tax tax, CancellationToken ct)
     {
         tax.Rate = Math.Abs(tax.Rate);
@@ -451,6 +627,24 @@ public static class AccountingPipeline
         if (entryLine.HasStagedTaxChanges && entryLine.Id != 0 && await db.Postings.AnyAsync(l => l.LineId == entryLine.Id, ct))
         {
             throw new PostedEntry(entryLine.StagedAdditions.Count > 0 ? "add Tax to" : "remove Tax from");
+        }
+
+        var checkCostCentre = tracked.State == EntityState.Added
+            || tracked.Property(nameof(EntryLine.AccountId)).IsModified
+            || tracked.Property(nameof(EntryLine.CostCentreId)).IsModified;
+        if (checkCostCentre)
+        {
+            var lineAccount = entryLine.Account is { } loaded && loaded.Id == entryLine.AccountId
+                ? loaded
+                : await db.Unscoped<Account>().FirstOrDefaultAsync(a => a.Id == entryLine.AccountId, ct)
+                  ?? throw new MissingAccount(Rules.TypeLabel(db.AccountingOptions, EntryKind.Journal) + " Line");
+            if (entryLine.CostCentre is { Id: not 0 } navigatedCostCentre)
+            {
+                entryLine.CostCentreId = navigatedCostCentre.Id;
+            }
+
+            entryLine.CostCentre = await CheckCostCentreUseAsync(db, lineAccount, entryLine.EntityId, entryLine.CostCentreId,
+                entryLine.CostCentre, true, ct);
         }
 
         await SyncTaxesAsync(db, entryLine, ct);
@@ -533,6 +727,17 @@ public static class AccountingPipeline
         }
 
         entry.Account = account;
+
+        if (entry.CostCentre is { Id: not 0 } navigatedCostCentre)
+        {
+            entry.CostCentreId = navigatedCostCentre.Id;
+        }
+
+        var checkCostCentre = tracked.State == EntityState.Added
+            || tracked.Property(nameof(Entry.AccountId)).IsModified
+            || tracked.Property(nameof(Entry.CostCentreId)).IsModified;
+        entry.CostCentre = await CheckCostCentreUseAsync(db, account, entry.EntityId, entry.CostCentreId, entry.CostCentre,
+            checkCostCentre, ct);
 
         // Exchange rate and currency.
         if (entry.ExchangeRateId == 0 && entry.ExchangeRate is null)

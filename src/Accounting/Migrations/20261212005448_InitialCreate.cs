@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace Accounting.Migrations;
 
-public partial class _20261212004755_InitialCreate : Migration
+public partial class _20261212005448_InitialCreate : Migration
 {
     protected override void Up(MigrationBuilder migrationBuilder)
     {
@@ -104,6 +104,32 @@ public partial class _20261212004755_InitialCreate : Migration
             constraints: table =>
             {
                 table.PrimaryKey("PK_accounting_categories", x => x.id);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "accounting_cost_centres",
+            columns: table => new
+            {
+                id = table.Column<long>(type: "INTEGER", nullable: false)
+                    .Annotation("Sqlite:Autoincrement", true),
+                code = table.Column<string>(type: "TEXT", nullable: false),
+                name = table.Column<string>(type: "TEXT", nullable: false),
+                is_active = table.Column<bool>(type: "INTEGER", nullable: false),
+                parent_cost_centre_id = table.Column<long>(type: "INTEGER", nullable: true),
+                created_at = table.Column<DateTime>(type: "TEXT", nullable: false),
+                updated_at = table.Column<DateTime>(type: "TEXT", nullable: false),
+                deleted_at = table.Column<DateTime>(type: "TEXT", nullable: true),
+                destroyed_at = table.Column<DateTime>(type: "TEXT", nullable: true),
+                entity_id = table.Column<long>(type: "INTEGER", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("PK_accounting_cost_centres", x => x.id);
+                table.ForeignKey(
+                    name: "FK_accounting_cost_centres_accounting_cost_centres_parent_cost_centre_id",
+                    column: x => x.parent_cost_centre_id,
+                    principalTable: "accounting_cost_centres",
+                    principalColumn: "id");
             });
 
         migrationBuilder.CreateTable(
@@ -277,6 +303,7 @@ public partial class _20261212004755_InitialCreate : Migration
                 id = table.Column<long>(type: "INTEGER", nullable: false)
                     .Annotation("Sqlite:Autoincrement", true),
                 account_id = table.Column<long>(type: "INTEGER", nullable: false),
+                cost_centre_id = table.Column<long>(type: "INTEGER", nullable: true),
                 currency_id = table.Column<long>(type: "INTEGER", nullable: false),
                 exchange_rate_id = table.Column<long>(type: "INTEGER", nullable: false),
                 entry_date = table.Column<DateTime>(type: "TEXT", nullable: false),
@@ -302,6 +329,11 @@ public partial class _20261212004755_InitialCreate : Migration
                     name: "FK_accounting_entries_accounting_accounts_account_id",
                     column: x => x.account_id,
                     principalTable: "accounting_accounts",
+                    principalColumn: "id");
+                table.ForeignKey(
+                    name: "FK_accounting_entries_accounting_cost_centres_cost_centre_id",
+                    column: x => x.cost_centre_id,
+                    principalTable: "accounting_cost_centres",
                     principalColumn: "id");
                 table.ForeignKey(
                     name: "FK_accounting_entries_accounting_currencies_currency_id",
@@ -362,6 +394,7 @@ public partial class _20261212004755_InitialCreate : Migration
                     .Annotation("Sqlite:Autoincrement", true),
                 account_id = table.Column<long>(type: "INTEGER", nullable: false),
                 entry_id = table.Column<long>(type: "INTEGER", nullable: true),
+                cost_centre_id = table.Column<long>(type: "INTEGER", nullable: true),
                 narration = table.Column<string>(type: "TEXT", nullable: true),
                 quantity = table.Column<decimal>(type: "TEXT", precision: 13, scale: 4, nullable: false),
                 amount = table.Column<decimal>(type: "TEXT", precision: 13, scale: 4, nullable: false),
@@ -381,6 +414,11 @@ public partial class _20261212004755_InitialCreate : Migration
                     name: "FK_accounting_entry_lines_accounting_accounts_account_id",
                     column: x => x.account_id,
                     principalTable: "accounting_accounts",
+                    principalColumn: "id");
+                table.ForeignKey(
+                    name: "FK_accounting_entry_lines_accounting_cost_centres_cost_centre_id",
+                    column: x => x.cost_centre_id,
+                    principalTable: "accounting_cost_centres",
                     principalColumn: "id");
                 table.ForeignKey(
                     name: "FK_accounting_entry_lines_accounting_entities_entity_id",
@@ -483,6 +521,7 @@ public partial class _20261212004755_InitialCreate : Migration
                 posting_date = table.Column<DateTime>(type: "TEXT", nullable: false),
                 line_id = table.Column<long>(type: "INTEGER", nullable: true),
                 tax_id = table.Column<long>(type: "INTEGER", nullable: true),
+                cost_centre_id = table.Column<long>(type: "INTEGER", nullable: true),
                 post_account_id = table.Column<long>(type: "INTEGER", nullable: false),
                 counter_account_id = table.Column<long>(type: "INTEGER", nullable: false),
                 side = table.Column<string>(type: "TEXT", nullable: false),
@@ -507,6 +546,11 @@ public partial class _20261212004755_InitialCreate : Migration
                     name: "FK_accounting_postings_accounting_accounts_post_account_id",
                     column: x => x.post_account_id,
                     principalTable: "accounting_accounts",
+                    principalColumn: "id");
+                table.ForeignKey(
+                    name: "FK_accounting_postings_accounting_cost_centres_cost_centre_id",
+                    column: x => x.cost_centre_id,
+                    principalTable: "accounting_cost_centres",
                     principalColumn: "id");
                 table.ForeignKey(
                     name: "FK_accounting_postings_accounting_currencies_currency_id",
@@ -596,6 +640,16 @@ public partial class _20261212004755_InitialCreate : Migration
             column: "entity_id");
 
         migrationBuilder.CreateIndex(
+            name: "IX_accounting_cost_centres_entity_id",
+            table: "accounting_cost_centres",
+            column: "entity_id");
+
+        migrationBuilder.CreateIndex(
+            name: "IX_accounting_cost_centres_parent_cost_centre_id",
+            table: "accounting_cost_centres",
+            column: "parent_cost_centre_id");
+
+        migrationBuilder.CreateIndex(
             name: "IX_accounting_currencies_entity_id",
             table: "accounting_currencies",
             column: "entity_id");
@@ -616,6 +670,11 @@ public partial class _20261212004755_InitialCreate : Migration
             column: "account_id");
 
         migrationBuilder.CreateIndex(
+            name: "IX_accounting_entries_cost_centre_id",
+            table: "accounting_entries",
+            column: "cost_centre_id");
+
+        migrationBuilder.CreateIndex(
             name: "IX_accounting_entries_currency_id",
             table: "accounting_entries",
             column: "currency_id");
@@ -634,6 +693,11 @@ public partial class _20261212004755_InitialCreate : Migration
             name: "IX_accounting_entry_lines_account_id",
             table: "accounting_entry_lines",
             column: "account_id");
+
+        migrationBuilder.CreateIndex(
+            name: "IX_accounting_entry_lines_cost_centre_id",
+            table: "accounting_entry_lines",
+            column: "cost_centre_id");
 
         migrationBuilder.CreateIndex(
             name: "IX_accounting_entry_lines_entity_id",
@@ -674,6 +738,11 @@ public partial class _20261212004755_InitialCreate : Migration
             name: "IX_accounting_periods_entity_id_calendar_year",
             table: "accounting_periods",
             columns: new[] { "entity_id", "calendar_year" });
+
+        migrationBuilder.CreateIndex(
+            name: "IX_accounting_postings_cost_centre_id",
+            table: "accounting_postings",
+            column: "cost_centre_id");
 
         migrationBuilder.CreateIndex(
             name: "IX_accounting_postings_counter_account_id",
@@ -836,6 +905,13 @@ public partial class _20261212004755_InitialCreate : Migration
             principalColumn: "id");
 
         migrationBuilder.AddForeignKey(
+            name: "FK_accounting_cost_centres_accounting_entities_entity_id",
+            table: "accounting_cost_centres",
+            column: "entity_id",
+            principalTable: "accounting_entities",
+            principalColumn: "id");
+
+        migrationBuilder.AddForeignKey(
             name: "FK_accounting_currencies_accounting_entities_entity_id",
             table: "accounting_currencies",
             column: "entity_id",
@@ -884,6 +960,9 @@ public partial class _20261212004755_InitialCreate : Migration
 
         migrationBuilder.DropTable(
             name: "accounting_accounts");
+
+        migrationBuilder.DropTable(
+            name: "accounting_cost_centres");
 
         migrationBuilder.DropTable(
             name: "accounting_exchange_rates");

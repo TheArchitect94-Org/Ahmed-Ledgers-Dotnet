@@ -19,6 +19,10 @@ public class Posting : SegregatedModel
     public long? TaxId { get; set; }
     public Tax? Tax { get; set; }
 
+    /// <summary>The cost centre of the side that <see cref="PostAccountId"/> belongs to, when it has one.</summary>
+    public long? CostCentreId { get; set; }
+    public CostCentre? CostCentre { get; set; }
+
     public long PostAccountId { get; set; }
     public Account? PostAccount { get; set; }
 

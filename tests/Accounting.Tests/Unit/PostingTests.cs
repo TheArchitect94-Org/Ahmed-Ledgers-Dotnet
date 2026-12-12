@@ -134,13 +134,6 @@ public class PostingTests
             await h.Db.CurrentBalanceAsync(account, currencyId: rate1.CurrencyId));
     }
 
-    private const string VectorA = "385b31bf787b605b38557d9b12489a7a036eddbf98ceb85f52aaaf3d42f25ec6";
-    private const string VectorB = "2d4b0f8dc9787329e88435bb01b264893e4aa5db5cb8a90cefa001cdced20c98";
-    private const string VectorC = "7d17c60dd27ad935c0a4d8cd960eb63613280786204fe129bec79b3a961d25a9";
-    private const string VectorD = "51a9b5502128021063a2a154d9a9c74178aca6ec5f0d78ab6f914a776b088817";
-    private const string VectorE = "bc30b09766dc5a8899cd967b14ffa5a3639afb2c640110664bd2d89d4a26d320";
-    private const string VectorF = "9bbf227a74f364fe3c89f40a95e086edac59d55d11a693fe56f29ebefc035e18";
-
     [Fact]
     public async Task PostingHashUsesSeedWhenPreviousRowIsDeleted()
     {
@@ -184,10 +177,10 @@ public class PostingTests
     {
         var options = new AccountingOptions { HashSeed = "test-seed" };
         var postingDate = new DateTime(2026, 12, 8);
-        var createdAt = new DateTime(2026, 12, 8, 10, 15, 30);
 
-        Posting Row(long? taxId, long? lineId, Side side, decimal amount) => new()
+        Posting Row(long id, long? lineId, long? taxId, Side side, decimal amount, DateTime date, decimal rate = 1m, long? costCentreId = null) => new()
         {
+            Id = id,
             EntityId = 1,
             EntryId = 7,
             CurrencyId = 1,
@@ -195,36 +188,80 @@ public class PostingTests
             PostAccountId = 3,
             CounterAccountId = 4,
             LineId = lineId,
-            PostingDate = postingDate,
+            PostingDate = date,
             Side = side,
             Amount = amount,
-            CreatedAt = createdAt,
+            Rate = rate,
+            CostCentreId = costCentreId,
         };
 
         // A: whole-number amount, no previous row, so the seed is the previous hash
-        var a = Row(null, 11, Side.Debit, 100m);
-        var hashA = Poster.ComputeHash(options, a, false, null);
-        Assert.Equal(VectorA, hashA);
+        var a = Row(1, 11, null, Side.Debit, 100m, postingDate);
+        const string PayloadA = "accounting-chain/v2|test-seed|1|1|7|2026-12-08T00:00:00|1|11||3|4|D|100.0000|1.0000|";
+        Assert.Equal(PayloadA, Poster.HashPayload(options, a, false, null));
+        const string HashA = "6f4ac50265cfa90ffda140a08ec1f269000ef1de07900504a4c8f85087332143";
+        Assert.Equal(HashA, Poster.ComputeHash(options, a, false, null));
 
-        // B: a tax, a fractional amount, chained to A
-        var b = Row(5, 12, Side.Credit, 12.5m);
-        var hashB = Poster.ComputeHash(options, b, true, hashA);
-        Assert.Equal(VectorB, hashB);
+        // B: a tax, a fractional amount, a time of day and a cost centre, chained to A
+        var b = Row(2, 12, 5, Side.Credit, 12.5m, new DateTime(2026, 12, 8, 10, 15, 30), costCentreId: 9);
+        const string PayloadB = "accounting-chain/v2|6f4ac50265cfa90ffda140a08ec1f269000ef1de07900504a4c8f85087332143|2|1|7|2026-12-08T10:15:30|1|12|5|3|4|C|12.5000|1.0000|9";
+        Assert.Equal(PayloadB, Poster.HashPayload(options, b, true, HashA));
+        const string HashB = "90f34612b16bb8cc6ec4e3a9cb03c424c677b302267196b780df0b593d0b9bc3";
+        Assert.Equal(HashB, Poster.ComputeHash(options, b, true, HashA));
 
-        // C: no tax and no line (both empty in the payload), a repeating decimal, chained to B
-        var c = Row(null, null, Side.Debit, 1m / 3m);
-        var hashC = Poster.ComputeHash(options, c, true, hashB);
-        Assert.Equal(VectorC, hashC);
+        // C: no tax, no line and no cost centre (all empty in the payload), a repeating decimal rounded to the forex scale, chained to B
+        var c = Row(3, null, null, Side.Debit, 1m / 3m, postingDate);
+        const string PayloadC = "accounting-chain/v2|90f34612b16bb8cc6ec4e3a9cb03c424c677b302267196b780df0b593d0b9bc3|3|1|7|2026-12-08T00:00:00|1|||3|4|D|0.3333|1.0000|";
+        Assert.Equal(PayloadC, Poster.HashPayload(options, c, true, HashB));
+        const string HashC = "b515f628c67bf643de9236698ec3654f6bb4b52b8877ca3237c348434f432712";
+        Assert.Equal(HashC, Poster.ComputeHash(options, c, true, HashB));
 
-        // D: four decimal places, chained to C
-        var d = Row(5, 13, Side.Credit, 1234.5678m);
-        Assert.Equal(VectorD, Poster.ComputeHash(options, d, true, hashC));
+        // D: four decimal places in the amount and a rate, a late time of day, chained to C
+        var d = Row(4, 13, 5, Side.Credit, 1234.5678m, new DateTime(2026, 12, 9, 23, 59, 59), rate: 1.25m);
+        const string PayloadD = "accounting-chain/v2|b515f628c67bf643de9236698ec3654f6bb4b52b8877ca3237c348434f432712|4|1|7|2026-12-09T23:59:59|1|13|5|3|4|C|1234.5678|1.2500|";
+        Assert.Equal(PayloadD, Poster.HashPayload(options, d, true, HashC));
+        const string HashD = "30a7f2baf0a4659f4030eb7d416f720cd6615830d1bc3fefd3c84fd3106af516";
+        Assert.Equal(HashD, Poster.ComputeHash(options, d, true, HashC));
 
-        var e = Row(null, 14, Side.Debit, 10000000000000000000000000m);
-        Assert.Equal(VectorE, Poster.ComputeHash(options, e, true, VectorD));
+        // E: a very large amount is written in full, chained to D
+        var e = Row(5, 14, null, Side.Debit, 10000000000000000000000000m, postingDate);
+        const string PayloadE = "accounting-chain/v2|30a7f2baf0a4659f4030eb7d416f720cd6615830d1bc3fefd3c84fd3106af516|5|1|7|2026-12-08T00:00:00|1|14||3|4|D|10000000000000000000000000.0000|1.0000|";
+        Assert.Equal(PayloadE, Poster.HashPayload(options, e, true, HashD));
+        Assert.Equal("14c97fbcdd8fac971a2150fa132915ab9e72b9446edeb52e03ae0a6122fd5a59", Poster.ComputeHash(options, e, true, HashD));
 
-        var f = Row(null, 15, Side.Debit, 100m);
+        // F: a non ASCII seed, with no previous row
+        var f = Row(6, 15, null, Side.Debit, 100m, postingDate);
         var seeded = new AccountingOptions { HashSeed = "sé-seed" };
-        Assert.Equal(VectorF, Poster.ComputeHash(seeded, f, false, null));
+        const string PayloadF = "accounting-chain/v2|sé-seed|6|1|7|2026-12-08T00:00:00|1|15||3|4|D|100.0000|1.0000|";
+        Assert.Equal(PayloadF, Poster.HashPayload(seeded, f, false, null));
+        Assert.Equal("9b5d3deba95401c23e186dbba66d82f5cd51a638b78e8af78637eebceb463fcf", Poster.ComputeHash(seeded, f, false, null));
+    }
+
+    [Fact]
+    public void CostCentreChangesThePostingHash()
+    {
+        var options = new AccountingOptions { HashSeed = "test-seed" };
+        Posting Row(long? costCentreId) => new()
+        {
+            Id = 1,
+            EntityId = 1,
+            EntryId = 7,
+            CurrencyId = 1,
+            PostAccountId = 3,
+            CounterAccountId = 4,
+            LineId = 11,
+            PostingDate = new DateTime(2026, 12, 8),
+            Side = Side.Debit,
+            Amount = 100m,
+            CostCentreId = costCentreId,
+        };
+
+        var none = Poster.ComputeHash(options, Row(null), false, null);
+        var first = Poster.ComputeHash(options, Row(1), false, null);
+        var second = Poster.ComputeHash(options, Row(2), false, null);
+
+        Assert.NotEqual(none, first);
+        Assert.NotEqual(first, second);
+        Assert.Equal("accounting-chain/v2|test-seed|1|1|7|2026-12-08T00:00:00|1|11||3|4|D|100.0000|1.0000|1", Poster.HashPayload(options, Row(1), false, null));
     }
 }

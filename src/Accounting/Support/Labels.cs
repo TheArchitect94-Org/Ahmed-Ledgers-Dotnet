@@ -51,6 +51,10 @@ public static class Labels
     public static string Account(AccountingOptions options, Account account, bool withType = false) =>
         withType ? $"{AccountType(options, account.AccountType)}: {account.Name}" : account.Name;
 
+    /// <summary>A cost centre's code and name, for example <c>CC1: Head office</c>.</summary>
+    public static string CostCentre(CostCentre costCentre) =>
+        string.IsNullOrEmpty(costCentre.Name) ? costCentre.Code : costCentre.Code + ": " + costCentre.Name;
+
     /// <summary>A balance's description: its account and the year of its period.</summary>
     public static string Balance(AccountingOptions options, Account account, int calendarYear, Side balanceType, bool withType = false)
     {

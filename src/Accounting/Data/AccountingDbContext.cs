@@ -57,6 +57,7 @@ public class AccountingDbContext : DbContext
     public DbSet<ExchangeRate> ExchangeRates => Set<ExchangeRate>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Account> Accounts => Set<Account>();
+    public DbSet<CostCentre> CostCentres => Set<CostCentre>();
     public DbSet<Tax> Taxes => Set<Tax>();
     public DbSet<AppliedTax> AppliedTaxes => Set<AppliedTax>();
     public DbSet<EntryLine> Lines => Set<EntryLine>();
@@ -80,6 +81,7 @@ public class AccountingDbContext : DbContext
         FilterEntityAndSoftDeletes<ExchangeRate>(modelBuilder);
         FilterEntityAndSoftDeletes<Category>(modelBuilder);
         FilterEntityAndSoftDeletes<Account>(modelBuilder);
+        FilterEntityAndSoftDeletes<CostCentre>(modelBuilder);
         FilterEntityAndSoftDeletes<Tax>(modelBuilder);
         FilterEntityAndSoftDeletes<EntryLine>(modelBuilder);
         FilterEntityAndSoftDeletes<Entry>(modelBuilder);

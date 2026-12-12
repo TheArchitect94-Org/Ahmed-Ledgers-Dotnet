@@ -13,6 +13,10 @@ public class EntryLine : SegregatedModel
     public long? EntryId { get; set; }
     public Entry? Entry { get; set; }
 
+    /// <summary>The cost centre of the line's account, required when the account's type is in <see cref="AccountingOptions.CostCentreRequiredFor"/>.</summary>
+    public long? CostCentreId { get; set; }
+    public CostCentre? CostCentre { get; set; }
+
     public string? Narration { get; set; }
 
     /// <summary>Quantity, which multiplies <see cref="Amount"/>.</summary>

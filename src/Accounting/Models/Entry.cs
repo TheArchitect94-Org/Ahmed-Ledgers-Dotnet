@@ -10,6 +10,10 @@ public abstract class Entry : SegregatedModel
     public long AccountId { get; set; }
     public Account? Account { get; set; }
 
+    /// <summary>The cost centre of the main account, required when the account's type is in <see cref="AccountingOptions.CostCentreRequiredFor"/>.</summary>
+    public long? CostCentreId { get; set; }
+    public CostCentre? CostCentre { get; set; }
+
     public long CurrencyId { get; set; }
     public Currency? Currency { get; set; }
 
@@ -176,12 +180,20 @@ public abstract class Entry : SegregatedModel
     /// <summary>Compound entries of this entry.</summary>
     public (List<(long AccountId, decimal Amount)> Credit, List<(long AccountId, decimal Amount)> Debit) GetCompoundEntries()
     {
-        var credit = new List<(long, decimal)>();
-        var debit = new List<(long, decimal)>();
-        (Credited ? credit : debit).Add((AccountId, MainAccountAmount));
+        var (credit, debit) = CompoundSides();
+        return (credit.Select(c => (c.AccountId, c.Amount)).ToList(), debit.Select(d => (d.AccountId, d.Amount)).ToList());
+    }
+
+    /// <summary>Compound entries of this entry, with the cost centre of each account.</summary>
+    internal (List<(long AccountId, long? CostCentreId, decimal Amount)> Credit, List<(long AccountId, long? CostCentreId, decimal Amount)> Debit)
+        CompoundSides()
+    {
+        var credit = new List<(long, long?, decimal)>();
+        var debit = new List<(long, long?, decimal)>();
+        (Credited ? credit : debit).Add((AccountId, CostCentreId, MainAccountAmount));
         foreach (var item in GetLines())
         {
-            (item.Credited ? credit : debit).Add((item.AccountId, item.NetAmount));
+            (item.Credited ? credit : debit).Add((item.AccountId, item.CostCentreId, item.NetAmount));
         }
 
         return (credit, debit);

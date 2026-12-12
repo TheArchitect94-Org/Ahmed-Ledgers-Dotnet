@@ -69,6 +69,54 @@ An account may name a parent account (`ParentAccountId`). The rules:
 - An account with non-deleted children cannot be soft deleted (`HangingChildAccounts`).
 - `AccountTree.ChartAsync` returns every non-deleted account of an entity, parents before children, with its depth. A group's closing balances, per currency, are the sum of its descendants' closing balances. `AccountTree.DescendantIdsAsync` returns the ids of an account's descendants.
 
+## Cost centres
+
+A cost centre is a reporting segment of an entity, with a `Code`, a `Name`, an `IsActive` flag (true by default) and an optional
+parent (`ParentCostCentreId`).
+
+- **Code.** Unique among the non-deleted cost centres of the entity, ignoring case (`DuplicateCostCentreCode`).
+- **Tree.** A parent must exist, be non-deleted and belong to the same entity (`InvalidParentCostCentre`). A cost centre cannot be
+  its own parent, and a cycle in the parent chain is refused (`CostCentreCycle`). A parent given through the navigation in the same
+  save is handled. The tree has no posting rules: a cost centre with children can still take postings directly.
+- **Optional or required.** Entries and lines may name a cost centre: `Entry.CostCentreId` for the main account and
+  `EntryLine.CostCentreId` for a line's account. `AccountingOptions.CostCentreRequiredFor` lists the account types whose entries
+  and lines must name one (`CostCentreRequired`). A cost centre that is set must belong to the entity, be non-deleted and be active
+  (`InvalidCostCentre`). Inactive cost centres stay valid on rows that were already saved.
+- **Posting.** Each posting row takes the cost centre of the side its `PostAccountId` belongs to: the entry's for the main account,
+  the line's for the line account. Tax control rows and the forex account rows of a settlement carry none.
+- **Deleting.** A cost centre can be soft deleted unless postings use it (`CostCentreInUse`) or it has non-deleted children
+  (`HangingChildCostCentres`).
+- **Report.** `CostCentreReport.ResultAsync(db, entity, start, end, ct)` returns every non-deleted cost centre of the entity, parents
+  before children, each with its `Depth`, `Revenue`, `Expense` and `Result`. Postings dated from `start` to the end of `end` are
+  counted. Revenue is credits minus debits on operating and non operating revenue accounts, expense is debits minus credits on
+  direct, operating, overhead and other expense accounts, and result is revenue minus expense. Each figure includes all the
+  descendants of the cost centre. Postings without a cost centre are not reported.
+
+## Ledger hash
+
+Each posting row has a `Hash` that chains it to the row before it. The hash is the lowercase hex digest of the configured
+`HashingAlgorithm` (SHA256 by default) over the UTF-8 bytes of one payload line. The payload is the fields below, joined by `|`:
+
+```
+accounting-chain/v2|previous|id|entity id|entry id|posting date|currency id|line id|tax id|post account id|counter account id|side|amount|rate|cost centre id
+```
+
+- **Version.** The first field is always `accounting-chain/v2`.
+- **Previous.** The hash of the row whose id is one less, when that row exists, is in the current entity and is not soft deleted.
+  Otherwise it is the `HashSeed`. A found row with no hash gives an empty field.
+- **Ids.** The row id, the entity id and the entry id are decimal integers. The line id, tax id and cost centre id are empty when
+  they are not set.
+- **Posting date.** `yyyy-MM-ddTHH:mm:ss`, formatted with the invariant culture, to the second.
+- **Side.** `D` for a debit and `C` for a credit.
+- **Amount and rate.** Formatted with the invariant culture as fixed decimal numbers with `ForexScale` places, for example
+  `100.0000`.
+
+Rows are hashed in a second save, once their ids exist, so the row id is part of every hash. Changing any field of a posted row,
+including its cost centre, makes `HasIntegrityAsync` return false. `PostingHashPayloadAsync` returns the payload of a stored row.
+
+`HashSeed` is required, and posting or verifying fails without it. The payload is not compatible with the hashes of other
+accounting packages, and it does not reproduce any other package's format.
+
 ## Migrations
 
 The library includes one initial migration (`src/Accounting/Migrations`), created for SQLite with the default prefix.
@@ -111,9 +159,9 @@ other value exits with code 2. `--table-prefix` names the prefix of the library'
 - **Line checks.** `AddLineAsync` runs the line checks at the call. The synchronous `AddLine` only stages the line, and the same checks run on save.
 - **Report text uses `\n` line endings.**
 - **Zero amounts in report text print as `0`**, never `-0`.
-- **Amounts are hashed at in-memory precision.** A database that stores
-  amounts with fewer decimal places than the in-memory value rounds them, so the hash of such a row does not verify. Keep the
-  column scale at the forex scale (4 by default), or accept that those rows fail verification.
+- **Amounts are hashed at the forex scale.** The ledger hash formats amounts and rates with `ForexScale` decimal places (4 by
+  default). Store amounts with at least that many places: a column with fewer places rounds the stored value, so the hash of such
+  a row does not verify.
 - **Schema.** Postings keep `PostAccountId` and `CounterAccountId` for the two sides of a row, settlements and postings
   carry a `DestroyedAt` timestamp, periods have no closing date, and `Tombstones.UserId` is a string. The tables have no
   database defaults or enum constraints, and the shipped migration is fixed at forex scale 4 with the `accounting_` prefix.
@@ -135,4 +183,4 @@ other value exits with code 2. `--table-prefix` names the prefix of the library'
 
 ## Status
 
-Test run: 401 total, 401 passed, 0 failed, 0 skipped.
+Test run: 436 total, 436 passed, 0 failed, 0 skipped.

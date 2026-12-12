@@ -20,6 +20,9 @@ public sealed class AccountingOptions
     /// <summary>Account types whose accounts reject entries and balances in another currency.</summary>
     public List<AccountType> SingleCurrency { get; set; } = [AccountType.Bank];
 
+    /// <summary>Account types whose entry main accounts and line accounts must name a cost centre.</summary>
+    public IReadOnlyCollection<AccountType> CostCentreRequiredFor { get; set; } = [];
+
     /// <summary>Default account code base per account type (config: account_codes).</summary>
     public Dictionary<AccountType, int> AccountCodes { get; set; } = new()
     {

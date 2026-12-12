@@ -88,6 +88,23 @@ public class Account : SegregatedModel
     public ICollection<Balance> Balances { get; set; } = [];
 }
 
+/// <summary>A cost centre: a tree of reporting segments that entries and lines can be tagged with.</summary>
+public class CostCentre : SegregatedModel
+{
+    /// <summary>Unique among the non-deleted cost centres of the entity, ignoring case.</summary>
+    public string Code { get; set; } = "";
+
+    public string Name { get; set; } = "";
+
+    /// <summary>Inactive cost centres are refused on new entries and lines.</summary>
+    public bool IsActive { get; set; } = true;
+
+    /// <summary>The cost centre this one rolls up into.</summary>
+    public long? ParentCostCentreId { get; set; }
+    public CostCentre? ParentCostCentre { get; set; }
+    public ICollection<CostCentre> ChildCostCentres { get; set; } = [];
+}
+
 /// <summary>A tax rate.</summary>
 public class Tax : SegregatedModel
 {

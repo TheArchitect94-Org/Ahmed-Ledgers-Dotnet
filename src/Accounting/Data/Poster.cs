@@ -36,7 +36,7 @@ internal static class Poster
         var context = new PostingContext(entry, rate, now, entity.Id, entry.CurrencyId);
         if (entry.Compound)
         {
-            PostCompound(context, entry.GetCompoundEntries(), rows);
+            PostCompound(context, entry.CompoundSides(), rows);
         }
         else
         {
@@ -74,6 +74,7 @@ internal static class Poster
             CurrencyId = reportingCurrencyId,
             PostingDate = PeriodMath.ToSecond(settlement.SettlementDate),
             Side = post,
+            CostCentreId = entry.CostCentreId,
             Amount = Math.Abs(rateDifference) * settlement.Amount,
             PostAccountId = entry.AccountId,
             CounterAccountId = settlement.ForexAccountId.Value,
@@ -107,7 +108,9 @@ internal static class Poster
     private static (Side Post, Side Counter) Sides(Entry entry) =>
         entry.Credited ? (Side.Credit, Side.Debit) : (Side.Debit, Side.Credit);
 
-    private static Posting NewRow(PostingContext context, Side side, long postAccountId, long counterAccountId, decimal amount, long? lineId, long? taxId) =>
+    // The cost centre is the one of the side that postAccountId belongs to: the entry's for its main account, the line's for its account.
+    private static Posting NewRow(PostingContext context, Side side, long postAccountId, long counterAccountId, decimal amount, long? lineId, long? taxId,
+        long? costCentreId) =>
         new()
         {
             EntityId = context.EntityId,
@@ -119,6 +122,7 @@ internal static class Poster
             CounterAccountId = counterAccountId,
             LineId = lineId,
             TaxId = taxId,
+            CostCentreId = costCentreId,
             Amount = amount,
             Rate = context.Rate,
             CreatedAt = context.Now,
@@ -132,8 +136,8 @@ internal static class Poster
 
         // The line amount: the main account on the entry's side, the line account on the other.
         var amount = item.NetAmount * context.Rate;
-        rows.Add(NewRow(context, post, entry.AccountId, item.AccountId, amount, item.Id, null));
-        rows.Add(NewRow(context, counter, item.AccountId, entry.AccountId, amount, item.Id, null));
+        rows.Add(NewRow(context, post, entry.AccountId, item.AccountId, amount, item.Id, null, entry.CostCentreId));
+        rows.Add(NewRow(context, counter, item.AccountId, entry.AccountId, amount, item.Id, null, item.CostCentreId));
 
         foreach (var applied in item.AppliedTaxes.OrderBy(a => a.Id))
         {
@@ -145,13 +149,16 @@ internal static class Poster
             }
 
             var taxPostAccount = item.TaxInclusive ? item.AccountId : entry.AccountId;
+            var taxPostCostCentre = item.TaxInclusive ? item.CostCentreId : entry.CostCentreId;
             var taxAmount = applied.Amount * context.Rate;
-            rows.Add(NewRow(context, post, taxPostAccount, taxAccountId.Value, taxAmount, item.Id, applied.TaxId));
-            rows.Add(NewRow(context, counter, taxAccountId.Value, taxPostAccount, taxAmount, item.Id, applied.TaxId));
+            rows.Add(NewRow(context, post, taxPostAccount, taxAccountId.Value, taxAmount, item.Id, applied.TaxId, taxPostCostCentre));
+            rows.Add(NewRow(context, counter, taxAccountId.Value, taxPostAccount, taxAmount, item.Id, applied.TaxId, null));
         }
     }
 
-    private static void PostCompound(PostingContext context, (List<(long AccountId, decimal Amount)> Credit, List<(long AccountId, decimal Amount)> Debit) entries, List<Posting> rows)
+    private static void PostCompound(PostingContext context,
+        (List<(long AccountId, long? CostCentreId, decimal Amount)> Credit, List<(long AccountId, long? CostCentreId, decimal Amount)> Debit) entries,
+        List<Posting> rows)
     {
         var credits = entries.Credit.ToList();
         var debits = entries.Debit.ToList();
@@ -160,8 +167,8 @@ internal static class Poster
         Allocate(context, debits, entries.Credit.ToList(), Side.Debit, rows);
     }
 
-    private static void Allocate(PostingContext context, List<(long AccountId, decimal Amount)> posts,
-        List<(long AccountId, decimal Amount)> counters, Side side, List<Posting> rows)
+    private static void Allocate(PostingContext context, List<(long AccountId, long? CostCentreId, decimal Amount)> posts,
+        List<(long AccountId, long? CostCentreId, decimal Amount)> counters, Side side, List<Posting> rows)
     {
         var counterIndex = 0;
         var counterAmounts = counters.ToList();
@@ -178,13 +185,13 @@ internal static class Poster
                 var counter = counterAmounts[counterIndex];
                 if (counter.Amount > remaining)
                 {
-                    rows.Add(NewRow(context, side, post.AccountId, counter.AccountId, remaining * context.Rate, null, null));
-                    counterAmounts[counterIndex] = (counter.AccountId, counter.Amount - remaining);
+                    rows.Add(NewRow(context, side, post.AccountId, counter.AccountId, remaining * context.Rate, null, null, post.CostCentreId));
+                    counterAmounts[counterIndex] = (counter.AccountId, counter.CostCentreId, counter.Amount - remaining);
                     remaining = 0;
                 }
                 else
                 {
-                    rows.Add(NewRow(context, side, post.AccountId, counter.AccountId, counter.Amount * context.Rate, null, null));
+                    rows.Add(NewRow(context, side, post.AccountId, counter.AccountId, counter.Amount * context.Rate, null, null, post.CostCentreId));
                     remaining -= counter.Amount;
                     counterIndex++;
                 }
@@ -192,31 +199,37 @@ internal static class Poster
         }
     }
 
+    /// <summary>The version prefix of the posting hash payload.</summary>
+    internal const string HashVersion = "accounting-chain/v2";
+
     internal static string ComputeHash(AccountingOptions options, Posting row, bool hasPrevious, string? previousHash)
     {
         var payload = HashPayload(options, row, hasPrevious, previousHash);
-        var bytes = Encoding.UTF8.GetBytes(payload);
-        return Convert.ToHexString(CryptographicOperations.HashData(options.HashingAlgorithm, bytes)).ToLowerInvariant();
+        return Convert.ToHexString(CryptographicOperations.HashData(options.HashingAlgorithm, Encoding.UTF8.GetBytes(payload))).ToLowerInvariant();
     }
 
+    /// <summary>The hash payload of a row: version, previous hash or seed, then the row's fields joined by <c>|</c>.</summary>
     internal static string HashPayload(AccountingOptions options, Posting row, bool hasPrevious, string? previousHash)
     {
         options.EnsureHashingConfigured();
         var previous = hasPrevious ? previousHash ?? "" : options.HashSeed!;
-        var payload = string.Concat(
+        var amountFormat = "F" + options.ForexScale.ToString(CultureInfo.InvariantCulture);
+        return string.Join("|",
+            HashVersion,
+            previous,
+            row.Id.ToString(CultureInfo.InvariantCulture),
             row.EntityId.ToString(CultureInfo.InvariantCulture),
             row.EntryId.ToString(CultureInfo.InvariantCulture),
+            row.PostingDate.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture),
             row.CurrencyId.ToString(CultureInfo.InvariantCulture),
-            row.TaxId?.ToString(CultureInfo.InvariantCulture),
+            row.LineId?.ToString(CultureInfo.InvariantCulture) ?? "",
+            row.TaxId?.ToString(CultureInfo.InvariantCulture) ?? "",
             row.PostAccountId.ToString(CultureInfo.InvariantCulture),
             row.CounterAccountId.ToString(CultureInfo.InvariantCulture),
-            row.LineId?.ToString(CultureInfo.InvariantCulture),
-            ModelConfiguration.FormatTimestamp(row.PostingDate),
             row.Side == Side.Debit ? "D" : "C",
-            FloatText.Float(FloatText.ToDouble(row.Amount)),
-            ModelConfiguration.FormatTimestamp(row.CreatedAt),
-            previous);
-        return Encoding.Latin1.GetString(Encoding.UTF8.GetBytes(payload));
+            row.Amount.ToString(amountFormat, CultureInfo.InvariantCulture),
+            row.Rate.ToString(amountFormat, CultureInfo.InvariantCulture),
+            row.CostCentreId?.ToString(CultureInfo.InvariantCulture) ?? "");
     }
 
     internal static async Task<(bool Found, string? Hash)> PreviousAsync(AccountingDbContext db, long id, Dictionary<long, Posting> batch, CancellationToken ct)

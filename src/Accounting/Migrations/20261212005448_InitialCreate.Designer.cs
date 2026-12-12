@@ -10,8 +10,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Accounting.Migrations;
 
 [DbContext(typeof(AccountingDbContext))]
-[Migration("20261212004755_InitialCreate")]
-partial class _20261212004755_InitialCreate
+[Migration("20261212005448_InitialCreate")]
+partial class _20261212005448_InitialCreate
 {
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
     {
@@ -255,6 +255,60 @@ partial class _20261212004755_InitialCreate
                 b.ToTable("accounting_categories");
             });
 
+        modelBuilder.Entity("Accounting.Models.CostCentre", b =>
+            {
+                b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("id");
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasColumnType("TEXT")
+                    .HasColumnName("code");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("created_at");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("deleted_at");
+
+                b.Property<DateTime?>("DestroyedAt")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("destroyed_at");
+
+                b.Property<long>("EntityId")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("entity_id");
+
+                b.Property<bool>("IsActive")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("is_active");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasColumnType("TEXT")
+                    .HasColumnName("name");
+
+                b.Property<long?>("ParentCostCentreId")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("parent_cost_centre_id");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("Id");
+
+                b.HasIndex("EntityId");
+
+                b.HasIndex("ParentCostCentreId");
+
+                b.ToTable("accounting_cost_centres");
+            });
+
         modelBuilder.Entity("Accounting.Models.Currency", b =>
             {
                 b.Property<long>("Id")
@@ -384,6 +438,10 @@ partial class _20261212004755_InitialCreate
                     .HasColumnType("INTEGER")
                     .HasColumnName("compound");
 
+                b.Property<long?>("CostCentreId")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("cost_centre_id");
+
                 b.Property<DateTime>("CreatedAt")
                     .HasColumnType("TEXT")
                     .HasColumnName("created_at");
@@ -448,6 +506,8 @@ partial class _20261212004755_InitialCreate
 
                 b.HasIndex("AccountId");
 
+                b.HasIndex("CostCentreId");
+
                 b.HasIndex("CurrencyId");
 
                 b.HasIndex("ExchangeRateId");
@@ -480,6 +540,10 @@ partial class _20261212004755_InitialCreate
                 b.Property<bool>("CompoundTax")
                     .HasColumnType("INTEGER")
                     .HasColumnName("compound_tax");
+
+                b.Property<long?>("CostCentreId")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("cost_centre_id");
 
                 b.Property<DateTime>("CreatedAt")
                     .HasColumnType("TEXT")
@@ -525,6 +589,8 @@ partial class _20261212004755_InitialCreate
                 b.HasKey("Id");
 
                 b.HasIndex("AccountId");
+
+                b.HasIndex("CostCentreId");
 
                 b.HasIndex("EntityId");
 
@@ -691,6 +757,10 @@ partial class _20261212004755_InitialCreate
                     .HasColumnType("TEXT")
                     .HasColumnName("amount");
 
+                b.Property<long?>("CostCentreId")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("cost_centre_id");
+
                 b.Property<long>("CounterAccountId")
                     .HasColumnType("INTEGER")
                     .HasColumnName("counter_account_id");
@@ -754,6 +824,8 @@ partial class _20261212004755_InitialCreate
                     .HasColumnName("updated_at");
 
                 b.HasKey("Id");
+
+                b.HasIndex("CostCentreId");
 
                 b.HasIndex("CounterAccountId");
 
@@ -1168,6 +1240,24 @@ partial class _20261212004755_InitialCreate
                 b.Navigation("Entity");
             });
 
+        modelBuilder.Entity("Accounting.Models.CostCentre", b =>
+            {
+                b.HasOne("Accounting.Models.Entity", "Entity")
+                    .WithMany()
+                    .HasForeignKey("EntityId")
+                    .OnDelete(DeleteBehavior.ClientNoAction)
+                    .IsRequired();
+
+                b.HasOne("Accounting.Models.CostCentre", "ParentCostCentre")
+                    .WithMany("ChildCostCentres")
+                    .HasForeignKey("ParentCostCentreId")
+                    .OnDelete(DeleteBehavior.ClientNoAction);
+
+                b.Navigation("Entity");
+
+                b.Navigation("ParentCostCentre");
+            });
+
         modelBuilder.Entity("Accounting.Models.Currency", b =>
             {
                 b.HasOne("Accounting.Models.Entity", "Entity")
@@ -1204,6 +1294,11 @@ partial class _20261212004755_InitialCreate
                     .OnDelete(DeleteBehavior.ClientNoAction)
                     .IsRequired();
 
+                b.HasOne("Accounting.Models.CostCentre", "CostCentre")
+                    .WithMany()
+                    .HasForeignKey("CostCentreId")
+                    .OnDelete(DeleteBehavior.ClientNoAction);
+
                 b.HasOne("Accounting.Models.Currency", "Currency")
                     .WithMany()
                     .HasForeignKey("CurrencyId")
@@ -1224,6 +1319,8 @@ partial class _20261212004755_InitialCreate
 
                 b.Navigation("Account");
 
+                b.Navigation("CostCentre");
+
                 b.Navigation("Currency");
 
                 b.Navigation("Entity");
@@ -1239,6 +1336,11 @@ partial class _20261212004755_InitialCreate
                     .OnDelete(DeleteBehavior.ClientNoAction)
                     .IsRequired();
 
+                b.HasOne("Accounting.Models.CostCentre", "CostCentre")
+                    .WithMany()
+                    .HasForeignKey("CostCentreId")
+                    .OnDelete(DeleteBehavior.ClientNoAction);
+
                 b.HasOne("Accounting.Models.Entity", "Entity")
                     .WithMany()
                     .HasForeignKey("EntityId")
@@ -1251,6 +1353,8 @@ partial class _20261212004755_InitialCreate
                     .OnDelete(DeleteBehavior.ClientNoAction);
 
                 b.Navigation("Account");
+
+                b.Navigation("CostCentre");
 
                 b.Navigation("Entity");
 
@@ -1316,6 +1420,11 @@ partial class _20261212004755_InitialCreate
 
         modelBuilder.Entity("Accounting.Models.Posting", b =>
             {
+                b.HasOne("Accounting.Models.CostCentre", "CostCentre")
+                    .WithMany()
+                    .HasForeignKey("CostCentreId")
+                    .OnDelete(DeleteBehavior.ClientNoAction);
+
                 b.HasOne("Accounting.Models.Account", "CounterAccount")
                     .WithMany()
                     .HasForeignKey("CounterAccountId")
@@ -1355,6 +1464,8 @@ partial class _20261212004755_InitialCreate
                     .WithMany()
                     .HasForeignKey("TaxId")
                     .OnDelete(DeleteBehavior.ClientNoAction);
+
+                b.Navigation("CostCentre");
 
                 b.Navigation("CounterAccount");
 
@@ -1471,6 +1582,11 @@ partial class _20261212004755_InitialCreate
         modelBuilder.Entity("Accounting.Models.Category", b =>
             {
                 b.Navigation("Accounts");
+            });
+
+        modelBuilder.Entity("Accounting.Models.CostCentre", b =>
+            {
+                b.Navigation("ChildCostCentres");
             });
 
         modelBuilder.Entity("Accounting.Models.Currency", b =>

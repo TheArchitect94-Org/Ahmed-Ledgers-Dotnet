@@ -14,6 +14,9 @@ public sealed class AdjustingPeriod(string journalEntryLabel, string? message = 
 public sealed class ClosedPeriod(int year, string? message = null) : AccountingException(
     "Entry cannot be saved because the Period for " + year + " is closed", message);
 
+public sealed class DuplicateCostCentreCode(string code, string? message = null) : AccountingException(
+    "A Cost Centre with the code " + code + " already exists", message);
+
 public sealed class DuplicatePeriodRate(string currencyCode, int year, string? message = null) : AccountingException(
     "A Period Rate already exists for " + currencyCode + " for " + year, message);
 
@@ -179,3 +182,27 @@ public sealed class TaxCharge(string entryKind, string? message = null) : Accoun
 /// <summary>Raised when an entity is required but none is set and no current user supplies one.</summary>
 public sealed class MissingEntity(string? message = null) : AccountingException(
     "An entity is required: set EntityId or supply the current user's entity", message);
+
+/// <summary>A cost centre is required by the account type of an entry's main account or a line's account.</summary>
+public sealed class CostCentreRequired(string accountLabel, string? message = null) : AccountingException(
+    "A Cost Centre is required for " + accountLabel, message);
+
+/// <summary>A cost centre that is used by postings cannot be soft deleted.</summary>
+public sealed class CostCentreInUse(string costCentreLabel, string? message = null) : AccountingException(
+    "Cost Centre " + costCentreLabel + " cannot be deleted because postings use it", message);
+
+/// <summary>A cost centre with a parent in the tree would be its own ancestor.</summary>
+public sealed class CostCentreCycle(string costCentreLabel, string? message = null) : AccountingException(
+    costCentreLabel + " cannot be its own ancestor", message);
+
+/// <summary>A cost centre cannot be used: it is in another entity, deleted, inactive, or has an empty code.</summary>
+public sealed class InvalidCostCentre(string reason, string? message = null) : AccountingException(
+    "Cost Centre " + reason, message);
+
+/// <summary>A cost centre's parent does not satisfy the parent rules.</summary>
+public sealed class InvalidParentCostCentre(string reason, string? message = null) : AccountingException(
+    "Parent Cost Centre " + reason, message);
+
+/// <summary>A cost centre that has child cost centres cannot be deleted.</summary>
+public sealed class HangingChildCostCentres(string? message = null) : AccountingException(
+    "Cost Centre cannot be deleted because it has child Cost Centres", message);
