@@ -19,8 +19,9 @@ public static class Recycling
         if (db.CurrentUserId is not null)
         {
             var typeName = model.GetType().FullName;
+            var legacyTypeName = "Accounting.Models." + model.GetType().Name;
             var recycled = await db.Tombstones
-                .Where(r => r.SubjectId == model.Id && r.SubjectType == typeName)
+                .Where(r => r.SubjectId == model.Id && (r.SubjectType == typeName || r.SubjectType == legacyTypeName))
                 .OrderByDescending(r => r.Id)
                 .FirstOrDefaultAsync(ct);
             if (recycled is not null)

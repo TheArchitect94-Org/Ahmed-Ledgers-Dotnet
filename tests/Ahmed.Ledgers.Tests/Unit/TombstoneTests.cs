@@ -93,6 +93,69 @@ public class TombstoneTests
     }
 
     [Fact]
+    public async Task RestoreFindsATombstoneWrittenWithTheLegacyName()
+    {
+        await using var h = await Harness.CreateAsync();
+        var db = h.Db;
+        var account = await h.AccountAsync(AccountType.Receivable, context: db);
+        db.Remove(account);
+        await db.SaveChangesAsync();
+
+        var recycled = await db.Tombstones.SingleAsync();
+        recycled.SubjectType = "Accounting.Models.Account";
+        await db.SaveChangesAsync();
+
+        Assert.True(await db.RestoreAsync(account));
+        Assert.Empty(await db.Tombstones.ToListAsync());
+        Assert.Null(account.DeletedAt);
+    }
+
+    [Fact]
+    public async Task RestoreFindsAnEntryTombstoneWrittenWithTheLegacyName()
+    {
+        await using var h = await Harness.CreateAsync();
+        var db = h.Db;
+        var account = await h.AccountAsync(AccountType.Bank, context: db);
+        var entry = Harness.NewEntry(EntryKind.Journal);
+        entry.AccountId = account.Id;
+        entry.EntryDate = DateTime.Now;
+        entry.Narration = "journal";
+        db.Entries.Add(entry);
+        await db.SaveChangesAsync();
+
+        db.Remove(entry);
+        await db.SaveChangesAsync();
+
+        var recycled = await db.Tombstones.SingleAsync();
+        recycled.SubjectType = "Accounting.Models.Entry";
+        await db.SaveChangesAsync();
+
+        Assert.True(await db.RestoreAsync(entry));
+        Assert.Empty(await db.Tombstones.ToListAsync());
+        Assert.Null(entry.DeletedAt);
+    }
+
+    [Fact]
+    public async Task RestoreIgnoresATombstoneWithAnUnrelatedName()
+    {
+        await using var h = await Harness.CreateAsync();
+        var db = h.Db;
+        var account = await h.AccountAsync(AccountType.Receivable, context: db);
+        db.Remove(account);
+        await db.SaveChangesAsync();
+
+        var recycled = await db.Tombstones.SingleAsync();
+        recycled.SubjectType = "Other.Models.Account";
+        await db.SaveChangesAsync();
+
+        await db.RestoreAsync(account);
+
+        var remaining = await db.Tombstones.SingleAsync();
+        Assert.Equal(recycled.Id, remaining.Id);
+        Assert.Equal("Other.Models.Account", remaining.SubjectType);
+    }
+
+    [Fact]
     public async Task LegacySubjectTypesAreRewrittenInACustomPrefixTable()
     {
         await using var h = await Harness.CreateAsync(o => o.TablePrefix = "ledger_");
