@@ -142,7 +142,8 @@ accounting-chain/v2|previous|id|entity id|entry id|posting date|currency id|line
 
 - **Version.** The first field is always `accounting-chain/v2`.
 - **Previous.** The hash of the row whose id is one less, when that row exists, is in the current entity and is not soft deleted.
-  Otherwise it is the `HashSeed`. A found row with no hash gives an empty field.
+  Otherwise it is the `HashSeed`. A found row with no hash gives an empty field. A context with no signed in entity applies no
+  entity check, so the row may belong to any entity.
 - **Ids.** The row id, the entity id and the entry id are decimal integers. The line id, tax id and cost centre id are empty when
   they are not set.
 - **Posting date.** `yyyy-MM-ddTHH:mm:ss`, formatted with the invariant culture, to the second.

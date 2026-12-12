@@ -287,4 +287,84 @@ public class PostingTests
         Assert.NotEqual(first, second);
         Assert.Equal("accounting-chain/v2|test-seed|1|1|7|2026-12-08T00:00:00|1|11||3|4|D|100.0000|1.0000|1", Poster.HashPayload(options, Row(1), false, null));
     }
+
+    [Fact]
+    public async Task PreviousRowIsTheHashOfTheRowBeforeInTheSameEntity()
+    {
+        await using var h = await Harness.CreateAsync();
+        var rows = await PostJournalAsync(h);
+
+        Assert.Equal(rows[0].Id + 1, rows[1].Id);
+
+        // The first row of the chain has no predecessor, so its previous field is the seed
+        Assert.Equal("test-seed", PreviousField(await h.Db.PostingHashPayloadAsync(rows[0])));
+
+        // A later row uses the stored hash of the row with the id one less
+        Assert.Equal(rows[0].Hash, PreviousField(await h.Db.PostingHashPayloadAsync(rows[1])));
+        Assert.True(await h.Db.HasIntegrityAsync(rows[0].EntryId));
+    }
+
+    [Fact]
+    public async Task PreviousRowOfAnotherEntityCountsAsAbsent()
+    {
+        await using var h = await Harness.CreateAsync();
+        var rows = await PostJournalAsync(h);
+
+        var other = new Entity { Name = "Other entity" };
+        await using (var anonymous = h.AnonymousDb())
+        {
+            anonymous.Entities.Add(other);
+            await anonymous.SaveChangesAsync();
+        }
+
+        await h.Db.Unscoped<Posting>().Where(p => p.Id == rows[0].Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.EntityId, other.Id));
+        h.Db.ChangeTracker.Clear();
+
+        // The signed in context does not see the predecessor, so the second row takes the seed
+        var second = await h.Db.Postings.SingleAsync(p => p.Id == rows[1].Id);
+        Assert.Equal("test-seed", PreviousField(await h.Db.PostingHashPayloadAsync(second)));
+
+        // A context with no signed in entity applies no entity check, so the predecessor counts
+        await using var anonymousReader = h.AnonymousDb();
+        var anonymousSecond = await anonymousReader.Postings.SingleAsync(p => p.Id == rows[1].Id);
+        Assert.Equal(rows[0].Hash, PreviousField(await anonymousReader.PostingHashPayloadAsync(anonymousSecond)));
+    }
+
+    [Fact]
+    public async Task SoftDeletedPreviousRowCountsAsAbsent()
+    {
+        await using var h = await Harness.CreateAsync();
+        var rows = await PostJournalAsync(h);
+        Assert.True(await h.Db.HasIntegrityAsync(rows[0].EntryId));
+
+        await h.Db.Unscoped<Posting>().Where(p => p.Id == rows[0].Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.DeletedAt, (DateTime?)DateTime.Now));
+        h.Db.ChangeTracker.Clear();
+
+        // The soft deleted predecessor is absent, so the chain restarts from the seed
+        var second = await h.Db.Postings.SingleAsync(p => p.Id == rows[1].Id);
+        Assert.Equal("test-seed", PreviousField(await h.Db.PostingHashPayloadAsync(second)));
+
+        // The stored hash of the second row was computed from the predecessor, so verification now fails
+        Assert.False(await h.Db.HasIntegrityAsync(rows[0].EntryId));
+    }
+
+    private static async Task<List<Posting>> PostJournalAsync(Harness h)
+    {
+        var bank = await h.AccountAsync(AccountType.Bank, "Hash bank");
+        var revenue = await h.AccountAsync(AccountType.OperatingRevenue, "Hash revenue");
+        var entry = Harness.NewEntry(EntryKind.Journal, e =>
+        {
+            e.AccountId = bank.Id;
+            e.EntryDate = DateTime.Now;
+            e.Narration = "hash chain";
+        });
+        entry.AddLine(Harness.Line(revenue, 50));
+        await h.Db.PostAsync(entry);
+
+        return await h.Db.Postings.OrderBy(p => p.Id).ToListAsync();
+    }
+
+    private static string PreviousField(string payload) => payload.Split('|')[1];
 }
