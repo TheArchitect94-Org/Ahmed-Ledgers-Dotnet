@@ -31,7 +31,7 @@ internal sealed class SoftDeleteRule : ISaveRule
                 await CheckEntryDeleteAsync(db, entry, now, ct);
                 break;
             case CostCentre costCentre:
-                if (await AccountingPipeline.HasChildCostCentresAsync(db, costCentre.Id, ct))
+                if (await CostCentreRule.HasChildCostCentresAsync(db, costCentre.Id, ct))
                 {
                     throw new HangingChildCostCentres();
                 }
