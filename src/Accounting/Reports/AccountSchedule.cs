@@ -18,6 +18,15 @@ public sealed record ScheduleLine(
     decimal UnclearedAmount,
     int Age);
 
+/// <summary>The result of an account schedule: its lines and totals.</summary>
+public sealed record AccountScheduleResult(
+    IReadOnlyList<ScheduleLine> Entries,
+    decimal OriginalAmount,
+    decimal AmountCleared,
+    decimal UnclearedAmount,
+    int TotalAge,
+    decimal AverageAge);
+
 /// <summary>The schedule of a receivable or payable account as at an end date.</summary>
 public sealed class AccountSchedule
 {
@@ -67,8 +76,8 @@ public sealed class AccountSchedule
     /// <summary>The average age of the lines in whole days, rounded half away from zero.</summary>
     public decimal AverageAge { get; private set; }
 
-    /// <summary>Loads the schedule.</summary>
-    public async Task GetEntriesAsync(CancellationToken ct = default)
+    /// <summary>Loads the schedule and returns it.</summary>
+    public async Task<AccountScheduleResult> GetEntriesAsync(CancellationToken ct = default)
     {
         Entries.Clear();
         OriginalAmount = 0m;
@@ -131,6 +140,8 @@ public sealed class AccountSchedule
         {
             AverageAge = Math.Round((decimal)TotalAge / Entries.Count, 0, MidpointRounding.AwayFromZero);
         }
+
+        return new AccountScheduleResult(Entries.ToList(), OriginalAmount, AmountCleared, UnclearedAmount, TotalAge, AverageAge);
     }
 
     private void AddLine(long id, bool isBalance, EntryKind type, DateTime date, decimal original, decimal cleared)
