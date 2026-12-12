@@ -28,15 +28,15 @@ default:
 build:
   stage: build
   script:
-    - dotnet restore Ahmed.Dotnet.Ledgers.slnx
-    - dotnet build Ahmed.Dotnet.Ledgers.slnx --no-restore --configuration Release -warnaserror
+    - dotnet restore Ahmed.Ledgers.slnx
+    - dotnet build Ahmed.Ledgers.slnx --no-restore --configuration Release -warnaserror
 
 test:
   stage: test
   needs: [build]
   script:
     # Each job starts from a clean checkout, so the build job's output is not here: the tests build themselves.
-    - dotnet test Ahmed.Dotnet.Ledgers.slnx --configuration Release --nologo
+    - dotnet test Ahmed.Ledgers.slnx --configuration Release --nologo
 
 # Publishes the package to nuget.org using Trusted Publishing: GitLab issues an OIDC token, nuget.org exchanges it for a
 # short-lived API key, and no long-lived key is stored. The job is manual and runs only on the default branch.

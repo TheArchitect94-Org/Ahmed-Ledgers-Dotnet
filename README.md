@@ -1,13 +1,13 @@
-# Accounting
+# Ahmed Ledgers Dotnet
 
-A double-entry accounting library for Entity Framework Core, targeting .NET 11. It is inspired by the MIT-licensed
+Ahmed Ledgers Dotnet is a double-entry accounting library for Entity Framework Core, targeting .NET 11. It is inspired by the MIT-licensed
 double-entry accounting library by Edward Mungai.
 
 ## Projects
 
-- `src/Accounting`: the library (`AccountingDbContext`, models, posting pipeline, postings, balances, statements, migrations).
-- `src/Accounting.Cli`: the `accounting-cli` command-line tool (`audit-balances`, `repair-balances`).
-- `tests/Accounting.Tests`: xUnit tests on in-memory SQLite databases.
+- `src/Ahmed.Ledgers`: the library (`LedgerDbContext`, models, posting pipeline, postings, balances, statements, migrations).
+- `src/Ahmed.Ledgers.Cli`: the `accounting-cli` command-line tool (`audit-balances`, `repair-balances`).
+- `tests/Ahmed.Ledgers.Tests`: xUnit tests on in-memory SQLite databases.
 
 ## Setup
 
@@ -15,17 +15,17 @@ Register the options and the context in the host's service collection:
 
 ```csharp
 builder.Services.AddAccounting(builder.Configuration.GetSection("Accounting"));
-builder.Services.AddSingleton<IAccountingUserContext, CurrentUserContext>(); // your user and entity
-builder.Services.AddDbContext<AccountingDbContext>(o => o.UseSqlite(connectionString,
-    s => s.MigrationsAssembly(typeof(AccountingDbContext).Assembly.FullName)));
+builder.Services.AddSingleton<ILedgerUserContext, CurrentUserContext>(); // your user and entity
+builder.Services.AddDbContext<LedgerDbContext>(o => o.UseSqlite(connectionString,
+    s => s.MigrationsAssembly(typeof(LedgerDbContext).Assembly.FullName)));
 ```
 
-`AddAccounting` registers `AccountingOptions` as a singleton, configured by an action or bound from a configuration section.
+`AddAccounting` registers `LedgerOptions` as a singleton, configured by an action or bound from a configuration section.
 The host registers its own context.
 
-- `AccountingOptions.HashSeed` seeds the posting hash chain. It is the application's secret key for hashing. Set it before
+- `LedgerOptions.HashSeed` seeds the posting hash chain. It is the application's secret key for hashing. Set it before
   posting or verifying postings, and keep it the same once postings exist.
-- `IAccountingUserContext` supplies the signed-in user and entity. Records saved through a context with no user must name their entity.
+- `ILedgerUserContext` supplies the signed-in user and entity. Records saved through a context with no user must name their entity.
 
 ## Posting and balances
 
@@ -43,7 +43,7 @@ Console.Write(statement.ToText());                                // the stateme
 
 Statements are `IncomeStatement`, `BalanceSheet`, `CashFlowStatement` and `TrialBalance`. The result's maps are keyed by section names such
 as `ASSETS` or `NET_PROFIT`, and by account types as upper snake names such as `NON_CURRENT_ASSET`. `ToText()` (and
-`ToText(TextWriter)`) lays out the three printable statements as text. The names come from `AccountingOptions.StatementNames`
+`ToText(TextWriter)`) lays out the three printable statements as text. The names come from `LedgerOptions.StatementNames`
 and `AccountNames`. `GetSectionsAsync` returns an immutable result record, and the report's working state is internal.
 
 Two accessors expose posting internals. `PostingHashPayloadAsync` returns the text a posting row's hash is computed from, and
@@ -88,7 +88,7 @@ parent (`ParentCostCentreId`).
   its own parent, and a cycle in the parent chain is refused (`CostCentreCycle`). A parent given through the navigation in the same
   save is handled. The tree has no posting rules: a cost centre with children can still take postings directly.
 - **Optional or required.** Entries and lines may name a cost centre: `Entry.CostCentreId` for the main account and
-  `EntryLine.CostCentreId` for a line's account. `AccountingOptions.CostCentreRequiredFor` lists the account types whose entries
+  `EntryLine.CostCentreId` for a line's account. `LedgerOptions.CostCentreRequiredFor` lists the account types whose entries
   and lines must name one (`CostCentreRequired`). A cost centre that is set must belong to the entity, be non-deleted and be active
   (`InvalidCostCentre`). Inactive cost centres stay valid on rows that were already saved.
 - **Posting.** Each posting row takes the cost centre of the side its `PostAccountId` belongs to: the entry's for the main account,
@@ -158,21 +158,21 @@ including its cost centre, makes `HasIntegrityAsync` return false. `PostingHashP
 
 ## Migrations
 
-The library includes one initial migration (`src/Accounting/Migrations`), created for SQLite with the default prefix.
-It creates the tables of `AccountingDbContext` only. Apply it with the `MigrationsAssembly` option shown in Setup, then:
+The library includes one initial migration (`src/Ahmed.Ledgers/Migrations`), created for SQLite with the default prefix.
+It creates the tables of `LedgerDbContext` only. Apply it with the `MigrationsAssembly` option shown in Setup, then:
 
 ```csharp
 using var scope = app.Services.CreateScope();
-scope.ServiceProvider.GetRequiredService<AccountingDbContext>().Database.Migrate();
+scope.ServiceProvider.GetRequiredService<LedgerDbContext>().Database.Migrate();
 ```
 
 Things the migration does not cover:
 
 - Other providers. Migrations are provider specific; create your own for SQL Server, PostgreSQL and so on.
 - A custom table prefix. Create a migration in your own project with the prefix set in its options, for example
-  `dotnet ef migrations add InitialAccounting --context AccountingDbContext` against a startup project that sets `TablePrefix`.
+  `dotnet ef migrations add InitialAccounting --context LedgerDbContext` against a startup project that sets `TablePrefix`.
 - Users. The library does not own your user table, so an entity column on it is added by your own migration.
-- Derived contexts with extra entities. Their model differs from `AccountingDbContext`, so they need their own migrations.
+- Derived contexts with extra entities. Their model differs from `LedgerDbContext`, so they need their own migrations.
 
 ## Command-line tool
 
@@ -191,7 +191,7 @@ other value exits with code 2. `--table-prefix` names the prefix of the library'
 - **Exception messages** have no trailing space when there is no detail.
 - **Opening balances for a period that does not exist** are zero.
 - **Tombstones** record the full CLR type name in `SubjectType`.
-- **The user is explicit.** It comes from `IAccountingUserContext`, and reports take the entity as an argument.
+- **The user is explicit.** It comes from `ILedgerUserContext`, and reports take the entity as an argument.
 - **Async throughout**, and `decimal` amounts.
 - **Statements are idempotent.** `GetSectionsAsync` starts from empty maps, so calling it twice gives the same figures.
 - **Report results are records.** `GetSectionsAsync` and `GetEntriesAsync` return a record built once from the report's maps at the end of the call. The report keeps no public figures: a second call starts again from empty working state.
@@ -222,7 +222,7 @@ other value exits with code 2. `--table-prefix` names the prefix of the library'
 - **Removing a tax** from a line removes only that tax.
 - **Default currency rate** takes the latest `ValidFrom` rate.
 - **The command is `accounting-cli`, not `accounting`.** A program named `accounting` would overwrite the library's
-  `Accounting.dll` on a case-insensitive file system.
+  `Ahmed.Ledgers.dll` on a case-insensitive file system.
 
 ## Status
 

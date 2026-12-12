@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>Ahmed.Ledgers</RootNamespace>
+    <AssemblyName>Ahmed.Ledgers</AssemblyName>
+    <PackageId>Ahmed.Ledgers</PackageId>
+    <Version>0.2.0-preview.2</Version>
+    <Authors>Wajeeh Ahmed</Authors>
+    <Copyright>Copyright (c) 2026 Wajeeh Ahmed</Copyright>
+    <Description>Double-entry accounting for Entity Framework Core. Inspired by the MIT-licensed double-entry accounting library by Edward Mungai.</Description>
+    <PackageTags>accounting;double-entry;ledger;bookkeeping;entity-framework;efcore</PackageTags>
+    <PackageLicenseFile>LICENSE</PackageLicenseFile>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <RepositoryUrl>https://gitlab.com/wajeehnaeem94/ahmed-ledgers-dotnet</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageProjectUrl>https://gitlab.com/wajeehnaeem94/ahmed-ledgers-dotnet</PackageProjectUrl>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+    <None Include="..\..\LICENSE" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Binder" Version="11.0.0" />
+    <PackageReference Include="Microsoft.SourceLink.GitLab" Version="11.0.101" PrivateAssets="All" />
+  </ItemGroup>
+
+</Project>

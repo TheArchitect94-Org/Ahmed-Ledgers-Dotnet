@@ -1,0 +1,110 @@
+using Ahmed.Ledgers;
+using Ahmed.Ledgers.Data;
+using Ahmed.Ledgers.Exceptions;
+using Ahmed.Ledgers.Models;
+using Ahmed.Ledgers.Reports;
+using Ahmed.Ledgers.Services;
+
+namespace Ahmed.Ledgers.Tests.Feature;
+
+public class EntityMismatchTests
+{
+    public static IEnumerable<object[]> EntityCalls() =>
+    [
+        ["balance sheet"],
+        ["income statement"],
+        ["cash flow statement"],
+        ["trial balance"],
+        ["aging schedule"],
+        ["section balances"],
+        ["opening balances"],
+        ["monthly results"],
+        ["period"],
+    ];
+
+    private static async Task Call(string name, LedgerDbContext db, Entity entity)
+    {
+        switch (name)
+        {
+            case "balance sheet":
+                await new BalanceSheet(db, entity).GetSectionsAsync();
+                break;
+            case "income statement":
+                await new IncomeStatement(db, entity).GetSectionsAsync();
+                break;
+            case "cash flow statement":
+                await new CashFlowStatement(db, entity).GetSectionsAsync();
+                break;
+            case "trial balance":
+                await new TrialBalance(db, entity).GetSectionsAsync();
+                break;
+            case "aging schedule":
+                await new AgingSchedule(db, entity, AccountType.Receivable).GetSectionsAsync();
+                break;
+            case "section balances":
+                await db.SectionBalancesAsync(entity, [AccountType.Bank]);
+                break;
+            case "opening balances":
+                await db.OpeningBalancesAsync(entity, DateTime.Now.Year);
+                break;
+            case "monthly results":
+                await IncomeStatement.GetResultsAsync(db, entity, DateTime.Now.Month, DateTime.Now.Year);
+                break;
+            case "period":
+                await db.GetPeriodAsync(DateTime.Now, entity);
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(name), name, null);
+        }
+    }
+
+    private static async Task<Entity> OtherEntityAsync(Harness h)
+    {
+        await using var anonymous = h.AnonymousDb();
+        var other = new Entity { Name = "Other entity" };
+        anonymous.Entities.Add(other);
+        await anonymous.SaveChangesAsync();
+
+        var currency = new Currency { Name = "Other currency", CurrencyCode = "OTH", EntityId = other.Id };
+        anonymous.Currencies.Add(currency);
+        await anonymous.SaveChangesAsync();
+        other.CurrencyId = currency.Id;
+        await anonymous.SaveChangesAsync();
+
+        anonymous.Periods.Add(new Period { CalendarYear = DateTime.Now.Year, PeriodCount = 1, EntityId = other.Id });
+        await anonymous.SaveChangesAsync();
+        return other;
+    }
+
+    [Theory]
+    [MemberData(nameof(EntityCalls))]
+    public async Task OtherEntity(string name)
+    {
+        await using var h = await Harness.CreateAsync();
+        var other = await OtherEntityAsync(h);
+
+        // Asking for another entity fails rather than coming back empty
+        await Assert.ThrowsAsync<EntityMismatch>(() => Call(name, h.Db, other));
+    }
+
+    [Theory]
+    [MemberData(nameof(EntityCalls))]
+    public async Task OwnEntity(string name)
+    {
+        await using var h = await Harness.CreateAsync();
+
+        await Call(name, h.Db, h.Entity);
+    }
+
+    [Theory]
+    [MemberData(nameof(EntityCalls))]
+    public async Task NobodyLoggedIn(string name)
+    {
+        await using var h = await Harness.CreateAsync();
+        var other = await OtherEntityAsync(h);
+
+        // Any entity can be asked for with nobody logged in, as on the console
+        await using var anonymous = h.AnonymousDb();
+        await Call(name, anonymous, other);
+    }
+}

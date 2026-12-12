@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Ahmed.Ledgers/Ahmed.Ledgers.csproj" />
+    <Project Path="src/Ahmed.Ledgers.Cli/Ahmed.Ledgers.Cli.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Ahmed.Ledgers.Tests/Ahmed.Ledgers.Tests.csproj" />
+  </Folder>
+</Solution>

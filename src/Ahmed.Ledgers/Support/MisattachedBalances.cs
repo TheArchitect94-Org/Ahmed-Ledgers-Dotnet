@@ -1,0 +1,109 @@
+using Microsoft.EntityFrameworkCore;
+using Ahmed.Ledgers.Data;
+using Ahmed.Ledgers.Models;
+using Ahmed.Ledgers.Services;
+
+namespace Ahmed.Ledgers.Support;
+
+/// <summary>A balance attached to the period of the year it was entered in instead of the one it belongs to.</summary>
+public sealed record MisattachedBalance(Balance Balance, Period From, Period? To, string? Blocked);
+
+/// <summary>Finds and moves balances attached to the wrong period.</summary>
+public static class MisattachedBalances
+{
+    /// <summary>The reason a finding is blocked when its period, or the period it would move to, is closed.</summary>
+    public const string ClosedPeriod = "Period is closed";
+
+    /// <summary>The reason a finding is blocked when the period it would move to does not exist.</summary>
+    public const string MissingPeriod = "Period does not exist";
+
+    /// <summary>The misattached balances of the entity, or of every entity when none is given.</summary>
+    public static async Task<List<MisattachedBalance>> FindAsync(this LedgerDbContext db, Entity? entity = null, CancellationToken ct = default)
+    {
+        var entities = entity is null
+            ? await db.Unscoped<Entity>().OrderBy(e => e.Id).ToListAsync(ct)
+            : [entity];
+
+        var findings = new List<MisattachedBalance>();
+        foreach (var each in entities)
+        {
+            findings.AddRange(await FindForEntityAsync(db, each, ct));
+        }
+
+        return findings;
+    }
+
+    /// <summary>Moves the findings that are not blocked to the period they belong to.</summary>
+    public static async Task<int> RepairAsync(this LedgerDbContext db, IEnumerable<MisattachedBalance> findings, CancellationToken ct = default)
+    {
+        var repairable = findings.Where(f => f.Blocked is null).ToList();
+
+        await using var dbTransaction = await db.Database.BeginTransactionAsync(ct);
+        foreach (var finding in repairable)
+        {
+            var balance = finding.Balance;
+            var code = balance.Currency!.CurrencyCode;
+            var defaultNumber = $"{balance.AccountId}{code}{finding.From.CalendarYear}";
+            var number = balance.Number == defaultNumber
+                ? $"{balance.AccountId}{code}{finding.To!.CalendarYear}"
+                : balance.Number;
+
+            await db.Unscoped<Balance>()
+                .Where(b => b.Id == balance.Id)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(b => b.PeriodId, finding.To!.Id)
+                    .SetProperty(b => b.Number, number), ct);
+        }
+
+        await dbTransaction.CommitAsync(ct);
+        return repairable.Count;
+    }
+
+    private static async Task<List<MisattachedBalance>> FindForEntityAsync(LedgerDbContext db, Entity entity, CancellationToken ct)
+    {
+        if (entity.YearStart == 1)
+        {
+            return [];
+        }
+
+        // Read without tracking: a balance this context tracked would come back with its values as they were in memory
+        var periods = await db.Unscoped<Period>()
+            .AsNoTracking()
+            .Where(p => p.EntityId == entity.Id)
+            .ToDictionaryAsync(p => p.Id, ct);
+
+        var balances = await db.Unscoped<Balance>()
+            .AsNoTracking()
+            .Include(b => b.Currency)
+            .Include(b => b.ExchangeRate)
+            .Where(b => b.EntityId == entity.Id)
+            .OrderBy(b => b.Id)
+            .ToListAsync(ct);
+
+        var findings = new List<MisattachedBalance>();
+        foreach (var balance in balances)
+        {
+            if (!periods.TryGetValue(balance.PeriodId, out var from)
+                || balance.CreatedAt.Month >= entity.YearStart
+                || from.CalendarYear != balance.CreatedAt.Year)
+            {
+                continue;
+            }
+
+            var to = periods.Values.OrderBy(p => p.Id).FirstOrDefault(p => p.CalendarYear == from.CalendarYear - 1);
+            findings.Add(new MisattachedBalance(balance, from, to, Blocked(from, to)));
+        }
+
+        return findings;
+    }
+
+    private static string? Blocked(Period from, Period? to)
+    {
+        if (to is null)
+        {
+            return MissingPeriod;
+        }
+
+        return from.Status == PeriodStatus.Closed || to.Status == PeriodStatus.Closed ? ClosedPeriod : null;
+    }
+}

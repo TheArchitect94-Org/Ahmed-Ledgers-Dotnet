@@ -11,7 +11,7 @@ NUGET_SOURCE="https://www.nuget.org/api/v2/package"
 : "${NUGET_USERNAME:?Set NUGET_USERNAME in the project CI/CD variables}"
 : "${NUGET_ID_TOKEN:?The job must request an id_tokens entry named NUGET_ID_TOKEN}"
 
-dotnet pack src/Accounting/Accounting.csproj --configuration Release --output artifacts
+dotnet pack src/Ahmed.Ledgers/Ahmed.Ledgers.csproj --configuration Release --output artifacts
 
 response=$(curl -s -w $'\n%{http_code}' -X POST "$NUGET_TOKEN_ENDPOINT" \
   -H "Content-Type: application/json" \
