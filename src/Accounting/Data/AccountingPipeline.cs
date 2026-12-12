@@ -19,6 +19,7 @@ public static class AccountingPipeline
         new SoftDeleteRule(),
         new RecyclingRule(),
         new EntityRule(),
+        new RateRule(),
     ];
 
     internal static async Task PrepareAsync(AccountingDbContext db, CancellationToken ct)
@@ -120,9 +121,6 @@ public static class AccountingPipeline
 
         switch (tracked.Entity)
         {
-            case ExchangeRate rate:
-                rate.Rate = Math.Abs(rate.Rate);
-                break;
             case Account account:
                 await ProcessAccountAsync(db, tracked, account, ct);
                 break;
