@@ -22,6 +22,7 @@ public static class AccountingPipeline
         new RateRule(),
         new AccountRule(),
         new CostCentreRule(),
+        new TaxRule(),
     ];
 
     internal static async Task PrepareAsync(AccountingDbContext db, CancellationToken ct)
@@ -123,9 +124,6 @@ public static class AccountingPipeline
 
         switch (tracked.Entity)
         {
-            case Tax tax:
-                await ProcessTaxAsync(db, tax, ct);
-                break;
             case EntryLine entryLine:
                 await ProcessLineAsync(db, tracked, entryLine, ct);
                 break;
@@ -293,29 +291,6 @@ public static class AccountingPipeline
 
     // ---- Cost centres -----------------------------------------------------------------------------
 
-    private static async Task ProcessTaxAsync(AccountingDbContext db, Tax tax, CancellationToken ct)
-    {
-        tax.Rate = Math.Abs(tax.Rate);
-        if (tax.Rate == 0)
-        {
-            tax.AccountId = null;
-            tax.Account = null;
-            return;
-        }
-
-        if (tax.AccountId is null)
-        {
-            throw new MissingTaxAccount(tax.Rate);
-        }
-
-        var account = await db.Unscoped<Account>().FirstOrDefaultAsync(a => a.Id == tax.AccountId, ct)
-            ?? throw new MissingAccount("Tax");
-        if (account.AccountType != AccountType.Control)
-        {
-            throw new InvalidAccountType("Tax", Entries.Rules.Label(db.AccountingOptions, AccountType.Control));
-        }
-    }
-
     // ---- Lines and tax ---------------------------------------------------------------------
 
     private static async Task ProcessLineAsync(AccountingDbContext db, EntityEntry tracked, EntryLine entryLine, CancellationToken ct)
@@ -359,61 +334,11 @@ public static class AccountingPipeline
                 entryLine.CostCentre, true, ct);
         }
 
-        await SyncTaxesAsync(db, entryLine, ct);
+        await TaxRule.SyncTaxesAsync(db, entryLine, ct);
     }
 
     private static bool HasChangedValues(EntityEntry tracked) =>
         tracked.Properties.Any(p => p.IsModified && p.Metadata.Name is not ("UpdatedAt" or "CreatedAt"));
-
-    internal static async Task SyncTaxesAsync(AccountingDbContext db, EntryLine entryLine, CancellationToken ct)
-    {
-        if (entryLine.Id != 0 && db.Entry(entryLine).State != EntityState.Detached
-            && !db.Entry(entryLine).Collection(l => l.AppliedTaxes).IsLoaded)
-        {
-            await db.AppliedTaxes.Include(a => a.Tax).Where(a => a.LineId == entryLine.Id).ToListAsync(ct);
-        }
-
-        var existing = entryLine.AppliedTaxes.ToList();
-        foreach (var applied in existing.Where(a => a.Tax is null))
-        {
-            applied.Tax = await db.Unscoped<Tax>().FirstAsync(v => v.Id == applied.TaxId, ct);
-        }
-
-        var removed = entryLine.StagedRemovals;
-        foreach (var applied in existing.Where(a => removed.Contains(a.TaxId)))
-        {
-            entryLine.AppliedTaxes.Remove(applied);
-            db.AppliedTaxes.Remove(applied);
-        }
-
-        var taxes = existing
-            .Where(a => a.Tax is not null && !removed.Contains(a.TaxId))
-            .OrderBy(a => a.Id)
-            .Select(a => a.Tax!)
-            .ToList();
-        foreach (var added in entryLine.StagedAdditions)
-        {
-            if (taxes.All(v => v.Id != added.Id))
-            {
-                taxes.Add(added);
-            }
-        }
-
-        foreach (var (tax, amount) in TaxCalculator.Compute(entryLine, taxes))
-        {
-            var row = entryLine.AppliedTaxes.FirstOrDefault(a => a.TaxId == tax.Id);
-            if (row is null)
-            {
-                entryLine.AppliedTaxes.Add(new AppliedTax { TaxId = tax.Id, Tax = tax, Amount = amount });
-            }
-            else
-            {
-                row.Amount = amount;
-            }
-        }
-
-        entryLine.ClearStagedTaxes();
-    }
 
     // ---- Entries ----------------------------------------------------------------------------
 
@@ -577,7 +502,7 @@ public static class AccountingPipeline
                 item.EntityId = entry.EntityId != 0 ? entry.EntityId : db.ResolveEntityId(0);
             }
 
-            await SyncTaxesAsync(db, item, ct);
+            await TaxRule.SyncTaxesAsync(db, item, ct);
             entry.ValidateLine(item, options);
 
             if (db.Entry(item).State == EntityState.Detached)
