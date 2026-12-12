@@ -31,22 +31,6 @@ public static class Labels
     public static IReadOnlyList<string> BalanceTypes(AccountingOptions options, IEnumerable<Side> types) =>
         types.Select(type => BalanceType(options, type)).ToList();
 
-    /// <summary>The class that records entries of a type (for example <see cref="CashSale"/> for <c>CS</c>).</summary>
-    public static Type EntryClass(EntryKind type) => type switch
-    {
-        Accounting.EntryKind.CashSale => typeof(CashSale),
-        Accounting.EntryKind.Invoice => typeof(SalesInvoice),
-        Accounting.EntryKind.CreditNote => typeof(CreditNote),
-        Accounting.EntryKind.Receipt => typeof(SalesReceipt),
-        Accounting.EntryKind.CashPurchase => typeof(CashPurchase),
-        Accounting.EntryKind.Bill => typeof(PurchaseBill),
-        Accounting.EntryKind.DebitNote => typeof(DebitNote),
-        Accounting.EntryKind.Payment => typeof(PurchasePayment),
-        Accounting.EntryKind.Contra => typeof(BankTransfer),
-        Accounting.EntryKind.Journal => typeof(JournalEntry),
-        _ => throw new ArgumentOutOfRangeException(nameof(type), type, "There is no entry class for this type."),
-    };
-
     /// <summary>The account's name, or <c>Type: name</c> when <paramref name="withType"/> is set.</summary>
     public static string Account(AccountingOptions options, Account account, bool withType = false) =>
         withType ? $"{AccountType(options, account.AccountType)}: {account.Name}" : account.Name;

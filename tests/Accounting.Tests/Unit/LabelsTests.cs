@@ -107,20 +107,13 @@ public class LabelsTests
         Assert.Equal("Credit", Labels.BalanceType(Options, Side.Credit));
     }
 
-    [Theory]
-    [InlineData(EntryKind.CashSale, typeof(CashSale))]
-    [InlineData(EntryKind.Invoice, typeof(SalesInvoice))]
-    [InlineData(EntryKind.CreditNote, typeof(CreditNote))]
-    [InlineData(EntryKind.Receipt, typeof(SalesReceipt))]
-    [InlineData(EntryKind.CashPurchase, typeof(CashPurchase))]
-    [InlineData(EntryKind.Bill, typeof(PurchaseBill))]
-    [InlineData(EntryKind.DebitNote, typeof(DebitNote))]
-    [InlineData(EntryKind.Payment, typeof(PurchasePayment))]
-    [InlineData(EntryKind.Contra, typeof(BankTransfer))]
-    [InlineData(EntryKind.Journal, typeof(JournalEntry))]
-    public void EntryClassOfEachType(EntryKind type, Type expected)
+    [Fact]
+    public void EveryEntryKindIsLabelledByItsOption()
     {
-        Assert.Equal(expected, Labels.EntryClass(type));
+        foreach (var kind in Enum.GetValues<EntryKind>())
+        {
+            Assert.Equal(Options.EntryNames[kind], Labels.EntryKind(Options, kind));
+        }
     }
 
     [Fact]

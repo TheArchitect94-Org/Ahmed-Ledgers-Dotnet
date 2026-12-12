@@ -46,6 +46,25 @@ public class EntryKindRegistryTests
     }
 
     [Theory]
+    [MemberData(nameof(FixedKindData))]
+    public void OnlyJournalEntriesCanBeCompound(EntryKind kind)
+    {
+        var entry = Harness.NewEntry(kind);
+
+        Assert.Throws<CompoundNotAllowed>(() => entry.Compound = true);
+        Assert.False(entry.Compound);
+    }
+
+    [Fact]
+    public void JournalEntriesCanBeCompound()
+    {
+        var entry = Harness.NewEntry(EntryKind.Journal);
+
+        entry.Compound = true;
+        Assert.True(entry.Compound);
+    }
+
+    [Theory]
     [MemberData(nameof(KindData))]
     public void SettlementFlagsMatchTheSettlementLists(EntryKind kind)
     {

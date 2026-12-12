@@ -59,8 +59,22 @@ public class Entry : SegregatedModel
 
     private bool _credited;
 
-    /// <summary>Compound journal entries post each line to its own side.</summary>
-    public bool Compound { get; set; }
+    private bool _compound;
+
+    /// <summary>Compound journal entries post each line to its own side. Only the kinds that allow it can be compound.</summary>
+    public bool Compound
+    {
+        get => _compound;
+        set
+        {
+            if (value && !EntryKindRegistry.For(_entryKind).AllowsCompound)
+            {
+                throw new CompoundNotAllowed(_entryKind);
+            }
+
+            _compound = value;
+        }
+    }
 
     public decimal MainAccountAmount { get; set; }
 

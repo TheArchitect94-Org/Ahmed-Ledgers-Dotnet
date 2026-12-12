@@ -140,6 +140,9 @@ public sealed class MissingTaxAccount(decimal taxRate, string? message = null) :
 public sealed class MixedSettlement(string previous, string current, string? message = null) : AccountingException(
     "An Entry that has been " + previous + " cannot be " + current, message);
 
+public sealed class CompoundNotAllowed(EntryKind kind, string? message = null) : AccountingException(
+    kind + " Entries cannot be Compound", message);
+
 public sealed class MultipleTaxError(string error, string? message = null) : AccountingException(
     error, message);
 
