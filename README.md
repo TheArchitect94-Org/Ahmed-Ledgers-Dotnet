@@ -44,17 +44,26 @@ Console.Write(statement.ToText());                                // the stateme
 Statements are `IncomeStatement`, `BalanceSheet`, `CashFlowStatement` and `TrialBalance`. Their maps are keyed by section names such
 as `ASSETS` or `NET_PROFIT`, and by account types as upper snake names such as `NON_CURRENT_ASSET`. `ToText()` (and
 `ToText(TextWriter)`) lays out the three printable statements as text. The names come from `AccountingOptions.StatementNames`
-and `AccountNames`.
+and `AccountNames`. `GetSectionsAsync` returns an immutable result record; the same figures stay in the `Results` map.
 
 Two accessors expose posting internals. `PostingHashPayloadAsync` returns the text a posting row's hash is computed from, and
 `PostForexAsync` posts the realised gain or loss of a settlement. A saved settlement already posts that gain or loss when
 its rates differ, so call `PostForexAsync` only for rows that are not yet posted.
 
+## Entry kinds
+
+An entry is one `Entry` class. Its kind is passed to the constructor and stored as a two letter code in the `entry_kind` column.
+`EntryKindRegistry` holds the fixed rules of each kind: `For(kind)` returns its `EntryKindDefinition`, and `All` lists them in enum
+order. A definition gives the code, the side of the main account (none for `Journal`, which chooses its side), the account types
+allowed for the main account and for lines (empty means any type), whether the kind allows tax, compound posting, settling and
+being settled, and its posting rule.
+
+The kinds are `CashSale`, `Invoice`, `CreditNote`, `Receipt`, `CashPurchase`, `Bill`, `DebitNote`, `Payment`, `Contra` and `Journal`.
+
 ## Table prefix
 
 Tables are named with the prefix `accounting_` by default, for example `accounting_postings`. `TablePrefix` changes the names
-this library reads and writes, before the context is used. It does not make a database created by another package
-compatible: the column set differs (see the schema note under the deviations). Each prefix gets its own model, so
+this library reads and writes, before the context is used. Each prefix gets its own model, so
 contexts with different prefixes can share a process. A derived context must call `base.OnConfiguring` if it overrides
 `OnConfiguring`, or it loses that behaviour.
 
@@ -144,8 +153,7 @@ accounting-chain/v2|previous|id|entity id|entry id|posting date|currency id|line
 Rows are hashed in a second save, once their ids exist, so the row id is part of every hash. Changing any field of a posted row,
 including its cost centre, makes `HasIntegrityAsync` return false. `PostingHashPayloadAsync` returns the payload of a stored row.
 
-`HashSeed` is required, and posting or verifying fails without it. The payload is not compatible with the hashes of other
-accounting packages, and it does not reproduce any other package's format.
+`HashSeed` is required, and posting or verifying fails without it.
 
 ## Migrations
 
@@ -173,7 +181,7 @@ accounting-cli audit-balances --entity 1 --connection "Data Source=ledgers.db"
 accounting-cli repair-balances --entity 1 --connection "Data Source=ledgers.db" [--apply]
 ```
 
-`--connection` is required. `--entity` limits the check to one entity; without it every entity is checked. `--provider sqlite` is the default and the only provider supported now; any
+`--connection` is required. `--entity` limits the check to one entity; without it every entity is checked. `--provider sqlite` is the default and the only provider supported; any
 other value exits with code 2. `--table-prefix` names the prefix of the library's tables. Exit codes: 0 success, 1 failure
 (such as an unknown entity), 2 a command line that could not be understood.
 
@@ -193,26 +201,27 @@ other value exits with code 2. `--table-prefix` names the prefix of the library'
 - **Amounts are hashed at the forex scale.** The ledger hash formats amounts and rates with `ForexScale` decimal places (4 by
   default). Store amounts with at least that many places: a column with fewer places rounds the stored value, so the hash of such
   a row does not verify.
-- **Schema.** Postings keep `PostAccountId` and `CounterAccountId` for the two sides of a row, settlements and postings
-  carry a `DestroyedAt` timestamp, periods have no closing date, and `Tombstones.UserId` is a string. The tables have no
-  database defaults or enum constraints, and the shipped migration is fixed at forex scale 4 with the `accounting_` prefix.
+- **Schema.** Postings store `PostAccountId` and `CounterAccountId` for the two sides of a row. Soft-deletable rows carry a
+  `DestroyedAt` timestamp, periods have no closing date, and `Tombstones.UserId` is a string. The tables have no database
+  defaults or check constraints, and the shipped migration is fixed at forex scale 4 with the `accounting_` prefix.
   Create your own migration for other settings.
 - **Hashing.** `HashSeed` has no default, because a library should not ship a known seed. `HashingAlgorithm` accepts MD5, SHA1, SHA256, SHA384, SHA512 and the SHA3 family where the platform has it.
-- **Entry kinds.** An entry is one `Entry` type that takes its kind in the constructor, for example `new Entry(EntryKind.Invoice)`. These are removed: the classes `CashSale`, `SalesInvoice`, `CreditNote`, `SalesReceipt`, `CashPurchase`, `PurchaseBill`, `DebitNote`, `PurchasePayment`, `BankTransfer` and `JournalEntry`; the base classes `SalesEntry` and `PurchaseEntry`; the `Entry` hooks `ValidateMainAccount`, `ValidateLineAccount`, `ValidateLine` and `ValidateBeforeSave`; `Entry.FixCredited`; and `Labels.EntryClass`. `Revaluation.PrepareBalancesTranslationAsync` returns `List<Entry>`. The migration rewrites tombstones that name a removed class to `Accounting.Models.Entry`.
+- **Revaluation.** `Revaluation.PrepareBalancesTranslationAsync` returns a `List<Entry>`.
+- **Tombstone subject types.** The shipped migration sets `SubjectType` to `Accounting.Models.Entry` on tombstones that name an `Accounting.Entries.*` entry class.
 - **Entry side.** `Credited` is fixed by the entry kind and ignored if set. Only `EntryKind.Journal` entries let you choose it, and only they can be `Compound` (other kinds throw `CompoundNotAllowed`).
 - **Tombstones** are recorded only when a user is signed in, so there is no row for system actions.
 - **Posting is atomic.** `PostAsync` saves and posts inside one database transaction, and an unbalanced entry rolls back.
-- **Settlement clean-up.** `ProcessSettledAsync` clears the staged settlements afterwards, and `AddSettledAsync` matches
-  on the cleared entry's type.
+- **Settlement clean-up.** `AddSettledAsync` replaces an earlier settlement of the same target. `ProcessSettledAsync` writes the
+  staged settlements and then clears the staging.
 - **Period rates** are checked for duplicates without counting the rate being saved.
 - **Postings are not rehashed on update**, and the hash covers rows added in the same save.
 - **Culture.** Dates and numbers in report text follow the .NET culture.
 - **Aging schedules** are scoped to the entity.
-- **Removing a tax** from a compound line deletes only the one applied tax.
+- **Removing a tax** from a line removes only that tax.
 - **Default currency rate** takes the latest `ValidFrom` rate.
 - **The command is `accounting-cli`, not `accounting`.** A program named `accounting` would overwrite the library's
   `Accounting.dll` on a case-insensitive file system.
 
 ## Status
 
-Test run: 457 total, 457 passed, 0 failed, 0 skipped.
+Test run: 512 total, 512 passed, 0 failed, 0 skipped.
