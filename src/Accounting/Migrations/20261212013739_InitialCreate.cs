@@ -7,6 +7,10 @@ namespace Accounting.Migrations;
 
 public partial class _20261212013739_InitialCreate : Migration
 {
+    /// <summary>Sets the subject type of tombstones that name an entry subclass to the entry type.</summary>
+    internal const string EntrySubjectTypeRewrite =
+        "UPDATE accounting_tombstones SET subject_type = 'Accounting.Models.Entry' WHERE subject_type IN ('Accounting.Entries.CashSale', 'Accounting.Entries.SalesInvoice', 'Accounting.Entries.CreditNote', 'Accounting.Entries.SalesReceipt', 'Accounting.Entries.CashPurchase', 'Accounting.Entries.PurchaseBill', 'Accounting.Entries.DebitNote', 'Accounting.Entries.PurchasePayment', 'Accounting.Entries.BankTransfer', 'Accounting.Entries.JournalEntry')";
+
     protected override void Up(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.CreateTable(
@@ -896,6 +900,8 @@ public partial class _20261212013739_InitialCreate : Migration
             name: "IX_accounting_tombstones_entity_id",
             table: "accounting_tombstones",
             column: "entity_id");
+
+        migrationBuilder.Sql(EntrySubjectTypeRewrite);
 
         migrationBuilder.CreateIndex(
             name: "IX_accounting_translations_currency_id",

@@ -1,5 +1,6 @@
 using Accounting;
 using Accounting.Data;
+using Accounting.Migrations;
 using Accounting.Models;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -88,5 +89,38 @@ public class MigrationTests
         await db.SaveChangesAsync();
 
         Assert.Equal(1, await db.Entities.CountAsync());
+    }
+
+    [Fact]
+    public async Task TombstonesOfTheEntrySubclassesAreRewrittenToTheEntryType()
+    {
+        var (keeper, db) = await MigrateFreshDatabaseAsync();
+        await using var _keeper = keeper;
+        await using var _db = db;
+
+        db.Entities.Add(new Entity { Name = "Migrated entity" });
+        await db.SaveChangesAsync();
+        var entityId = db.Entities.Single().Id;
+
+        var subjectTypes = new[]
+        {
+            "Accounting.Entries.CashSale",
+            "Accounting.Entries.JournalEntry",
+            "Accounting.Entries.PurchaseBill",
+            "Accounting.Models.Entry",
+            "Accounting.Models.Account",
+        };
+        foreach (var subjectType in subjectTypes)
+        {
+            await db.Database.ExecuteSqlAsync(
+                $"INSERT INTO accounting_tombstones (subject_id, subject_type, created_at, updated_at, entity_id) VALUES (1, {subjectType}, '2026-12-12 00:00:00', '2026-12-12 00:00:00', {entityId})");
+        }
+
+        await db.Database.ExecuteSqlRawAsync(_20261212013739_InitialCreate.EntrySubjectTypeRewrite);
+
+        var names = await db.Tombstones.IgnoreQueryFilters().OrderBy(t => t.Id).Select(t => t.SubjectType).ToListAsync();
+        Assert.Equal(
+            ["Accounting.Models.Entry", "Accounting.Models.Entry", "Accounting.Models.Entry", "Accounting.Models.Entry", "Accounting.Models.Account"],
+            names);
     }
 }
