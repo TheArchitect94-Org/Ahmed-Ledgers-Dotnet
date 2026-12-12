@@ -23,6 +23,7 @@ public static class AccountingPipeline
         new AccountRule(),
         new CostCentreRule(),
         new TaxRule(),
+        new PeriodRateRule(),
     ];
 
     internal static async Task PrepareAsync(AccountingDbContext db, CancellationToken ct)
@@ -132,9 +133,6 @@ public static class AccountingPipeline
                 break;
             case Balance balance:
                 await ProcessBalanceAsync(db, tracked, balance, ct);
-                break;
-            case PeriodRate periodRate:
-                await ProcessPeriodRateAsync(db, periodRate, ct);
                 break;
             case Settlement settlement:
                 await ProcessSettlementAsync(db, tracked, settlement, ct);
@@ -616,20 +614,6 @@ public static class AccountingPipeline
             or AccountType.DirectExpense or AccountType.OverheadExpense or AccountType.OtherExpense;
 
     // ---- Period rates -----------------------------------------------------------------------------
-
-    private static async Task ProcessPeriodRateAsync(AccountingDbContext db, PeriodRate periodRate, CancellationToken ct)
-    {
-        var rate = periodRate.ExchangeRate ?? await db.Unscoped<ExchangeRate>().FirstAsync(r => r.Id == periodRate.ExchangeRateId, ct);
-        var period = periodRate.Period ?? await db.Unscoped<Period>().FirstAsync(p => p.Id == periodRate.PeriodId, ct);
-
-        var duplicate = await db.Unscoped<PeriodRate>().AnyAsync(c =>
-            c.PeriodId == period.Id && c.Id != periodRate.Id && c.ExchangeRate!.CurrencyId == rate.CurrencyId, ct);
-        if (duplicate)
-        {
-            var currency = await db.Unscoped<Currency>().FirstAsync(c => c.Id == rate.CurrencyId, ct);
-            throw new DuplicatePeriodRate(currency.CurrencyCode, period.CalendarYear);
-        }
-    }
 
     // ---- Settlements ---------------------------------------------------------------------------------
 
