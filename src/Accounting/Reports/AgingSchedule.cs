@@ -8,6 +8,9 @@ namespace Accounting.Reports;
 /// <summary>An account of an aging schedule, with its uncleared amounts in each bracket.</summary>
 public sealed record AgingAccount(Account Account, Dictionary<string, decimal> Balances);
 
+/// <summary>The result of an aging schedule: the uncleared amount in each bracket and the accounts with an amount.</summary>
+public sealed record AgingScheduleResult(IReadOnlyDictionary<string, decimal> Balances, IReadOnlyList<AgingAccount> Accounts);
+
 /// <summary>The aging of the receivable or payable accounts of an entity as at an end date.</summary>
 public sealed class AgingSchedule
 {
@@ -47,8 +50,8 @@ public sealed class AgingSchedule
     /// <summary>The accounts with an uncleared amount in any bracket, in account order.</summary>
     public List<AgingAccount> Accounts { get; } = [];
 
-    /// <summary>Loads the aging.</summary>
-    public async Task GetSectionsAsync(CancellationToken ct = default)
+    /// <summary>Loads the aging and returns it.</summary>
+    public async Task<AgingScheduleResult> GetSectionsAsync(CancellationToken ct = default)
     {
         Balances.Clear();
         Accounts.Clear();
@@ -80,6 +83,8 @@ public sealed class AgingSchedule
                 Accounts.Add(new AgingAccount(account, accountBalances));
             }
         }
+
+        return new AgingScheduleResult(new Dictionary<string, decimal>(Balances), Accounts.ToList());
     }
 
     private AgingBracket BracketFor(int age)
