@@ -12,16 +12,15 @@ public sealed record PartyStatementRow(DateTime PostingDate, string EntryNumber,
 /// <summary>A party's statement over a period, with its opening and closing balances.</summary>
 public sealed record PartyStatement(Party Party, decimal OpeningBalance, decimal ClosingBalance, IReadOnlyList<PartyStatementRow> Rows);
 
-/// <summary>The balance of a party at a date.</summary>
-public sealed record PartyBalance(Party Party, decimal Balance);
+/// <summary>The net balance of a party on one account: debits minus credits.</summary>
+public sealed record PartyAccountBalance(Party Party, Account Account, decimal Balance);
 
-/// <summary>Statements and balances of parties, from the postings on receivable and payable accounts.</summary>
+/// <summary>Statements and balances of parties, from the postings that are tagged with a party.</summary>
 public static class PartyReport
 {
-    private static readonly AccountType[] ControlTypes = [AccountType.Receivable, AccountType.Payable];
-
-    /// <summary>The postings of the party in the period, with the balance before the period and at its end. Balance is debits minus credits.</summary>
-    public static async Task<PartyStatement> StatementAsync(LedgerDbContext db, Party party, DateTime start, DateTime end, CancellationToken ct)
+    /// <summary>The postings of the party, or of one of its accounts, in the period, with the balance before the period and at its end.</summary>
+    public static async Task<PartyStatement> StatementAsync(LedgerDbContext db, Party party, DateTime start, DateTime end, CancellationToken ct,
+        Account? account = null)
     {
         var entity = await db.RequireEntityAsync(party.EntityId, ct);
         db.RequireUserEntity(entity);
@@ -29,7 +28,7 @@ public static class PartyReport
         var last = PeriodMath.EndOfDay(end);
 
         var postings = (await PartyPostingsAsync(db, party.EntityId, last, ct))
-            .Where(p => p.PartyId == party.Id)
+            .Where(p => p.PartyId == party.Id && (account is null || p.Account.Id == account.Id))
             .OrderBy(p => p.PostingDate)
             .ThenBy(p => p.Id)
             .ToList();
@@ -40,7 +39,7 @@ public static class PartyReport
         foreach (var posting in postings.Where(p => p.PostingDate >= first))
         {
             balance += Signed(posting);
-            rows.Add(new PartyStatementRow(posting.PostingDate, posting.EntryNumber, posting.AccountName,
+            rows.Add(new PartyStatementRow(posting.PostingDate, posting.EntryNumber, posting.Account.Name,
                 posting.Side == Side.Debit ? posting.Amount : 0m,
                 posting.Side == Side.Credit ? posting.Amount : 0m,
                 balance));
@@ -49,25 +48,35 @@ public static class PartyReport
         return new PartyStatement(party, opening, balance, rows);
     }
 
-    /// <summary>Each non-deleted party of the entity whose balance at the end date is not zero, ordered by code.</summary>
-    public static async Task<IReadOnlyList<PartyBalance>> BalancesAsync(LedgerDbContext db, Entity entity, DateTime endDate, CancellationToken ct)
+    /// <summary>The non-zero balance of each non-deleted party of the entity on each account it touches, at the end date, ordered by party code and account name.</summary>
+    public static async Task<IReadOnlyList<PartyAccountBalance>> BalancesAsync(LedgerDbContext db, Entity entity, DateTime endDate, CancellationToken ct)
     {
         db.RequireUserEntity(entity);
         var last = PeriodMath.EndOfDay(endDate);
 
         var parties = await db.Unscoped<Party>()
-            .Where(p => p.EntityId == entity.Id)
-            .OrderBy(p => p.Code)
-            .ToListAsync(ct);
+            .Where(p => p.EntityId == entity.Id && p.DeletedAt == null)
+            .ToDictionaryAsync(p => p.Id, ct);
         var postings = await PartyPostingsAsync(db, entity.Id, last, ct);
-        var totals = postings
-            .Where(p => p.PartyId is not null)
-            .GroupBy(p => p.PartyId!.Value)
-            .ToDictionary(g => g.Key, g => g.Sum(Signed));
 
-        return parties
-            .Select(p => new PartyBalance(p, totals.GetValueOrDefault(p.Id)))
-            .Where(b => b.Balance != 0m)
+        var balances = new List<PartyAccountBalance>();
+        foreach (var group in postings.Where(p => p.PartyId is not null).GroupBy(p => (PartyId: p.PartyId!.Value, AccountId: p.Account.Id)))
+        {
+            if (!parties.TryGetValue(group.Key.PartyId, out var party))
+            {
+                continue;
+            }
+
+            var balance = group.Sum(Signed);
+            if (balance != 0m)
+            {
+                balances.Add(new PartyAccountBalance(party, group.First().Account, balance));
+            }
+        }
+
+        return balances
+            .OrderBy(b => b.Party.Code, StringComparer.Ordinal)
+            .ThenBy(b => b.Account.Name, StringComparer.Ordinal)
             .ToList();
     }
 
@@ -79,11 +88,11 @@ public static class PartyReport
                           join a in db.Accounts.IgnoreQueryFilters() on p.PostAccountId equals a.Id
                           join e in db.Entries.IgnoreQueryFilters() on p.EntryId equals e.Id
                           where p.EntityId == entityId && p.PartyId != null && p.PostingDate <= last
-                          select new PartyPosting(p.Id, p.PartyId, p.PostingDate, e.Number, a.Name, a.AccountType, p.Side, p.Amount))
+                          select new PartyPosting(p.Id, p.PartyId, a, p.PostingDate, e.Number, p.Side, p.Amount))
             .ToListAsync(ct);
-        return rows.Where(r => ControlTypes.Contains(r.AccountType)).ToList();
+        return rows;
     }
 
-    private sealed record PartyPosting(long Id, long? PartyId, DateTime PostingDate, string EntryNumber, string AccountName,
-        AccountType AccountType, Side Side, decimal Amount);
+    private sealed record PartyPosting(long Id, long? PartyId, Account Account, DateTime PostingDate, string EntryNumber, Side Side,
+        decimal Amount);
 }

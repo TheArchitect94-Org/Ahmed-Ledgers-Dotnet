@@ -226,9 +226,9 @@ public sealed class PartyInUse(string partyLabel, string? message = null) : Ledg
 public sealed class InvalidParty(string reason, string? message = null) : LedgerException(
     "Party " + reason, message);
 
-/// <summary>A settlement must use the same party as the entry it settles and the entry it clears.</summary>
+/// <summary>A settlement must use exactly the same party, or no party, as the entry it settles and the entry it clears.</summary>
 public sealed class InvalidSettlementParty(string? message = null) : LedgerException(
-    "A Settlement must use the same Party as the Entry it settles and the Entry it clears", message);
+    "A Settlement must use exactly the same Party, or no Party, as the Entry it settles and the Entry it clears", message);
 
 /// <summary>A source document cannot be used: it is in another entity, deleted, or has a field that is not valid.</summary>
 public sealed class InvalidSourceDocument(string reason, string? message = null) : LedgerException(

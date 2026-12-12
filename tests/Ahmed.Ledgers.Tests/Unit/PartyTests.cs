@@ -170,6 +170,71 @@ public class PartyTests
         Assert.Equal("Party " + Labels.Party(party) + " cannot be deleted because postings use it", error.Message);
     }
 
+    private static Settlement SettlementOf(Harness h, Entry receipt, Entry invoice, decimal amount) => new()
+    {
+        EntityId = h.Entity.Id,
+        SettlementDate = DateTime.Now,
+        EntryId = receipt.Id,
+        TargetId = invoice.Id,
+        TargetType = SettlementTarget.Entry,
+        Amount = amount,
+    };
+
+    [Fact]
+    public async Task SettlementWithTheSamePartyIsAllowed()
+    {
+        await using var h = await Harness.CreateAsync();
+        var receivable = await h.AccountAsync(AccountType.Receivable, "Debtors");
+        var revenue = await h.AccountAsync(AccountType.OperatingRevenue, "Sales");
+        var bank = await h.AccountAsync(AccountType.Bank, "Cash");
+        var acme = await PartyAsync(h, "P1", "Acme");
+        var invoice = Invoice(receivable, revenue, 100, acme, DateTime.Now);
+        await h.Db.PostAsync(invoice);
+        var receipt = Receipt(receivable, bank, 40, acme, DateTime.Now);
+        await h.Db.PostAsync(receipt);
+
+        h.Db.Settlements.Add(SettlementOf(h, receipt, invoice, 40));
+        await h.Db.SaveChangesAsync();
+
+        Assert.Single(await h.Db.Settlements.AsNoTracking().ToListAsync());
+    }
+
+    [Fact]
+    public async Task SettlementOfAPartylessInvoiceByAPartyTaggedReceiptIsRefused()
+    {
+        await using var h = await Harness.CreateAsync();
+        var receivable = await h.AccountAsync(AccountType.Receivable, "Debtors");
+        var revenue = await h.AccountAsync(AccountType.OperatingRevenue, "Sales");
+        var bank = await h.AccountAsync(AccountType.Bank, "Cash");
+        var acme = await PartyAsync(h, "P1", "Acme");
+        var invoice = Invoice(receivable, revenue, 100, null, DateTime.Now);
+        await h.Db.PostAsync(invoice);
+        var receipt = Receipt(receivable, bank, 40, acme, DateTime.Now);
+        await h.Db.PostAsync(receipt);
+
+        h.Db.Settlements.Add(SettlementOf(h, receipt, invoice, 40));
+
+        await Assert.ThrowsAsync<InvalidSettlementParty>(() => h.Db.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task SettlementOfPartylessEntriesIsAllowed()
+    {
+        await using var h = await Harness.CreateAsync();
+        var receivable = await h.AccountAsync(AccountType.Receivable, "Debtors");
+        var revenue = await h.AccountAsync(AccountType.OperatingRevenue, "Sales");
+        var bank = await h.AccountAsync(AccountType.Bank, "Cash");
+        var invoice = Invoice(receivable, revenue, 100, null, DateTime.Now);
+        await h.Db.PostAsync(invoice);
+        var receipt = Receipt(receivable, bank, 40, null, DateTime.Now);
+        await h.Db.PostAsync(receipt);
+
+        h.Db.Settlements.Add(SettlementOf(h, receipt, invoice, 40));
+        await h.Db.SaveChangesAsync();
+
+        Assert.Single(await h.Db.Settlements.AsNoTracking().ToListAsync());
+    }
+
     [Fact]
     public async Task SettlementAcrossTwoPartiesIsRefused()
     {
@@ -184,15 +249,7 @@ public class PartyTests
         var receipt = Receipt(receivable, bank, 40, second, DateTime.Now);
         await h.Db.PostAsync(receipt);
 
-        h.Db.Settlements.Add(new Settlement
-        {
-            EntityId = h.Entity.Id,
-            SettlementDate = DateTime.Now,
-            EntryId = receipt.Id,
-            TargetId = invoice.Id,
-            TargetType = SettlementTarget.Entry,
-            Amount = 40,
-        });
+        h.Db.Settlements.Add(SettlementOf(h, receipt, invoice, 40));
 
         await Assert.ThrowsAsync<InvalidSettlementParty>(() => h.Db.SaveChangesAsync());
     }
@@ -219,7 +276,7 @@ public class PartyTests
         await h.Db.PostAsync(Invoice(receivable, revenue, 30, beta, april));
         await h.Db.PostAsync(Receipt(receivable, bank, 40, acme, may));
 
-        var statement = await PartyReport.StatementAsync(h.Db, acme, april, may, CancellationToken.None);
+        var statement = await PartyReport.StatementAsync(h.Db, acme, april, may, CancellationToken.None, receivable);
 
         Assert.Equal(100m, statement.OpeningBalance);
         Assert.Equal(110m, statement.ClosingBalance);
@@ -236,11 +293,36 @@ public class PartyTests
 
         var balances = await PartyReport.BalancesAsync(h.Db, h.Entity, may, CancellationToken.None);
 
-        Assert.Equal(2, balances.Count);
-        Assert.Equal(acme.Id, balances[0].Party.Id);
-        Assert.Equal(110m, balances[0].Balance);
-        Assert.Equal(beta.Id, balances[1].Party.Id);
-        Assert.Equal(30m, balances[1].Balance);
+        Assert.Equal(5, balances.Count);
+        Assert.Equal((acme.Id, bank.Id, 40m), (balances[0].Party.Id, balances[0].Account.Id, balances[0].Balance));
+        Assert.Equal((acme.Id, receivable.Id, 110m), (balances[1].Party.Id, balances[1].Account.Id, balances[1].Balance));
+        Assert.Equal((acme.Id, revenue.Id, -150m), (balances[2].Party.Id, balances[2].Account.Id, balances[2].Balance));
+        Assert.Equal((beta.Id, receivable.Id, 30m), (balances[3].Party.Id, balances[3].Account.Id, balances[3].Balance));
+        Assert.Equal((beta.Id, revenue.Id, -30m), (balances[4].Party.Id, balances[4].Account.Id, balances[4].Balance));
         Assert.DoesNotContain(balances, b => b.Party.Id == unused.Id);
+    }
+
+    [Fact]
+    public async Task StatementWithoutAnAccountCoversEveryPostingAndTotalsToZero()
+    {
+        await using var h = await Harness.CreateAsync();
+        var receivable = await h.AccountAsync(AccountType.Receivable, "Debtors");
+        var revenue = await h.AccountAsync(AccountType.OperatingRevenue, "Sales");
+        var bank = await h.AccountAsync(AccountType.Bank, "Cash");
+        var year = DateTime.Now.Year;
+        var acme = await PartyAsync(h, "P1", "Acme");
+        await h.Db.PostAsync(Invoice(receivable, revenue, 100, acme, new DateTime(year, 3, 10)));
+        await h.Db.PostAsync(Receipt(receivable, bank, 40, acme, new DateTime(year, 5, 10)));
+
+        var statement = await PartyReport.StatementAsync(h.Db, acme, new DateTime(year, 4, 1), new DateTime(year, 5, 31),
+            CancellationToken.None);
+
+        Assert.Equal(0m, statement.OpeningBalance);
+        Assert.Equal(0m, statement.ClosingBalance);
+        Assert.Equal(2, statement.Rows.Count);
+        Assert.Equal(new[] { "Cash", "Debtors" }, statement.Rows.Select(r => r.AccountName).OrderBy(n => n, StringComparer.Ordinal));
+        Assert.Equal(40m, statement.Rows.Sum(r => r.Debit));
+        Assert.Equal(40m, statement.Rows.Sum(r => r.Credit));
+        Assert.Equal(0m, statement.Rows[^1].RunningBalance);
     }
 }

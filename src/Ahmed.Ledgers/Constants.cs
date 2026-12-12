@@ -102,6 +102,7 @@ public enum PartyKind
 {
     Person = 1,
     Organisation,
+    Other,
 }
 
 /// <summary>Kinds of record that can be cleared by a settlement.</summary>
