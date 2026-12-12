@@ -90,7 +90,7 @@ public class RemainingFixesTests
     }
 
     [Fact]
-    public async Task ClearancesOfSubclass()
+    public async Task ClearancesOfAnInvoiceLoadedByItsKind()
     {
         await using var h = await Harness.CreateAsync();
         var client = await AccountAsync(h, AccountType.Receivable);
@@ -98,7 +98,7 @@ public class RemainingFixesTests
         var receipt = await ReceiptAsync(h, client, DateTime.Now, 100m);
         await ClearAsync(h, receipt, invoice.Id, SettlementTarget.Entry, 40m);
 
-        // The subclass and the base type see the same clearances
+        // The loaded entry reports the same clearances as the saved one
         var loaded = await h.Db.Entries.SingleAsync(t => t.Id == invoice.Id);
         Assert.Equal(EntryKind.Invoice, loaded.EntryKind);
         Assert.Equal(40m, await h.Db.GetClearedAmountAsync(SettlementTarget.Entry, loaded.Id));

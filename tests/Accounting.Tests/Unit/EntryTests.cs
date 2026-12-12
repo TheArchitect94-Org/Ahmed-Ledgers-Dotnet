@@ -207,7 +207,7 @@ public class EntryTests
         await using var h = await Harness.CreateAsync();
         var entryType = h.Db.Model.FindEntityType(typeof(Entry))!;
 
-        // The kind is stored as its code in one column, with no discriminator and no derived mapped types
+        // The kind is stored as its code in one column of the entries table
         var column = entryType.FindProperty(nameof(Entry.EntryKind))!;
         Assert.Equal("entry_kind", column.GetColumnName());
         Assert.Equal(5, column.GetMaxLength());
@@ -657,8 +657,8 @@ public class EntryTests
     [Fact]
     public Task InvalidEntryKind()
     {
-        // The type of an entry is the class it is saved as, so there is no attribute to edit. The rule is checked as
-        // the model has it: the type is read only.
+        // The kind is set by the constructor and has no setter, so there is no attribute to edit. The rule is checked
+        // as the model has it: the kind is read only.
         var property = typeof(Entry).GetProperty(nameof(Entry.EntryKind));
         Assert.NotNull(property);
         Assert.Null(property.SetMethod);

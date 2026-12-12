@@ -30,7 +30,7 @@ The host registers its own context.
 ## Posting and balances
 
 ```csharp
-var sale = new CashSale { AccountId = bank.Id, EntryDate = DateTime.Today, Narration = "Sale" };
+var sale = new Entry(EntryKind.CashSale) { AccountId = bank.Id, EntryDate = DateTime.Today, Narration = "Sale" };
 sale.AddLine(new EntryLine { AccountId = revenue.Id, Amount = 200m, Quantity = 1m });
 await db.PostAsync(sale);
 
@@ -197,7 +197,8 @@ other value exits with code 2. `--table-prefix` names the prefix of the library'
   database defaults or enum constraints, and the shipped migration is fixed at forex scale 4 with the `accounting_` prefix.
   Create your own migration for other settings.
 - **Hashing.** `HashSeed` has no default, because a library should not ship a known seed. `HashingAlgorithm` accepts MD5, SHA1, SHA256, SHA384, SHA512 and the SHA3 family where the platform has it.
-- **Entry side.** `Credited` is fixed by the entry kind and ignored if set. Only `JournalEntry` lets you choose it.
+- **Entry kinds.** An entry is one `Entry` type that takes its kind in the constructor, for example `new Entry(EntryKind.Invoice)`. These are removed: the classes `CashSale`, `SalesInvoice`, `CreditNote`, `SalesReceipt`, `CashPurchase`, `PurchaseBill`, `DebitNote`, `PurchasePayment`, `BankTransfer` and `JournalEntry`; the base classes `SalesEntry` and `PurchaseEntry`; the `Entry` hooks `ValidateMainAccount`, `ValidateLineAccount`, `ValidateLine` and `ValidateBeforeSave`; `Entry.FixCredited`; and `Labels.EntryClass`. `Revaluation.PrepareBalancesTranslationAsync` returns `List<Entry>`. The migration rewrites tombstones that name a removed class to `Accounting.Models.Entry`.
+- **Entry side.** `Credited` is fixed by the entry kind and ignored if set. Only `EntryKind.Journal` entries let you choose it, and only they can be `Compound` (other kinds throw `CompoundNotAllowed`).
 - **Tombstones** are recorded only when a user is signed in, so there is no row for system actions.
 - **Posting is atomic.** `PostAsync` saves and posts inside one database transaction, and an unbalanced entry rolls back.
 - **Settlement clean-up.** `ProcessSettledAsync` clears the staged settlements afterwards, and `AddSettledAsync` matches
