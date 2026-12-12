@@ -16,6 +16,7 @@ public static class AccountingPipeline
     private static readonly ISaveRule[] SaveRules =
     [
         new StampRule(),
+        new SoftDeleteRule(),
     ];
 
     internal static async Task PrepareAsync(AccountingDbContext db, CancellationToken ct)
@@ -112,12 +113,6 @@ public static class AccountingPipeline
 
         if (state == EntityState.Deleted)
         {
-            if (!await HandleDeleteAsync(db, tracked, now, ct))
-            {
-                return; // A hard delete (not a soft deletable record).
-            }
-
-            // The soft delete is saved as an update. Its checks are done; do not re-validate.
             return;
         }
 
@@ -163,107 +158,6 @@ public static class AccountingPipeline
     }
 
     // ---- Soft deletes and recycling -------------------------------------------------------------
-
-    private static async Task<bool> HandleDeleteAsync(AccountingDbContext db, EntityEntry tracked, DateTime now, CancellationToken ct)
-    {
-        if (tracked.Entity is not SoftDeletableModel softDeletable)
-        {
-            return false;
-        }
-
-        switch (tracked.Entity)
-        {
-            case Entry entry:
-                await CheckEntryDeleteAsync(db, entry, now, ct);
-                break;
-            case CostCentre costCentre:
-                if (await HasChildCostCentresAsync(db, costCentre.Id, ct))
-                {
-                    throw new HangingChildCostCentres();
-                }
-
-                if (await db.Unscoped<Posting>().IgnoreQueryFilters().AnyAsync(p => p.CostCentreId == costCentre.Id, ct))
-                {
-                    throw new CostCentreInUse(Labels.CostCentre(costCentre));
-                }
-
-                break;
-            case EntryDocument link:
-                if (await db.IsPostedAsync(link.EntryId, ct))
-                {
-                    throw new PostedEntry("remove documents from");
-                }
-
-                break;
-            case SourceDocument document:
-                if (await IsLinkedAsync(db, document, ct))
-                {
-                    throw new DocumentInUse(Labels.SourceDocument(document));
-                }
-
-                break;
-            case Account account:
-                if (await HasChildrenAsync(db, account.Id, ct))
-                {
-                    throw new HangingChildAccounts();
-                }
-
-                var closing = await AccountBalances.ClosingBalanceAsync(db, account, null, null, ct);
-                var entityCurrency = (await db.RequireEntityAsync(account.EntityId, ct)).CurrencyId ?? 0;
-                if (closing.GetValueOrDefault(entityCurrency) != 0)
-                {
-                    throw new HangingEntries();
-                }
-
-                break;
-        }
-
-        softDeletable.DeletedAt = now;
-        softDeletable.UpdatedAt = now;
-        tracked.State = EntityState.Modified;
-
-        // An entity has no entity of its own, so its recycle record is kept by the entity of the user who deleted it
-        var recycledBy = tracked.Entity switch
-        {
-            Entity self => db.CurrentEntityId ?? self.Id,
-            SegregatedModel segregated => segregated.EntityId,
-            _ => (long?)null,
-        };
-        // Recycling only functions when a user is signed in
-        if (softDeletable.DestroyedAt is null && db.CurrentUserId is not null && recycledBy is { } recyclerEntityId && IsRecyclable(tracked.Entity))
-        {
-            db.Tombstones.Add(new Tombstone
-            {
-                EntityId = recyclerEntityId,
-                UserId = db.CurrentUserId,
-                SubjectId = softDeletable.Id,
-                SubjectType = tracked.Entity.GetType().FullName ?? tracked.Entity.GetType().Name,
-                CreatedAt = now,
-                UpdatedAt = now,
-            });
-        }
-
-        return true;
-    }
-
-    private static async Task CheckEntryDeleteAsync(AccountingDbContext db, Entry entry, DateTime now, CancellationToken ct)
-    {
-        if (await db.Settlements.AnyAsync(a => a.EntryId == entry.Id, ct))
-        {
-            throw new HangingClearances();
-        }
-
-        if (await db.IsPostedAsync(entry.Id, ct))
-        {
-            throw new PostedEntry("delete");
-        }
-
-        await db.Unscoped<Settlement>()
-            .Where(a => a.TargetId == entry.Id && a.TargetType == SettlementTarget.Entry && a.DeletedAt == null)
-            .ExecuteUpdateAsync(s => s.SetProperty(a => a.DeletedAt, now), ct);
-    }
-
-    private static bool IsRecyclable(object entity) => entity is not (Posting or Settlement or AppliedTax or Tombstone);
 
     // ---- Source documents ---------------------------------------------------------------------------
 
@@ -385,7 +279,7 @@ public static class AccountingPipeline
         }
     }
 
-    private static async Task<bool> IsLinkedAsync(AccountingDbContext db, SourceDocument document, CancellationToken ct)
+    internal static async Task<bool> IsLinkedAsync(AccountingDbContext db, SourceDocument document, CancellationToken ct)
     {
         var entries = db.ChangeTracker.Entries<EntryDocument>().Where(e => e.State != EntityState.Detached).ToList();
         if (entries.Any(e => e.State != EntityState.Deleted && e.Entity.DeletedAt is null
@@ -670,7 +564,7 @@ public static class AccountingPipeline
         }
     }
 
-    private static async Task<bool> HasChildCostCentresAsync(AccountingDbContext db, long costCentreId, CancellationToken ct)
+    internal static async Task<bool> HasChildCostCentresAsync(AccountingDbContext db, long costCentreId, CancellationToken ct)
     {
         var tracked = db.ChangeTracker.Entries<CostCentre>().Where(e => e.State != EntityState.Detached).ToList();
         if (tracked.Any(e => e.Entity.ParentCostCentreId == costCentreId && e.Entity.DeletedAt == null && e.State != EntityState.Deleted))
