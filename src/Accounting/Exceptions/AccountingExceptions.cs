@@ -226,3 +226,7 @@ public sealed class DocumentInUse(string documentLabel, string? message = null) 
 /// <summary>A source document's kind is not one of the defined kinds.</summary>
 public sealed class MissingDocumentKind(string? message = null) : AccountingException(
     "Document kind is Required", message);
+
+/// <summary>No definition exists for the entry kind.</summary>
+public sealed class UnknownEntryKind(EntryKind kind, string? message = null) : AccountingException(
+    "No definition exists for entry kind " + kind, message);

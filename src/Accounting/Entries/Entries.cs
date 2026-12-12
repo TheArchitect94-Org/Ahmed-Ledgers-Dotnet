@@ -34,43 +34,68 @@ internal static class Rules
             throw new TaxCharge(TypeLabel(options, type));
         }
     }
+
+    internal static bool CreditedOf(EntryKind type) => EntryKindRegistry.For(type).MainSide == Side.Credit;
+
+    internal static void CheckMain(AccountingOptions options, EntryKind type, Account? account)
+    {
+        var types = EntryKindRegistry.For(type).MainAccountTypes;
+        if (types.Length > 0)
+        {
+            RequireMain(options, type, account, types.Single());
+        }
+    }
+
+    internal static void CheckLine(AccountingOptions options, EntryKind type, Account account)
+    {
+        var types = EntryKindRegistry.For(type).LineAccountTypes;
+        if (types.Length > 0)
+        {
+            RequireLine(options, type, account, types);
+        }
+    }
+
+    internal static void CheckTax(AccountingOptions options, EntryKind type, EntryLine entryLine)
+    {
+        if (!EntryKindRegistry.For(type).AllowsTax)
+        {
+            RequireNoTax(options, type, entryLine);
+        }
+    }
 }
 
 /// <summary>A sales document: the main account is a receivable and the lines are operating revenue.</summary>
 public abstract class SalesEntry : Entry
 {
     protected internal override void ValidateMainAccount(Account account, AccountingOptions options) =>
-        Rules.RequireMain(options, EntryKind, account, AccountType.Receivable);
+        Rules.CheckMain(options, EntryKind, account);
 
     protected internal override void ValidateLineAccount(Account account, AccountingOptions options) =>
-        Rules.RequireLine(options, EntryKind, account, AccountType.OperatingRevenue);
+        Rules.CheckLine(options, EntryKind, account);
 }
 
 /// <summary>A purchase document: the main account is a payable and the lines are purchasable accounts.</summary>
 public abstract class PurchaseEntry : Entry
 {
     protected internal override void ValidateMainAccount(Account account, AccountingOptions options) =>
-        Rules.RequireMain(options, EntryKind, account, AccountType.Payable);
+        Rules.CheckMain(options, EntryKind, account);
 
     protected internal override void ValidateLineAccount(Account account, AccountingOptions options) =>
-        Rules.RequireLine(options, EntryKind, account, Account.Purchasables.ToArray());
+        Rules.CheckLine(options, EntryKind, account);
 }
 
 /// <summary>Cash Sale (CS): a sale paid straight into a bank account.</summary>
 public class CashSale : SalesEntry
 {
-    public CashSale() => FixCredited(false);
+    public CashSale() => FixCredited(Rules.CreditedOf(EntryKind.CashSale));
 
     public override EntryKind EntryKind => EntryKind.CashSale;
-
-    protected internal override void ValidateMainAccount(Account account, AccountingOptions options) =>
-        Rules.RequireMain(options, EntryKind.CashSale, account, AccountType.Bank);
 }
 
 /// <summary>Client Invoice (IN): a sale on credit to a client.</summary>
 public class SalesInvoice : SalesEntry
 {
-    public SalesInvoice() => FixCredited(false);
+    public SalesInvoice() => FixCredited(Rules.CreditedOf(EntryKind.Invoice));
 
     public override EntryKind EntryKind => EntryKind.Invoice;
 }
@@ -78,7 +103,7 @@ public class SalesInvoice : SalesEntry
 /// <summary>Credit Note (CN): reduces a client's receivable.</summary>
 public class CreditNote : SalesEntry
 {
-    public CreditNote() => FixCredited(true);
+    public CreditNote() => FixCredited(Rules.CreditedOf(EntryKind.CreditNote));
 
     public override EntryKind EntryKind => EntryKind.CreditNote;
 }
@@ -86,35 +111,32 @@ public class CreditNote : SalesEntry
 /// <summary>Client Receipt (RC): cash received from a client.</summary>
 public class SalesReceipt : Entry
 {
-    public SalesReceipt() => FixCredited(true);
+    public SalesReceipt() => FixCredited(Rules.CreditedOf(EntryKind.Receipt));
 
     public override EntryKind EntryKind => EntryKind.Receipt;
 
     protected internal override void ValidateMainAccount(Account account, AccountingOptions options) =>
-        Rules.RequireMain(options, EntryKind.Receipt, account, AccountType.Receivable);
+        Rules.CheckMain(options, EntryKind, account);
 
     protected internal override void ValidateLineAccount(Account account, AccountingOptions options) =>
-        Rules.RequireLine(options, EntryKind.Receipt, account, AccountType.Bank);
+        Rules.CheckLine(options, EntryKind, account);
 
     protected internal override void ValidateLine(EntryLine entryLine, AccountingOptions options) =>
-        Rules.RequireNoTax(options, EntryKind.Receipt, entryLine);
+        Rules.CheckTax(options, EntryKind, entryLine);
 }
 
 /// <summary>Cash Purchase (CP): a purchase paid straight from a bank account.</summary>
 public class CashPurchase : PurchaseEntry
 {
-    public CashPurchase() => FixCredited(true);
+    public CashPurchase() => FixCredited(Rules.CreditedOf(EntryKind.CashPurchase));
 
     public override EntryKind EntryKind => EntryKind.CashPurchase;
-
-    protected internal override void ValidateMainAccount(Account account, AccountingOptions options) =>
-        Rules.RequireMain(options, EntryKind.CashPurchase, account, AccountType.Bank);
 }
 
 /// <summary>Supplier Bill (BL): a purchase on credit from a supplier.</summary>
 public class PurchaseBill : PurchaseEntry
 {
-    public PurchaseBill() => FixCredited(true);
+    public PurchaseBill() => FixCredited(Rules.CreditedOf(EntryKind.Bill));
 
     public override EntryKind EntryKind => EntryKind.Bill;
 }
@@ -122,7 +144,7 @@ public class PurchaseBill : PurchaseEntry
 /// <summary>Debit Note (DN): reduces a supplier's payable.</summary>
 public class DebitNote : PurchaseEntry
 {
-    public DebitNote() => FixCredited(false);
+    public DebitNote() => FixCredited(Rules.CreditedOf(EntryKind.DebitNote));
 
     public override EntryKind EntryKind => EntryKind.DebitNote;
 }
@@ -130,35 +152,35 @@ public class DebitNote : PurchaseEntry
 /// <summary>Supplier Payment (PY): cash paid to a supplier.</summary>
 public class PurchasePayment : Entry
 {
-    public PurchasePayment() => FixCredited(false);
+    public PurchasePayment() => FixCredited(Rules.CreditedOf(EntryKind.Payment));
 
     public override EntryKind EntryKind => EntryKind.Payment;
 
     protected internal override void ValidateMainAccount(Account account, AccountingOptions options) =>
-        Rules.RequireMain(options, EntryKind.Payment, account, AccountType.Payable);
+        Rules.CheckMain(options, EntryKind, account);
 
     protected internal override void ValidateLineAccount(Account account, AccountingOptions options) =>
-        Rules.RequireLine(options, EntryKind.Payment, account, AccountType.Bank);
+        Rules.CheckLine(options, EntryKind, account);
 
     protected internal override void ValidateLine(EntryLine entryLine, AccountingOptions options) =>
-        Rules.RequireNoTax(options, EntryKind.Payment, entryLine);
+        Rules.CheckTax(options, EntryKind, entryLine);
 }
 
 /// <summary>Contra Entry (CE): a transfer between bank accounts.</summary>
 public class BankTransfer : Entry
 {
-    public BankTransfer() => FixCredited(false);
+    public BankTransfer() => FixCredited(Rules.CreditedOf(EntryKind.Contra));
 
     public override EntryKind EntryKind => EntryKind.Contra;
 
     protected internal override void ValidateMainAccount(Account account, AccountingOptions options) =>
-        Rules.RequireMain(options, EntryKind.Contra, account, AccountType.Bank);
+        Rules.CheckMain(options, EntryKind, account);
 
     protected internal override void ValidateLineAccount(Account account, AccountingOptions options) =>
-        Rules.RequireLine(options, EntryKind.Contra, account, AccountType.Bank);
+        Rules.CheckLine(options, EntryKind, account);
 
     protected internal override void ValidateLine(EntryLine entryLine, AccountingOptions options) =>
-        Rules.RequireNoTax(options, EntryKind.Contra, entryLine);
+        Rules.CheckTax(options, EntryKind, entryLine);
 }
 
 /// <summary>Journal Entry (JN): any combination of accounts.</summary>
