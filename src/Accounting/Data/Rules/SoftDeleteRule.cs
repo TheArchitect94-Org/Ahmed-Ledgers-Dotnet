@@ -50,7 +50,7 @@ internal sealed class SoftDeleteRule : ISaveRule
 
                 break;
             case SourceDocument document:
-                if (await AccountingPipeline.IsLinkedAsync(db, document, ct))
+                if (await DocumentRule.IsLinkedAsync(db, document, ct))
                 {
                     throw new DocumentInUse(Labels.SourceDocument(document));
                 }
