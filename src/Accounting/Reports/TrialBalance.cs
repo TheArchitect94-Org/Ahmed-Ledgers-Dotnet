@@ -8,20 +8,10 @@ using Accounting.Support;
 namespace Accounting.Reports;
 
 /// <summary>The accounts of one account type in a trial balance, and their total balance.</summary>
-public sealed class TrialBalanceGroup
-{
-    public List<Account> Accounts { get; } = [];
-
-    public decimal Balance { get; set; }
-}
+public sealed record TrialBalanceGroup(IReadOnlyList<Account> Accounts, decimal Balance);
 
 /// <summary>A debit and credit total.</summary>
-public sealed class DebitCredit
-{
-    public decimal Debit { get; set; }
-
-    public decimal Credit { get; set; }
-}
+public sealed record DebitCredit(decimal Debit, decimal Credit);
 
 /// <summary>The result of a trial balance for a period.</summary>
 public sealed record TrialBalanceResult(
@@ -40,8 +30,8 @@ public sealed class TrialBalance : FinancialStatement
         StartDate = year is { } label ? PeriodMath.YearStart(label, entity.YearStart) : entity.PeriodStartFor(DateTime.Now);
         EndDate = entity.PeriodEndFor(StartDate);
 
-        Results[Statements.IncomeStatement] = new DebitCredit();
-        Results[Statements.BalanceSheet] = new DebitCredit();
+        Results[Statements.IncomeStatement] = new(0m, 0m);
+        Results[Statements.BalanceSheet] = new(0m, 0m);
         Accounts[Statements.IncomeStatement] = [];
         Accounts[Statements.BalanceSheet] = [];
     }
@@ -69,8 +59,8 @@ public sealed class TrialBalance : FinancialStatement
             group.Clear();
         }
 
-        Results[Statements.IncomeStatement] = new DebitCredit();
-        Results[Statements.BalanceSheet] = new DebitCredit();
+        Results[Statements.IncomeStatement] = new(0m, 0m);
+        Results[Statements.BalanceSheet] = new(0m, 0m);
 
         var reportingCurrency = Entity.CurrencyId ?? throw new MissingReportingCurrency(Entity.Name);
         var incomeTypes = IncomeStatement.AccountTypes(Db.AccountingOptions).ToHashSet();
@@ -109,23 +99,16 @@ public sealed class TrialBalance : FinancialStatement
     private void AddTo(string statement, Account account, decimal balance)
     {
         var totals = Results[statement];
-        if (balance > 0)
-        {
-            totals.Debit += balance;
-        }
-        else
-        {
-            totals.Credit += -balance;
-        }
+        Results[statement] = balance > 0
+            ? totals with { Debit = totals.Debit + balance }
+            : totals with { Credit = totals.Credit + -balance };
 
         var key = Key(account.AccountType);
-        if (!Accounts[statement].TryGetValue(key, out var group))
+        var group = Accounts[statement].TryGetValue(key, out var existing) ? existing : new TrialBalanceGroup([], 0m);
+        Accounts[statement][key] = group with
         {
-            group = new TrialBalanceGroup();
-            Accounts[statement][key] = group;
-        }
-
-        group.Accounts.Add(account);
-        group.Balance += balance;
+            Accounts = [.. group.Accounts, account],
+            Balance = group.Balance + balance,
+        };
     }
 }
