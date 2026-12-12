@@ -102,6 +102,11 @@ internal sealed class LineRule : ISaveRule
             }
 
             Entries.Rules.CheckLine(options, entry.EntryKind, lineAccount);
+            if (entry.PartyId is null && options.PartyRequiredFor.Contains(lineAccount.AccountType))
+            {
+                throw new PartyRequired(Labels.Account(options, lineAccount, true));
+            }
+
             item.Account = lineAccount;
             item.AccountId = lineAccount.Id;
 

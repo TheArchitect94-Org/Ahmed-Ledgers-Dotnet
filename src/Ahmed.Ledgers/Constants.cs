@@ -97,6 +97,13 @@ public enum DocumentKind
     Other,
 }
 
+/// <summary>Kinds of party.</summary>
+public enum PartyKind
+{
+    Person = 1,
+    Organisation,
+}
+
 /// <summary>Kinds of record that can be cleared by a settlement.</summary>
 public static class SettlementTarget
 {

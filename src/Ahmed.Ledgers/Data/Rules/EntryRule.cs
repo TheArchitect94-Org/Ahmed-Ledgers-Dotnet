@@ -51,6 +51,15 @@ internal sealed class EntryRule : ISaveRule
         entry.CostCentre = await CostCentreRule.CheckCostCentreUseAsync(db, account, entry.EntityId, entry.CostCentreId, entry.CostCentre,
             checkCostCentre, ct);
 
+        if (entry.Party is { Id: not 0 } navigatedParty)
+        {
+            entry.PartyId = navigatedParty.Id;
+        }
+
+        var checkParty = tracked.State == EntityState.Added || tracked.Property(nameof(Entry.PartyId)).IsModified;
+        var checkRequiredParty = checkParty || tracked.Property(nameof(Entry.AccountId)).IsModified;
+        entry.Party = await PartyRule.CheckEntryPartyAsync(db, entry, account, checkParty, checkRequiredParty, ct);
+
         // Exchange rate and currency.
         if (entry.ExchangeRateId == 0 && entry.ExchangeRate is null)
         {

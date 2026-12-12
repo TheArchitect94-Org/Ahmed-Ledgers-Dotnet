@@ -83,6 +83,11 @@ internal sealed class SettlementRule : ISaveRule
             throw new InvalidClearanceEntry();
         }
 
+        if (settlement.TargetType == SettlementTarget.Entry && cleared.PartyId != entry.PartyId)
+        {
+            throw new InvalidSettlementParty();
+        }
+
         var entryBalance = await db.GetBalanceAsync(entry, ct);
         if (Round4(entryBalance) < Round4(settlement.Amount))
         {
@@ -137,7 +142,7 @@ internal sealed class SettlementRule : ISaveRule
                 ?? throw new MissingAccount("Settlement cleared balance");
             var rate = await db.Unscoped<ExchangeRate>().FirstAsync(r => r.Id == balance.ExchangeRateId, ct);
             return new Clearable(type, balance.Id, balance.AccountId, balance.CurrencyId, balance.BalanceType == Side.Credit, true,
-                balance.Amount, rate.Rate, balance.EntryKind, false);
+                balance.Amount, rate.Rate, balance.EntryKind, false, null);
         }
 
         var entry = await db.Unscoped<Entry>().FirstOrDefaultAsync(t => t.Id == id, ct)
@@ -145,9 +150,9 @@ internal sealed class SettlementRule : ISaveRule
         var entryRate = await db.Unscoped<ExchangeRate>().FirstAsync(r => r.Id == entry.ExchangeRateId, ct);
         return new Clearable(type, entry.Id, entry.AccountId, entry.CurrencyId, entry.Credited,
             await db.IsPostedAsync(entry.Id, ct), await db.GetAmountAsync(entry, ct), entryRate.Rate,
-            entry.EntryKind, entry.Compound);
+            entry.EntryKind, entry.Compound, entry.PartyId);
     }
 
     private sealed record Clearable(string Type, long Id, long AccountId, long CurrencyId, bool IsCredited, bool IsPosted,
-        decimal Amount, decimal Rate, EntryKind EntryKind, bool Compound);
+        decimal Amount, decimal Rate, EntryKind EntryKind, bool Compound, long? PartyId);
 }

@@ -131,6 +131,33 @@ Three helpers in `EntryDocuments` answer the common questions:
 - `EntriesWithoutDocumentsAsync(db, entity, start, end, ct)` returns the entity's non-deleted entries dated from `start` to the end
   of `end` that have no document. It is the missing evidence list for audit.
 
+## Parties
+
+A party is a person or organisation that entries and postings can be tagged with, such as a customer or a supplier. `Party` has a
+`Code`, a `Name`, a `Kind`, the optional `TaxNumber`, `Email` and `Phone`, and an `IsActive` flag (true by default). The parties
+of an entity form a flat list with no hierarchy.
+
+- **Kind.** A `PartyKind`: `Person` (the default) or `Organisation`.
+- **Code and name.** Both are required (`InvalidParty`). The code is unique among the non-deleted parties of the entity, ignoring
+  case (`DuplicatePartyCode`).
+- **Optional or required.** `Entry.PartyId` is optional. `LedgerOptions.PartyRequiredFor` lists the account types that need a party.
+  An entry needs one when its main account has such a type, and so does an entry with a line on such an account (`PartyRequired`).
+  Lines have no party of their own: a line takes its entry's party.
+- **Usable parties.** A party set on an entry must belong to the entity and be non-deleted (`InvalidParty`). An inactive party is
+  refused when an entry is added or its party is changed. Entries saved earlier keep their party and still verify.
+- **Posting.** Every posting row of an entry takes the entry's party in `Posting.PartyId`, including the forex rows of a settlement.
+- **Settlement.** A settlement must use the same party as the entry it settles and the entry it clears. No party matches no party
+  (`InvalidSettlementParty`). A settlement that clears an opening balance is not checked, because a balance has no party.
+- **Deleting.** A party can be soft deleted unless postings use it, including soft deleted posting rows (`PartyInUse`).
+- **Statement.** `PartyReport.StatementAsync(db, party, start, end, ct)` returns the party's postings from `start` to the end of
+  `end`, with the opening balance (the balance before `start`), the closing balance, and one row per posting with its date, entry
+  number, account name, debit, credit and running balance.
+- **Balances.** `PartyReport.BalancesAsync(db, entity, endDate, ct)` returns each non-deleted party of the entity whose balance at
+  the end of `endDate` is not zero, ordered by code.
+- **Balance rule.** A party's balance counts only its postings on receivable and payable accounts. The revenue or expense rows of a
+  sale also carry the party, and they are left out. The balance is debits minus credits, so a positive balance is owed to the
+  entity and a negative one is owed by it. Opening balances carry no party and are not part of party balances.
+
 ## Ledger hash
 
 Each posting row has a `Hash` that chains it to the row before it. The hash is the lowercase hex digest of the configured
@@ -155,6 +182,9 @@ Rows are hashed in a second save, once their ids exist, so the row id is part of
 including its cost centre, makes `HasIntegrityAsync` return false. `PostingHashPayloadAsync` returns the payload of a stored row.
 
 `HashSeed` is required, and posting or verifying fails without it.
+
+Parties are not part of the ledger hash in this version. The payload has no party field, so a posting's `PartyId` is not covered by
+its hash, and changing a party does not affect `HasIntegrityAsync`.
 
 ## Migrations
 
@@ -226,4 +256,4 @@ other value exits with code 2. `--table-prefix` names the prefix of the library'
 
 ## Status
 
-Test run: 516 total, 516 passed, 0 failed, 0 skipped.
+Test run: 526 total, 526 passed, 0 failed, 0 skipped.

@@ -26,6 +26,10 @@ public class Entry : SegregatedModel
     public long? CostCentreId { get; set; }
     public CostCentre? CostCentre { get; set; }
 
+    /// <summary>The party of the entry, required when the main account's type is in <see cref="LedgerOptions.PartyRequiredFor"/>.</summary>
+    public long? PartyId { get; set; }
+    public Party? Party { get; set; }
+
     public long CurrencyId { get; set; }
     public Currency? Currency { get; set; }
 

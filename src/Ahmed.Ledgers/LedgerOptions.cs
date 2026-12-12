@@ -23,6 +23,9 @@ public sealed class LedgerOptions
     /// <summary>Account types whose entry main accounts and line accounts must name a cost centre.</summary>
     public IReadOnlyCollection<AccountType> CostCentreRequiredFor { get; set; } = [];
 
+    /// <summary>Account types whose entry main accounts and line accounts must name a party.</summary>
+    public IReadOnlyCollection<AccountType> PartyRequiredFor { get; set; } = [];
+
     /// <summary>Default account code base per account type (config: account_codes).</summary>
     public Dictionary<AccountType, int> AccountCodes { get; set; } = new()
     {

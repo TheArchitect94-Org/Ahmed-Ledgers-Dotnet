@@ -58,6 +58,7 @@ public class LedgerDbContext : DbContext
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Account> Accounts => Set<Account>();
     public DbSet<CostCentre> CostCentres => Set<CostCentre>();
+    public DbSet<Party> Parties => Set<Party>();
     public DbSet<Tax> Taxes => Set<Tax>();
     public DbSet<AppliedTax> AppliedTaxes => Set<AppliedTax>();
     public DbSet<EntryLine> Lines => Set<EntryLine>();
@@ -84,6 +85,7 @@ public class LedgerDbContext : DbContext
         FilterEntityAndSoftDeletes<Category>(modelBuilder);
         FilterEntityAndSoftDeletes<Account>(modelBuilder);
         FilterEntityAndSoftDeletes<CostCentre>(modelBuilder);
+        FilterEntityAndSoftDeletes<Party>(modelBuilder);
         FilterEntityAndSoftDeletes<Tax>(modelBuilder);
         FilterEntityAndSoftDeletes<EntryLine>(modelBuilder);
         FilterEntityAndSoftDeletes<Entry>(modelBuilder);

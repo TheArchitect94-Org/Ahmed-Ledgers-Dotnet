@@ -210,6 +210,26 @@ public sealed class InvalidParentCostCentre(string reason, string? message = nul
 public sealed class HangingChildCostCentres(string? message = null) : LedgerException(
     "Cost Centre cannot be deleted because it has child Cost Centres", message);
 
+/// <summary>A party with the same code already exists in the entity.</summary>
+public sealed class DuplicatePartyCode(string code, string? message = null) : LedgerException(
+    "A Party with the code " + code + " already exists", message);
+
+/// <summary>A party is required by the account type of an entry's main account or a line's account.</summary>
+public sealed class PartyRequired(string accountLabel, string? message = null) : LedgerException(
+    "A Party is required for " + accountLabel, message);
+
+/// <summary>A party that is used by postings cannot be soft deleted.</summary>
+public sealed class PartyInUse(string partyLabel, string? message = null) : LedgerException(
+    "Party " + partyLabel + " cannot be deleted because postings use it", message);
+
+/// <summary>A party cannot be used: it is in another entity, deleted, inactive, or has a missing code or name.</summary>
+public sealed class InvalidParty(string reason, string? message = null) : LedgerException(
+    "Party " + reason, message);
+
+/// <summary>A settlement must use the same party as the entry it settles and the entry it clears.</summary>
+public sealed class InvalidSettlementParty(string? message = null) : LedgerException(
+    "A Settlement must use the same Party as the Entry it settles and the Entry it clears", message);
+
 /// <summary>A source document cannot be used: it is in another entity, deleted, or has a field that is not valid.</summary>
 public sealed class InvalidSourceDocument(string reason, string? message = null) : LedgerException(
     "Source Document " + reason, message);

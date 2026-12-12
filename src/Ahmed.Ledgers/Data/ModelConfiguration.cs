@@ -20,6 +20,7 @@ public static class ModelConfiguration
         modelBuilder.Entity<ExchangeRate>().ToTable(prefix + "exchange_rates");
         modelBuilder.Entity<Category>().ToTable(prefix + "categories");
         modelBuilder.Entity<CostCentre>().ToTable(prefix + "cost_centres");
+        modelBuilder.Entity<Party>().ToTable(prefix + "parties");
         modelBuilder.Entity<Account>().ToTable(prefix + "accounts");
         modelBuilder.Entity<Tax>().ToTable(prefix + "taxes");
         modelBuilder.Entity<AppliedTax>().ToTable(prefix + "applied_taxes");
@@ -101,6 +102,10 @@ public static class ModelConfiguration
                 else if (clrType == typeof(DocumentKind))
                 {
                     property.SetValueConverter(new EnumNameConverter<DocumentKind>(ToUpperSnake));
+                }
+                else if (clrType == typeof(PartyKind))
+                {
+                    property.SetValueConverter(new EnumNameConverter<PartyKind>(ToUpperSnake));
                 }
             }
         }

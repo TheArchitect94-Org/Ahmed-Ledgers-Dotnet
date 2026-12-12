@@ -43,6 +43,10 @@ public static class Labels
     public static string CostCentre(CostCentre costCentre) =>
         string.IsNullOrEmpty(costCentre.Name) ? costCentre.Code : costCentre.Code + ": " + costCentre.Name;
 
+    /// <summary>A party's code and name, for example <c>P1: Acme Ltd</c>.</summary>
+    public static string Party(Party party) =>
+        string.IsNullOrEmpty(party.Name) ? party.Code : party.Code + ": " + party.Name;
+
     /// <summary>A balance's description: its account and the year of its period.</summary>
     public static string Balance(LedgerOptions options, Account account, int calendarYear, Side balanceType, bool withType = false)
     {

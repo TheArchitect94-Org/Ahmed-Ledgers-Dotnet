@@ -14,7 +14,7 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212013739_InitialCreate";
+    public override string LastMigrationId => "20261212151614_InitialCreate";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -491,6 +491,10 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("TEXT")
                     .HasColumnName("number");
 
+                b.Property<long?>("PartyId")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("party_id");
+
                 b.Property<string>("Reference")
                     .HasColumnType("TEXT")
                     .HasColumnName("reference");
@@ -508,6 +512,8 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("CurrencyId");
 
                 b.HasIndex("ExchangeRateId");
+
+                b.HasIndex("PartyId");
 
                 b.HasIndex("EntityId", "EntryDate");
 
@@ -697,6 +703,71 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("accounting_exchange_rates");
             });
 
+        modelBuilder.Entity("Ahmed.Ledgers.Models.Party", b =>
+            {
+                b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("id");
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasColumnType("TEXT")
+                    .HasColumnName("code");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("created_at");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("deleted_at");
+
+                b.Property<DateTime?>("DestroyedAt")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("destroyed_at");
+
+                b.Property<string>("Email")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("email");
+
+                b.Property<long>("EntityId")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("entity_id");
+
+                b.Property<bool>("IsActive")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("is_active");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasColumnType("TEXT")
+                    .HasColumnName("kind");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasColumnType("TEXT")
+                    .HasColumnName("name");
+
+                b.Property<string>("Phone")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("phone");
+
+                b.Property<string>("TaxNumber")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("tax_number");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("Id");
+
+                b.HasIndex("EntityId");
+
+                b.ToTable("accounting_parties");
+            });
+
         modelBuilder.Entity("Ahmed.Ledgers.Models.Period", b =>
             {
                 b.Property<long>("Id")
@@ -842,6 +913,10 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("INTEGER")
                     .HasColumnName("line_id");
 
+                b.Property<long?>("PartyId")
+                    .HasColumnType("INTEGER")
+                    .HasColumnName("party_id");
+
                 b.Property<long>("PostAccountId")
                     .HasColumnType("INTEGER")
                     .HasColumnName("post_account_id");
@@ -881,6 +956,8 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("EntryId");
 
                 b.HasIndex("LineId");
+
+                b.HasIndex("PartyId");
 
                 b.HasIndex("TaxId");
 
@@ -1353,6 +1430,11 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.ClientNoAction)
                     .IsRequired();
 
+                b.HasOne("Ahmed.Ledgers.Models.Party", "Party")
+                    .WithMany()
+                    .HasForeignKey("PartyId")
+                    .OnDelete(DeleteBehavior.ClientNoAction);
+
                 b.Navigation("Account");
 
                 b.Navigation("CostCentre");
@@ -1362,6 +1444,8 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Entity");
 
                 b.Navigation("ExchangeRate");
+
+                b.Navigation("Party");
             });
 
         modelBuilder.Entity("Ahmed.Ledgers.Models.EntryDocument", b =>
@@ -1443,6 +1527,17 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Entity");
             });
 
+        modelBuilder.Entity("Ahmed.Ledgers.Models.Party", b =>
+            {
+                b.HasOne("Ahmed.Ledgers.Models.Entity", "Entity")
+                    .WithMany()
+                    .HasForeignKey("EntityId")
+                    .OnDelete(DeleteBehavior.ClientNoAction)
+                    .IsRequired();
+
+                b.Navigation("Entity");
+            });
+
         modelBuilder.Entity("Ahmed.Ledgers.Models.Period", b =>
             {
                 b.HasOne("Ahmed.Ledgers.Models.Entity", "Entity")
@@ -1517,6 +1612,11 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("LineId")
                     .OnDelete(DeleteBehavior.ClientNoAction);
 
+                b.HasOne("Ahmed.Ledgers.Models.Party", "Party")
+                    .WithMany()
+                    .HasForeignKey("PartyId")
+                    .OnDelete(DeleteBehavior.ClientNoAction);
+
                 b.HasOne("Ahmed.Ledgers.Models.Account", "PostAccount")
                     .WithMany()
                     .HasForeignKey("PostAccountId")
@@ -1539,6 +1639,8 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Entry");
 
                 b.Navigation("Line");
+
+                b.Navigation("Party");
 
                 b.Navigation("PostAccount");
 

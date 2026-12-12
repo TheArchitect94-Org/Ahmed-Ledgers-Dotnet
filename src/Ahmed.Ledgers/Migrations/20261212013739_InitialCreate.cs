@@ -220,6 +220,35 @@ public partial class _20261212013739_InitialCreate : Migration
             });
 
         migrationBuilder.CreateTable(
+            name: "accounting_parties",
+            columns: table => new
+            {
+                id = table.Column<long>(type: "INTEGER", nullable: false)
+                    .Annotation("Sqlite:Autoincrement", true),
+                code = table.Column<string>(type: "TEXT", nullable: false),
+                name = table.Column<string>(type: "TEXT", nullable: false),
+                kind = table.Column<string>(type: "TEXT", nullable: false),
+                tax_number = table.Column<string>(type: "TEXT", nullable: true),
+                email = table.Column<string>(type: "TEXT", nullable: true),
+                phone = table.Column<string>(type: "TEXT", nullable: true),
+                is_active = table.Column<bool>(type: "INTEGER", nullable: false),
+                created_at = table.Column<DateTime>(type: "TEXT", nullable: false),
+                updated_at = table.Column<DateTime>(type: "TEXT", nullable: false),
+                deleted_at = table.Column<DateTime>(type: "TEXT", nullable: true),
+                destroyed_at = table.Column<DateTime>(type: "TEXT", nullable: true),
+                entity_id = table.Column<long>(type: "INTEGER", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("PK_accounting_parties", x => x.id);
+                table.ForeignKey(
+                    name: "FK_accounting_parties_accounting_entities_entity_id",
+                    column: x => x.entity_id,
+                    principalTable: "accounting_entities",
+                    principalColumn: "id");
+            });
+
+        migrationBuilder.CreateTable(
             name: "accounting_periods",
             columns: table => new
             {
@@ -336,6 +365,7 @@ public partial class _20261212013739_InitialCreate : Migration
                     .Annotation("Sqlite:Autoincrement", true),
                 account_id = table.Column<long>(type: "INTEGER", nullable: false),
                 cost_centre_id = table.Column<long>(type: "INTEGER", nullable: true),
+                party_id = table.Column<long>(type: "INTEGER", nullable: true),
                 currency_id = table.Column<long>(type: "INTEGER", nullable: false),
                 exchange_rate_id = table.Column<long>(type: "INTEGER", nullable: false),
                 entry_date = table.Column<DateTime>(type: "TEXT", nullable: false),
@@ -379,6 +409,11 @@ public partial class _20261212013739_InitialCreate : Migration
                     name: "FK_accounting_entries_accounting_exchange_rates_exchange_rate_id",
                     column: x => x.exchange_rate_id,
                     principalTable: "accounting_exchange_rates",
+                    principalColumn: "id");
+                table.ForeignKey(
+                    name: "FK_accounting_entries_accounting_parties_party_id",
+                    column: x => x.party_id,
+                    principalTable: "accounting_parties",
                     principalColumn: "id");
             });
 
@@ -587,6 +622,7 @@ public partial class _20261212013739_InitialCreate : Migration
                 line_id = table.Column<long>(type: "INTEGER", nullable: true),
                 tax_id = table.Column<long>(type: "INTEGER", nullable: true),
                 cost_centre_id = table.Column<long>(type: "INTEGER", nullable: true),
+                party_id = table.Column<long>(type: "INTEGER", nullable: true),
                 post_account_id = table.Column<long>(type: "INTEGER", nullable: false),
                 counter_account_id = table.Column<long>(type: "INTEGER", nullable: false),
                 side = table.Column<string>(type: "TEXT", nullable: false),
@@ -636,6 +672,11 @@ public partial class _20261212013739_InitialCreate : Migration
                     name: "FK_accounting_postings_accounting_entry_lines_line_id",
                     column: x => x.line_id,
                     principalTable: "accounting_entry_lines",
+                    principalColumn: "id");
+                table.ForeignKey(
+                    name: "FK_accounting_postings_accounting_parties_party_id",
+                    column: x => x.party_id,
+                    principalTable: "accounting_parties",
                     principalColumn: "id");
                 table.ForeignKey(
                     name: "FK_accounting_postings_accounting_taxes_tax_id",
@@ -755,6 +796,11 @@ public partial class _20261212013739_InitialCreate : Migration
             column: "exchange_rate_id");
 
         migrationBuilder.CreateIndex(
+            name: "IX_accounting_entries_party_id",
+            table: "accounting_entries",
+            column: "party_id");
+
+        migrationBuilder.CreateIndex(
             name: "IX_accounting_entry_documents_entity_id",
             table: "accounting_entry_documents",
             column: "entity_id");
@@ -799,6 +845,11 @@ public partial class _20261212013739_InitialCreate : Migration
         migrationBuilder.CreateIndex(
             name: "IX_accounting_exchange_rates_entity_id",
             table: "accounting_exchange_rates",
+            column: "entity_id");
+
+        migrationBuilder.CreateIndex(
+            name: "IX_accounting_parties_entity_id",
+            table: "accounting_parties",
             column: "entity_id");
 
         migrationBuilder.CreateIndex(
@@ -850,6 +901,11 @@ public partial class _20261212013739_InitialCreate : Migration
             name: "IX_accounting_postings_line_id",
             table: "accounting_postings",
             column: "line_id");
+
+        migrationBuilder.CreateIndex(
+            name: "IX_accounting_postings_party_id",
+            table: "accounting_postings",
+            column: "party_id");
 
         migrationBuilder.CreateIndex(
             name: "IX_accounting_postings_post_account_id_posting_date",
@@ -1061,6 +1117,9 @@ public partial class _20261212013739_InitialCreate : Migration
 
         migrationBuilder.DropTable(
             name: "accounting_exchange_rates");
+
+        migrationBuilder.DropTable(
+            name: "accounting_parties");
 
         migrationBuilder.DropTable(
             name: "accounting_categories");

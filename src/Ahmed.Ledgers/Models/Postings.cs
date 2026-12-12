@@ -23,6 +23,10 @@ public class Posting : SegregatedModel
     public long? CostCentreId { get; set; }
     public CostCentre? CostCentre { get; set; }
 
+    /// <summary>The party of the entry the row belongs to.</summary>
+    public long? PartyId { get; set; }
+    public Party? Party { get; set; }
+
     public long PostAccountId { get; set; }
     public Account? PostAccount { get; set; }
 

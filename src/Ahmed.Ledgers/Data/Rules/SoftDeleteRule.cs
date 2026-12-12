@@ -42,6 +42,13 @@ internal sealed class SoftDeleteRule : ISaveRule
                 }
 
                 break;
+            case Party party:
+                if (await db.Unscoped<Posting>().IgnoreQueryFilters().AnyAsync(p => p.PartyId == party.Id, ct))
+                {
+                    throw new PartyInUse(Labels.Party(party));
+                }
+
+                break;
             case EntryDocument link:
                 if (await db.IsPostedAsync(link.EntryId, ct))
                 {
