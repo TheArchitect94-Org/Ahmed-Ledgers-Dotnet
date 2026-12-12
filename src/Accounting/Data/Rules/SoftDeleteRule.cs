@@ -57,7 +57,7 @@ internal sealed class SoftDeleteRule : ISaveRule
 
                 break;
             case Account account:
-                if (await AccountingPipeline.HasChildrenAsync(db, account.Id, ct))
+                if (await AccountRule.HasChildrenAsync(db, account.Id, ct))
                 {
                     throw new HangingChildAccounts();
                 }
