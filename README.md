@@ -208,6 +208,7 @@ other value exits with code 2. `--table-prefix` names the prefix of the library'
 - **Hashing.** `HashSeed` has no default, because a library should not ship a known seed. `HashingAlgorithm` accepts MD5, SHA1, SHA256, SHA384, SHA512 and the SHA3 family where the platform has it.
 - **Revaluation.** `Revaluation.PrepareBalancesTranslationAsync` returns a `List<Entry>`.
 - **Tombstone subject types.** The shipped migration sets `SubjectType` to `Accounting.Models.Entry` on tombstones that name an `Accounting.Entries.*` entry class.
+- **Custom prefix and the tombstone rewrite.** The migration's rewrite names the default `accounting_tombstones` table, so it does not reach a table with a custom `TablePrefix`. A database with a custom `TablePrefix` that was created by a migration with the default prefix should call `Tombstones.RewriteLegacySubjectTypesAsync(db)` once. It uses the table from the model, and returns the number of rows changed.
 - **Entry side.** `Credited` is fixed by the entry kind and ignored if set. Only `EntryKind.Journal` entries let you choose it, and only they can be `Compound` (other kinds throw `CompoundNotAllowed`).
 - **Tombstones** are recorded only when a user is signed in, so there is no row for system actions.
 - **Posting is atomic.** `PostAsync` saves and posts inside one database transaction, and an unbalanced entry rolls back.

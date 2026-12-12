@@ -91,4 +91,26 @@ public class TombstoneTests
         Assert.NotNull(account.DeletedAt);
         Assert.NotNull(account.DestroyedAt);
     }
+
+    [Fact]
+    public async Task LegacySubjectTypesAreRewrittenInACustomPrefixTable()
+    {
+        await using var h = await Harness.CreateAsync(o => o.TablePrefix = "ledger_");
+        h.Db.Tombstones.AddRange(
+            new Tombstone { EntityId = h.Entity.Id, SubjectId = 1, SubjectType = "Accounting.Entries.SalesInvoice" },
+            new Tombstone { EntityId = h.Entity.Id, SubjectId = 2, SubjectType = "Accounting.Entries.JournalEntry" },
+            new Tombstone { EntityId = h.Entity.Id, SubjectId = 3, SubjectType = typeof(Account).FullName ?? "" });
+        await h.Db.SaveChangesAsync();
+
+        var changed = await Tombstones.RewriteLegacySubjectTypesAsync(h.Db);
+
+        Assert.Equal(2, changed);
+        await using var reader = h.ContextFor(h.Entity.Id);
+        var rows = await reader.Tombstones.AsNoTracking().OrderBy(t => t.SubjectId).ToListAsync();
+        Assert.Equal(new[] { "Accounting.Models.Entry", "Accounting.Models.Entry", typeof(Account).FullName }, rows.Select(t => t.SubjectType));
+
+        await using var command = h.Db.Database.GetDbConnection().CreateCommand();
+        command.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'accounting_tombstones'";
+        Assert.Equal(0L, (long)(await command.ExecuteScalarAsync())!);
+    }
 }
