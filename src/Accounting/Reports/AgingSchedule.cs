@@ -6,7 +6,7 @@ using Accounting.Services;
 namespace Accounting.Reports;
 
 /// <summary>An account of an aging schedule, with its uncleared amounts in each bracket.</summary>
-public sealed record AgingAccount(Account Account, Dictionary<string, decimal> Balances);
+public sealed record AgingAccount(Account Account, IReadOnlyDictionary<string, decimal> Balances);
 
 /// <summary>The result of an aging schedule: the uncleared amount in each bracket and the accounts with an amount.</summary>
 public sealed record AgingScheduleResult(IReadOnlyDictionary<string, decimal> Balances, IReadOnlyList<AgingAccount> Accounts);
