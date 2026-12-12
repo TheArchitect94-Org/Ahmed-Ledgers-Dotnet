@@ -7,6 +7,16 @@ using Accounting.Support;
 namespace Accounting.Reports;
 
 /// <summary>The income statement for a period.</summary>
+public sealed record IncomeStatementResult(
+    Period? Period,
+    decimal Debit,
+    decimal Credit,
+    IReadOnlyDictionary<string, IReadOnlyDictionary<string, decimal>> Balances,
+    IReadOnlyDictionary<string, IReadOnlyDictionary<string, IReadOnlyList<SectionCategory>>> Accounts,
+    IReadOnlyDictionary<string, decimal> Totals,
+    IReadOnlyDictionary<string, decimal> Results);
+
+/// <summary>The income statement for a period.</summary>
 public sealed class IncomeStatement : FinancialStatement
 {
     private static readonly string[] Sections =
@@ -41,8 +51,8 @@ public sealed class IncomeStatement : FinancialStatement
     /// <summary>Gross profit, total revenue and net profit.</summary>
     public Dictionary<string, decimal> Results { get; } = [];
 
-    /// <summary>Loads the balances of the statement's sections, and works out its results.</summary>
-    public async Task GetSectionsAsync(CancellationToken ct = default)
+    /// <summary>Loads the balances of the statement's sections, works out its results and returns them.</summary>
+    public async Task<IncomeStatementResult> GetSectionsAsync(CancellationToken ct = default)
     {
         await LoadPeriodAsync(EndDate, ct);
         Debit = 0m;
@@ -68,6 +78,9 @@ public sealed class IncomeStatement : FinancialStatement
         Results[Statements.GrossProfit] = (Totals[Statements.OperatingRevenues] + Totals[Statements.OperatingExpenses]) * -1;
         Results[Statements.TotalRevenue] = Results[Statements.GrossProfit] + Totals[Statements.NonOperatingRevenues] * -1;
         Results[Statements.NetProfit] = Results[Statements.TotalRevenue] - Totals[Statements.NonOperatingExpenses];
+
+        return new IncomeStatementResult(Period, Debit, Credit, Snapshot(Balances), Snapshot(Accounts),
+            new Dictionary<string, decimal>(Totals), new Dictionary<string, decimal>(Results));
     }
 
     public string ToText()
@@ -98,7 +111,7 @@ public sealed class IncomeStatement : FinancialStatement
     public static IEnumerable<AccountType> AccountTypes(AccountingOptions options) => TypesOf(options, Sections);
 
     /// <summary>The results of a calendar month of an entity's postings, keyed by the section and result names.</summary>
-    public static async Task<Dictionary<string, decimal>> GetResultsAsync(AccountingDbContext db, Entity entity, int month, int year,
+    public static async Task<IReadOnlyDictionary<string, decimal>> GetResultsAsync(AccountingDbContext db, Entity entity, int month, int year,
         CancellationToken ct = default)
     {
         db.RequireUserEntity(entity);

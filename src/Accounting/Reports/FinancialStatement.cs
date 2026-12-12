@@ -87,6 +87,11 @@ public abstract class FinancialStatement
         }
     }
 
+    /// <summary>A copy of a map of maps, as read-only maps.</summary>
+    protected static IReadOnlyDictionary<string, IReadOnlyDictionary<string, T>> Snapshot<T>(
+        IDictionary<string, Dictionary<string, T>> map) =>
+        map.ToDictionary(pair => pair.Key, pair => (IReadOnlyDictionary<string, T>)new Dictionary<string, T>(pair.Value));
+
     /// <summary>The account types of a set of statement sections, in section order.</summary>
     protected static IEnumerable<AccountType> TypesOf(AccountingOptions options, params string[] sections) =>
         sections.SelectMany(section => options.StatementSections[section]);

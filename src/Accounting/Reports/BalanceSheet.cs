@@ -6,6 +6,16 @@ using Accounting.Support;
 namespace Accounting.Reports;
 
 /// <summary>The balance sheet as at a date.</summary>
+public sealed record BalanceSheetResult(
+    Period? Period,
+    decimal Debit,
+    decimal Credit,
+    IReadOnlyDictionary<string, IReadOnlyDictionary<string, decimal>> Balances,
+    IReadOnlyDictionary<string, IReadOnlyDictionary<string, IReadOnlyList<SectionCategory>>> Accounts,
+    IReadOnlyDictionary<string, decimal> Totals,
+    IReadOnlyDictionary<string, decimal> Results);
+
+/// <summary>The balance sheet as at a date.</summary>
 public sealed class BalanceSheet : FinancialStatement
 {
     private static readonly string[] Sections =
@@ -39,8 +49,8 @@ public sealed class BalanceSheet : FinancialStatement
     /// <summary>Net assets and total equity.</summary>
     public Dictionary<string, decimal> Results { get; } = [];
 
-    /// <summary>Loads the closing balances of the sections and works out the results.</summary>
-    public async Task GetSectionsAsync(CancellationToken ct = default)
+    /// <summary>Loads the closing balances of the sections, works out the results and returns them.</summary>
+    public async Task<BalanceSheetResult> GetSectionsAsync(CancellationToken ct = default)
     {
         await LoadPeriodAsync(EndDate, ct);
         Debit = 0m;
@@ -74,6 +84,9 @@ public sealed class BalanceSheet : FinancialStatement
         ];
 
         Results[Statements.TotalEquity] = (Totals[Statements.Equity] + netProfit) * -1;
+
+        return new BalanceSheetResult(Period, Debit, Credit, Snapshot(Balances), Snapshot(Accounts),
+            new Dictionary<string, decimal>(Totals), new Dictionary<string, decimal>(Results));
     }
 
     public string ToText()
