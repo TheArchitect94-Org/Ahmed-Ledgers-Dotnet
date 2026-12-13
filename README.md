@@ -185,6 +185,18 @@ balances come from the same machinery as the statements, so for a range within o
 with a non-zero closing balance in either period, the closing balance at the end of each period and the change (current minus prior),
 with the totals of each column.
 
+## Statement of changes in equity
+
+`EquityStatement.GetAsync(db, entity, start, end, ct)` returns one column per equity account, not per category, with the account's
+opening equity at `start`, its movements from `start` to the end of `end` (a credit is an increase) and its closing equity at `end`.
+Figures are credit positive. The result's `NetProfit` is the `NET_PROFIT` of `IncomeStatement` for the same period, and `ClosingEquity`
+is the sum of the columns' closing equity plus that profit. The statement does not reuse the balance sheet's profit, so the two match
+only when `start` is the first day of the financial year that contains `end` and the revenue and expense accounts have no opening
+balances. Then `ClosingEquity` equals the balance sheet's `TOTAL_EQUITY` for `end`.
+
+Nothing rolls profit forward. The profit of a prior year is in equity only when the application enters it as opening balances of the
+equity accounts.
+
 ## Ledger hash
 
 Each posting row has a `Hash` that chains it to the row before it. The hash is the lowercase hex digest of the configured
