@@ -128,6 +128,6 @@ public static class LedgerPipeline
     {
         var owner = await db.RequireEntityAsync(db.ResolveEntityId(entity?.Id ?? 0), ct);
         var period = await db.GetPeriodAsync(date, owner, ct);
-        return await EntryRule.NextEntryNumberAsync(db, type, date, period, owner, ct);
+        return await EntryRule.NextEntryNumberAsync(db, type, date, period, owner, null, ct);
     }
 }

@@ -60,7 +60,6 @@ internal sealed class EntryRule : ISaveRule
         var checkRequiredParty = checkParty || tracked.Property(nameof(Entry.AccountId)).IsModified;
         entry.Party = await PartyRule.CheckEntryPartyAsync(db, entry, account, checkParty, checkRequiredParty, ct);
 
-        // Exchange rate and currency.
         if (entry.ExchangeRateId == 0 && entry.ExchangeRate is null)
         {
             entry.ExchangeRate = await db.FindOrAddDefaultRateAsync(entity, ct);
@@ -75,7 +74,6 @@ internal sealed class EntryRule : ISaveRule
             entry.CurrencyId = entry.ExchangeRate!.CurrencyId;
         }
 
-        // Date and period.
         entry.EntryDate = PeriodMath.ToSecond(entry.EntryDate);
         var period = await db.GetPeriodAsync(entry.EntryDate, entity, ct);
         if (entity.PeriodStartFor(entry.EntryDate) == entry.EntryDate)
@@ -108,7 +106,7 @@ internal sealed class EntryRule : ISaveRule
 
         if (string.IsNullOrEmpty(entry.Number))
         {
-            entry.Number = await NextEntryNumberAsync(db, entry.EntryKind, entry.EntryDate, period, entity, ct);
+            entry.Number = await NextEntryNumberAsync(db, entry.EntryKind, entry.EntryDate, period, entity, entry, ct);
         }
 
         if (EntryKindRegistry.For(entry.EntryKind).AllowsCompound && entry.Compound && entry.MainAccountAmount == 0)
@@ -120,17 +118,25 @@ internal sealed class EntryRule : ISaveRule
     }
 
     internal static async Task<string> NextEntryNumberAsync(LedgerDbContext db, EntryKind type, DateTime date,
-        Period period, Entity entity, CancellationToken ct)
+        Period period, Entity entity, Entry? self, CancellationToken ct)
     {
         var code = EntryKinds.Code(type);
         var start = entity.PeriodStartFor(date);
         var end = PeriodMath.EndOfDay(entity.PeriodEndFor(date));
-        var count = await db.Entries.IgnoreQueryFilters()
+        var stored = await db.Entries.IgnoreQueryFilters()
             .Where(t => t.EntityId == entity.Id
                         && t.EntryKind == type
                         && t.EntryDate >= start
                         && t.EntryDate <= end)
             .CountAsync(ct);
-        return $"{code}{period.PeriodCount:00}/{count + 1:0000}";
+        var pending = db.ChangeTracker.Entries<Entry>()
+            .Count(e => e.State == EntityState.Added
+                        && !ReferenceEquals(e.Entity, self)
+                        && e.Entity.EntityId == entity.Id
+                        && e.Entity.EntryKind == type
+                        && !string.IsNullOrEmpty(e.Entity.Number)
+                        && e.Entity.EntryDate >= start
+                        && e.Entity.EntryDate <= end);
+        return $"{code}{period.PeriodCount:00}/{stored + pending + 1:0000}";
     }
 }
