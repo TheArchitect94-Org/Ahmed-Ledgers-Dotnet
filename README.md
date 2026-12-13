@@ -348,6 +348,10 @@ other value exits with code 2. `--table-prefix` names the prefix of the library'
 - **Totals**: `GrandTotal` is the result of the leaf postings only, so each posting counts once. It is not the sum of `ColumnTotals`, and `Total` on a row is the account's own sum, not the sum of its cells.
 - Postings on deleted cost centres are left out.
 
+## Cost centre trend
+
+`CostCentreTrend.GetAsync(db, entity, periods, ct)` returns a `CostCentreTrendResult` with the revenue, expense and result of each cost centre over each `(Start, End)` period, using `CostCentreReport.ResultAsync` for each period. `PeriodLabels` holds each period's start month as `yyyy-MM`. Each row holds one cost centre, parents before children, and one `CostCentreResult` per period in the order given. Figures include descendants, as in `CostCentreReport`. An empty list of periods gives no labels and no rows.
+
 ## Behaviour notes
 
 - **Exception messages** have no trailing space when there is no detail.
