@@ -197,6 +197,18 @@ balances. Then `ClosingEquity` equals the balance sheet's `TOTAL_EQUITY` for `en
 Nothing rolls profit forward. The profit of a prior year is in equity only when the application enters it as opening balances of the
 equity accounts.
 
+## Tax summary
+
+`TaxSummary.GetAsync(db, entity, start, end, ct)` returns one row per tax of the entity, in id order, with its code, name and rate, and
+these figures in the reporting currency. They come from postings, not from `AppliedTax.Amount`, which is in the entry currency.
+
+- `OutputTax` is the credits, and `InputTax` the debits, posted to the tax's account that carry that tax (`Posting.TaxId`). Other postings
+  to the account, such as the payment of a tax liability, are not counted.
+- `NetTax` is `OutputTax` minus `InputTax`.
+- `TaxableBase` is the net amount of each line that carries the tax. The lines come from `AppliedTax`, so a zero rated tax has a base
+  too, and the amount is the postings on the line's own account, signed as a sale (credit) or a purchase (debit) of that line. A tax
+  inclusive line therefore gives its net amount. A line with two taxes counts in both.
+
 ## Ledger hash
 
 Each posting row has a `Hash` that chains it to the row before it. The hash is the lowercase hex digest of the configured

@@ -48,14 +48,12 @@ public static class ExtendedTrialBalance
         return new ExtendedTrialBalanceResult(rows, totals);
     }
 
-    /// <summary>The non-deleted accounts of the entity, in account order.</summary>
     internal static async Task<List<Account>> AccountsAsync(LedgerDbContext db, Entity entity, CancellationToken ct) =>
         await db.Unscoped<Account>()
             .Where(a => a.EntityId == entity.Id)
             .OrderBy(a => a.Id)
             .ToListAsync(ct);
 
-    /// <summary>The opening and closing balance of every account with a non-zero balance or movement, from the section balance machinery.</summary>
     internal static async Task<Dictionary<long, AccountLine>> ClosingLinesAsync(LedgerDbContext db, Entity entity, DateTime start, DateTime end,
         CancellationToken ct)
     {
@@ -63,7 +61,6 @@ public static class ExtendedTrialBalance
         return sections.Categories.SelectMany(c => c.Accounts).ToDictionary(line => line.Account.Id);
     }
 
-    /// <summary>The debit and credit amounts posted to each account from start to the end of end, in the reporting currency.</summary>
     internal static async Task<Dictionary<long, (decimal Debit, decimal Credit)>> SideMovementsAsync(LedgerDbContext db, Entity entity,
         DateTime start, DateTime end, CancellationToken ct)
     {
@@ -83,7 +80,6 @@ public static class ExtendedTrialBalance
                 Credit: g.Where(t => t.Side == Side.Credit).Sum(t => t.Amount)));
     }
 
-    /// <summary>The positive balances summed as debits and the negative balances as credits, shown as positive amounts.</summary>
     internal static DebitCredit SplitBySign(IEnumerable<decimal> balances)
     {
         var list = balances.ToList();

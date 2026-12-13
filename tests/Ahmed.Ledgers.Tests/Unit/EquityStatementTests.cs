@@ -24,7 +24,6 @@ public class EquityStatementTests
         var sharePremium = await h.AccountAsync(AccountType.Equity, "Share premium");
         var drawings = await h.AccountAsync(AccountType.Equity, "Drawings");
 
-        // Opening capital of 500 credited
         h.Db.Balances.Add(new Balance
         {
             AccountId = capital.Id,
@@ -37,11 +36,9 @@ public class EquityStatementTests
         });
         await h.Db.SaveChangesAsync();
 
-        // Sales of 300 and purchases of 120 give a profit of 180
         await h.Db.PostAsync(Invoice(debtors, sales, 300m, new DateTime(Year, 1, 10)));
         await h.Db.PostAsync(CashPurchase(bank, expenses, 120m, new DateTime(Year, 1, 15)));
 
-        // Share premium of 200 received into the bank, and 80 drawn out of it
         await h.Db.PostAsync(Journal(bank, sharePremium, 200m, new DateTime(Year, 3, 1), debit: true));
         await h.Db.PostAsync(Journal(bank, drawings, 80m, new DateTime(Year, 6, 1), debit: false));
         return new Ledger(bank, debtors, sales, expenses, capital, sharePremium, drawings);
@@ -71,7 +68,6 @@ public class EquityStatementTests
         return purchase;
     }
 
-    // A journal debits or credits the bank, and the other account takes the opposite side
     private static Entry Journal(Account bank, Account other, decimal amount, DateTime date, bool debit)
     {
         var journal = Harness.NewEntry(EntryKind.Journal, e =>

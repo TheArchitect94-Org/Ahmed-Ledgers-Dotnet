@@ -21,7 +21,6 @@ public class ExtendedTrialBalanceTests
         var expenses = await h.AccountAsync(AccountType.OperatingExpense, "Expenses");
         var capital = await h.AccountAsync(AccountType.Equity, "Capital");
 
-        // Opening balances: the bank is debited and the capital credited with 500 each
         await OpeningAsync(h, bank, Side.Debit, 500m);
         await OpeningAsync(h, capital, Side.Credit, 500m);
 
@@ -122,7 +121,6 @@ public class ExtendedTrialBalanceTests
         Assert.Equal(new DebitCredit(350m, 350m), result.Totals.Movement);
         Assert.Equal(new DebitCredit(900m, 900m), result.Totals.Closing);
 
-        // The closing balance agrees with the balance at the same date from the ledger
         Assert.Equal(360m, (await h.Db.ClosingBalanceAsync(l.Debtors, new DateTime(Year, 2, 28)))[h.ReportingCurrencyId]);
     }
 
