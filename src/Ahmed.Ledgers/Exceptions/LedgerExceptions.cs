@@ -186,6 +186,10 @@ public sealed class TaxCharge(string entryKind, string? message = null) : Ledger
 public sealed class MissingEntity(string? message = null) : LedgerException(
     "An entity is required: set EntityId or supply the current user's entity", message);
 
+/// <summary>Raised when no non-deleted entry with the id belongs to the entity.</summary>
+public sealed class EntryNotFound(long id, string? message = null) : LedgerException(
+    "Entry " + id + " was not found in the Entity", message);
+
 /// <summary>A cost centre is required by the account type of an entry's main account or a line's account.</summary>
 public sealed class CostCentreRequired(string accountLabel, string? message = null) : LedgerException(
     "A Cost Centre is required for " + accountLabel, message);

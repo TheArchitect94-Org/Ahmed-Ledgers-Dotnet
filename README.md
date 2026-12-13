@@ -327,6 +327,14 @@ other value exits with code 2. `--table-prefix` names the prefix of the library'
 
 `ChartOfAccounts.GetAsync(db, entity, ct)` returns the entity's non-deleted accounts in the order of the account tree, parents before children, with no balances. Each `ChartOfAccountsRow` has the account code (as text), name, account type, category name (null when none), depth (zero for a root), whether it is a group (it has children) and its currency code. Roots are ordered by code, and the children of an account follow it in code order, so a child with a lower code than its parent still comes after the parent.
 
+## Voucher
+
+`Voucher.GetAsync(db, entity, entryId, ct)` lays out one non-deleted entry of the entity as a `VoucherResult`: the entry, its party name and code (null when it has no party), its postings as `VoucherLine`s in posting order, its source documents (from `EntryDocuments.DocumentsOfAsync`), and the debit and credit totals of the postings. An entry that the entity does not have, or that is deleted, throws `EntryNotFound`.
+
+- **Lines** are the entry's postings in the reporting currency, with the account code and name, side, amount, and the cost centre code when the posting has one.
+- **Tax** is set only on the postings that carry a tax (`Posting.TaxId`). Those lines have the tax code and the tax amount, which is the posting amount. Other lines have no tax code or amount.
+- A balanced entry has equal debit and credit totals.
+
 ## Behaviour notes
 
 - **Exception messages** have no trailing space when there is no detail.
