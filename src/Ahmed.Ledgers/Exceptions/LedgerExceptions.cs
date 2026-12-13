@@ -44,6 +44,10 @@ public sealed class InsufficientBalance(string entryKind, decimal amount, string
 public sealed class AccountCycle(string accountLabel, string? message = null) : LedgerException(
     accountLabel + " cannot be its own ancestor", message);
 
+/// <summary>An entity would be its own ancestor through its parent chain.</summary>
+public sealed class EntityCycle(string entityName, string? message = null) : LedgerException(
+    "Entity '" + entityName + "' cannot be its own ancestor", message);
+
 /// <summary>An account's parent does not satisfy the parent rules, such as sharing the account's type and currency.</summary>
 public sealed class InvalidParentAccount(string reason, string? message = null) : LedgerException(
     "Parent Account " + reason, message);

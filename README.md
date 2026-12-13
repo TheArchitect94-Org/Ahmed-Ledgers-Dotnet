@@ -367,6 +367,10 @@ other value exits with code 2. `--table-prefix` names the prefix of the library'
 - **Transfers** between bank accounts are left out of both lists, so they net to zero.
 - `Net` is total receipts minus total payments. `OpeningCash` and `ClosingCash` come from the bank accounts' balances at the start and end of the period, so `OpeningCash + Net` equals `ClosingCash`.
 
+## Entity hierarchy
+
+An entity can have a parent entity (`ParentId`), and the entities below it are its daughters. `EntityHierarchy.GetAsync(db, root, ct)` returns the root and its non-deleted descendants, depth first, with the daughters of each entity in id order. Each `EntityHierarchyRow` has the entity, its depth below the root (0 for the root), the code of its own currency (null when it has none) and its year start. The root must be the signed-in entity when a user is set (`EntityMismatch`). A parent chain that loops back on itself throws `EntityCycle`.
+
 ## Behaviour notes
 
 - **Exception messages** have no trailing space when there is no detail.
