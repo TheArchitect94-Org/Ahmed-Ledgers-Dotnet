@@ -251,6 +251,26 @@ including its cost centre, makes `HasIntegrityAsync` return false. `PostingHashP
 
 `HashSeed` is required, and posting or verifying fails without it.
 
+## Integrity report
+
+`IntegrityReport.GetAsync(db, entity, start, end, ct)` checks the postings and entries dated from `start` to the end of `end`. It returns
+an `IntegrityReportResult` with three lists.
+
+- **HashFailures.** The ids of the period's non-deleted postings whose stored `Hash` does not match the hash computed from the row and
+  the hash before it. Each posting is checked by the same test that `HasIntegrityAsync` uses, one row at a time, so the result lists
+  per posting rather than a single chain result. An altered field is listed on its own posting. A replaced stored hash is also listed on
+  the posting after it, because that posting's check uses the stored hash before it.
+- **NumberGaps.** Gaps and duplicates in the entry number sequences of the period. Entry numbers have the form `CODE` and a two digit
+  period count, then `/` and a four digit sequence, such as `IN01/0001`. Entries are grouped by kind and by the part up to and including
+  the `/` (`Prefix`). Each `NumberGap` is one range of missing sequence numbers from `From` to `To`, both inclusive, between the lowest and
+  highest number used in the group, or one repeated number, where `From` equals `To` and `Duplicate` is true. A number with no `/`, or no
+  digits after it, is not counted.
+- **EntriesWithoutDocuments.** The result of `EntryDocuments.EntriesWithoutDocumentsAsync` for the same dates, posted or not.
+
+Soft deleted entries are excluded from the number sequences, so a deleted entry's number is a gap. Auditors need to see that gap, and it
+is not filled, because the next number counts deleted entries too. Entries saved together in one save can receive the same number, and
+that shows as a duplicate.
+
 Parties are not part of the ledger hash in this version. The payload has no party field, so a posting's `PartyId` is not covered by
 its hash, and changing a party does not affect `HasIntegrityAsync`.
 
@@ -324,4 +344,4 @@ other value exits with code 2. `--table-prefix` names the prefix of the library'
 
 ## Status
 
-Test run: 549 total, 549 passed, 0 failed, 0 skipped.
+Test run: 554 total, 554 passed, 0 failed, 0 skipped.

@@ -285,14 +285,19 @@ internal static class Poster
 
         foreach (var row in rows)
         {
-            var previous = await PreviousAsync(db, row.Id, new Dictionary<long, Posting>(), ct);
-            var expected = ComputeHash(db.LedgerOptions, row, previous.Found, previous.Hash);
-            if (!string.Equals(expected, row.Hash, StringComparison.Ordinal))
+            if (!await RowVerifiesAsync(db, row, ct))
             {
                 return false;
             }
         }
 
         return true;
+    }
+
+    internal static async Task<bool> RowVerifiesAsync(LedgerDbContext db, Posting row, CancellationToken ct)
+    {
+        var previous = await PreviousAsync(db, row.Id, new Dictionary<long, Posting>(), ct);
+        var expected = ComputeHash(db.LedgerOptions, row, previous.Found, previous.Hash);
+        return string.Equals(expected, row.Hash, StringComparison.Ordinal);
     }
 }
