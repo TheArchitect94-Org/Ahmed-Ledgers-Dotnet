@@ -323,6 +323,10 @@ other value exits with code 2. `--table-prefix` names the prefix of the library'
 
 `StatementOfAccount.GetAsync(db, party, start, end, ct, account)` returns a `StatementOfAccountResult`: the party's statement from `start` to the end of `end`, the opening and closing balances, the rows (from `PartyReport.StatementAsync`), and the aging of the party's open receivables at `end`. The `account` argument is optional. Pass the receivable account, because without one the balances are the party's total across all accounts, which is zero for balanced entries. The aging is always of the party's open items on receivable accounts, whichever account is given.
 
+## Chart of accounts
+
+`ChartOfAccounts.GetAsync(db, entity, ct)` returns the entity's non-deleted accounts in the order of the account tree, parents before children, with no balances. Each `ChartOfAccountsRow` has the account code (as text), name, account type, category name (null when none), depth (zero for a root), whether it is a group (it has children) and its currency code. Roots are ordered by code, and the children of an account follow it in code order, so a child with a lower code than its parent still comes after the parent.
+
 ## Behaviour notes
 
 - **Exception messages** have no trailing space when there is no detail.

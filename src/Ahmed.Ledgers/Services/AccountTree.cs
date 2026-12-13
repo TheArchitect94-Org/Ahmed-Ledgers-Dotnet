@@ -13,37 +13,11 @@ public static class AccountTree
     /// <summary>Every non-deleted account of the entity, parents before children, with groups rolled up to the end date.</summary>
     public static async Task<IReadOnlyList<AccountNode>> ChartAsync(LedgerDbContext db, Entity entity, DateTime endDate, CancellationToken ct)
     {
-        var accounts = await db.Unscoped<Account>()
-            .Where(a => a.EntityId == entity.Id && a.DeletedAt == null)
-            .OrderBy(a => a.Code).ThenBy(a => a.Id)
-            .ToListAsync(ct);
-
-        var ids = accounts.Select(a => a.Id).ToHashSet();
-        var childrenOf = accounts
-            .Where(a => a.ParentAccountId is { } parentId && ids.Contains(parentId))
-            .GroupBy(a => a.ParentAccountId!.Value)
-            .ToDictionary(g => g.Key, g => g.ToList());
-        var roots = accounts.Where(a => a.ParentAccountId is not { } parentId || !ids.Contains(parentId)).ToList();
-
-        var order = new List<(Account Account, int Depth)>();
-        var stack = new Stack<(Account Account, int Depth)>(roots.AsEnumerable().Reverse().Select(a => (a, 0)));
-        while (stack.Count > 0)
-        {
-            var (account, depth) = stack.Pop();
-            order.Add((account, depth));
-            if (childrenOf.TryGetValue(account.Id, out var children))
-            {
-                foreach (var child in children.AsEnumerable().Reverse())
-                {
-                    stack.Push((child, depth + 1));
-                }
-            }
-        }
+        var order = await OrderAsync(db, entity, ct);
 
         var totals = new Dictionary<long, Dictionary<long, decimal>>();
-        foreach (var (account, _) in order)
+        foreach (var (account, _, isGroup) in order)
         {
-            var isGroup = childrenOf.ContainsKey(account.Id);
             totals[account.Id] = isGroup
                 ? []
                 : new Dictionary<long, decimal>(await AccountBalances.ClosingBalanceAsync(db, account, endDate, null, ct));
@@ -64,9 +38,42 @@ public static class AccountTree
         }
 
         return order
-            .Select(item => new AccountNode(item.Account, item.Depth, childrenOf.ContainsKey(item.Account.Id),
-                totals[item.Account.Id]))
+            .Select(item => new AccountNode(item.Account, item.Depth, item.IsGroup, totals[item.Account.Id]))
             .ToList();
+    }
+
+    /// <summary>The non-deleted accounts of the entity in tree order, parents before children, each with its depth and whether it has children.</summary>
+    internal static async Task<IReadOnlyList<(Account Account, int Depth, bool IsGroup)>> OrderAsync(LedgerDbContext db, Entity entity,
+        CancellationToken ct)
+    {
+        var accounts = await db.Unscoped<Account>()
+            .Where(a => a.EntityId == entity.Id && a.DeletedAt == null)
+            .OrderBy(a => a.Code).ThenBy(a => a.Id)
+            .ToListAsync(ct);
+
+        var ids = accounts.Select(a => a.Id).ToHashSet();
+        var childrenOf = accounts
+            .Where(a => a.ParentAccountId is { } parentId && ids.Contains(parentId))
+            .GroupBy(a => a.ParentAccountId!.Value)
+            .ToDictionary(g => g.Key, g => g.ToList());
+        var roots = accounts.Where(a => a.ParentAccountId is not { } parentId || !ids.Contains(parentId)).ToList();
+
+        var order = new List<(Account Account, int Depth, bool IsGroup)>();
+        var stack = new Stack<(Account Account, int Depth)>(roots.AsEnumerable().Reverse().Select(a => (a, 0)));
+        while (stack.Count > 0)
+        {
+            var (account, depth) = stack.Pop();
+            order.Add((account, depth, childrenOf.ContainsKey(account.Id)));
+            if (childrenOf.TryGetValue(account.Id, out var children))
+            {
+                foreach (var child in children.AsEnumerable().Reverse())
+                {
+                    stack.Push((child, depth + 1));
+                }
+            }
+        }
+
+        return order;
     }
 
     /// <summary>The ids of every non-deleted descendant of an account, not including the account itself.</summary>
