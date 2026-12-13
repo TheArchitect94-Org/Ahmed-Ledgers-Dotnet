@@ -375,6 +375,14 @@ An entity can have a parent entity (`ParentId`), and the entities below it are i
 
 `EntitySummary.GetAsync(db, entity, start, end, ct)` returns one `EntitySummaryResult` for an entity, in its own currency. It reuses the statements and balances rather than computing them again. `Cash` is the closing balance of its bank accounts at `end`, `Receivables` and `Payables` are the closing balances of its receivable and payable accounts (payables are normally negative), and `Equity` is `TOTAL_EQUITY` of the balance sheet at `end`. `Revenue`, `Expense` and `NetProfit` come from the income statement from `start` to `end`. `Revenue` is the operating and non-operating revenue, and `Expense` is the operating and non-operating expense, so `Revenue - Expense` equals `NetProfit`. `OpenItemsOutstanding` is the outstanding amount of the open receivables at `end`. The entity must be the signed-in entity when a user is set.
 
+## Group roll-up
+
+`GroupStatements.BalanceSheetAsync(db, root, endDate, ct)` and `GroupStatements.IncomeStatementAsync(db, root, start, end, ct)` sum each statement key over the root and its descendants, using `EntityHierarchy`. Each result has `Totals`, with the keys of `BalanceSheet` or `IncomeStatement`, and `Members`, one `GroupMember` per entity. A member's `Amount` is its total assets for the balance sheet and its net profit for the income statement.
+
+- **Currency.** Every entity of the group must have the same currency code, compared on each entity's own currency. The check runs before any figure is computed, and a mismatch throws `MixedGroupCurrencies`. An entity with no currency throws `MissingReportingCurrency`.
+- **No elimination.** Intercompany balances are not eliminated, because no intercompany marker exists yet. The group figures double count intercompany balances, such as a receivable in one entity and the matching payable in another.
+- **No signed-in entity.** Each daughter's statement checks the signed-in entity, so a user signed in to any entity gets `EntityMismatch` for a daughter. Run group statements from a context with no signed-in entity.
+
 ## Behaviour notes
 
 - **Exception messages** have no trailing space when there is no detail.
@@ -415,4 +423,4 @@ An entity can have a parent entity (`ParentId`), and the entities below it are i
 
 ## Status
 
-Test run: 569 total, 569 passed, 0 failed, 0 skipped.
+Test run: 584 total, 584 passed, 0 failed, 0 skipped.

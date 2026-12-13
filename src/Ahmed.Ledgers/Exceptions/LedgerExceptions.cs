@@ -44,6 +44,10 @@ public sealed class InsufficientBalance(string entryKind, decimal amount, string
 public sealed class AccountCycle(string accountLabel, string? message = null) : LedgerException(
     accountLabel + " cannot be its own ancestor", message);
 
+/// <summary>The entities of a group do not all report in the same currency.</summary>
+public sealed class MixedGroupCurrencies(string names, string? message = null) : LedgerException(
+    "Entities in a group must share one reporting currency: " + names, message);
+
 /// <summary>An entity would be its own ancestor through its parent chain.</summary>
 public sealed class EntityCycle(string entityName, string? message = null) : LedgerException(
     "Entity '" + entityName + "' cannot be its own ancestor", message);
