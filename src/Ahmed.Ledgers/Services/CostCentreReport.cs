@@ -11,9 +11,9 @@ public sealed record CostCentreResult(CostCentre CostCentre, int Depth, decimal 
 /// <summary>Revenue, expense and result of each cost centre of an entity over a period.</summary>
 public static class CostCentreReport
 {
-    private static readonly AccountType[] RevenueTypes = [AccountType.OperatingRevenue, AccountType.NonOperatingRevenue];
+    internal static readonly AccountType[] RevenueTypes = [AccountType.OperatingRevenue, AccountType.NonOperatingRevenue];
 
-    private static readonly AccountType[] ExpenseTypes =
+    internal static readonly AccountType[] ExpenseTypes =
         [AccountType.DirectExpense, AccountType.OperatingExpense, AccountType.OverheadExpense, AccountType.OtherExpense];
 
     /// <summary>The non-deleted cost centres of the entity, parents before children, with their figures rolled up.</summary>

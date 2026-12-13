@@ -339,6 +339,15 @@ other value exits with code 2. `--table-prefix` names the prefix of the library'
 
 `MonthlyIncomeStatement.GetAsync(db, entity, yearStart, months, ct)` returns a `MonthlyIncomeStatementResult` for `months` consecutive calendar months from the month of `yearStart`. `MonthLabels` holds a label for each month, such as `Jan 2026`, and `Columns` holds the results of each month, keyed as in `IncomeStatement.Results` (for example `NET_PROFIT`). Each column is one `IncomeStatement` for that month, so the months add up to the statement of the whole period. `months` must be at least one.
 
+## Cost centre matrix
+
+`CostCentreMatrix.GetAsync(db, entity, start, end, ct)` returns a `CostCentreMatrixResult` of the revenue and expense accounts by cost centre. `Columns` holds one column per non-deleted cost centre whose own postings, or those of a descendant, fall in the period (ordered by code), then a "No cost centre" column with an empty code. `Rows` holds one row per account with `Cells` keyed by column code and the account's `Total`.
+
+- **Signs** are those of `CostCentreReport`: revenue is credit minus debit, expense is debit minus credit.
+- **Roll-up**: a parent's column includes its descendants. `ColumnTotals` are results (revenue minus expense), so a parent's total already includes its children.
+- **Totals**: `GrandTotal` is the result of the leaf postings only, so each posting counts once. It is not the sum of `ColumnTotals`, and `Total` on a row is the account's own sum, not the sum of its cells.
+- Postings on deleted cost centres are left out.
+
 ## Behaviour notes
 
 - **Exception messages** have no trailing space when there is no detail.
