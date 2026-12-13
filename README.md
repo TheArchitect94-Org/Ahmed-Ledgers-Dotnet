@@ -166,6 +166,12 @@ of an entity form a flat list with no hierarchy.
   and a revenue balance, and the two offset in the party's total. Opening balances carry no party and are not part of party
   balances.
 
+## Journal listing
+
+`JournalListing.GetEntriesAsync(db, entity, start, end, kind, ct)` returns the entity's non-deleted entries dated from `start` to the end of `end`, in `Number` order, each with its postings. The `kind` argument is optional. `DayBookAsync(db, entity, kind, start, end, ct)` is the same call with the kind, and gives a day book such as sales or receipts.
+
+Each `JournalEntryRow` holds the entry's id, number, date, kind, reference, narration, party id and party code, its `JournalLineRow` postings (account name and code, side, amount in the reporting currency and cost centre code), and the entry's debit and credit totals. `JournalListing.TotalsOf(rows)` gives the total debits and credits of a listing. They are equal when every entry balances.
+
 ## Ledger hash
 
 Each posting row has a `Hash` that chains it to the row before it. The hash is the lowercase hex digest of the configured
