@@ -24,19 +24,26 @@ public static class PartyReport
     {
         var entity = await db.RequireEntityAsync(party.EntityId, ct);
         db.RequireUserEntity(entity);
-        var first = start.Date;
         var last = PeriodMath.EndOfDay(end);
 
         var postings = (await PartyPostingsAsync(db, party.EntityId, last, ct))
-            .Where(p => p.PartyId == party.Id && (account is null || p.Account.Id == account.Id))
+            .Where(p => p.PartyId == party.Id && (account is null || p.Account.Id == account.Id));
+        var (opening, closing, rows) = StatementOf(postings, start.Date);
+
+        return new PartyStatement(party, opening, closing, rows);
+    }
+
+    internal static (decimal Opening, decimal Closing, List<PartyStatementRow> Rows) StatementOf(IEnumerable<PartyPosting> postings, DateTime first)
+    {
+        var ordered = postings
             .OrderBy(p => p.PostingDate)
             .ThenBy(p => p.Id)
             .ToList();
 
-        var opening = postings.Where(p => p.PostingDate < first).Sum(Signed);
+        var opening = ordered.Where(p => p.PostingDate < first).Sum(Signed);
         var balance = opening;
         var rows = new List<PartyStatementRow>();
-        foreach (var posting in postings.Where(p => p.PostingDate >= first))
+        foreach (var posting in ordered.Where(p => p.PostingDate >= first))
         {
             balance += Signed(posting);
             rows.Add(new PartyStatementRow(posting.PostingDate, posting.EntryNumber, posting.Account.Name,
@@ -45,7 +52,7 @@ public static class PartyReport
                 balance));
         }
 
-        return new PartyStatement(party, opening, balance, rows);
+        return (opening, balance, rows);
     }
 
     /// <summary>The non-zero balance of each non-deleted party of the entity on each account it touches, at the end date, ordered by party code and account name.</summary>
@@ -82,17 +89,17 @@ public static class PartyReport
 
     private static decimal Signed(PartyPosting posting) => posting.Side == Side.Debit ? posting.Amount : -posting.Amount;
 
-    private static async Task<List<PartyPosting>> PartyPostingsAsync(LedgerDbContext db, long entityId, DateTime last, CancellationToken ct)
+    internal static async Task<List<PartyPosting>> PartyPostingsAsync(LedgerDbContext db, long entityId, DateTime last, CancellationToken ct)
     {
         var rows = await (from p in db.Unscoped<Posting>()
                           join a in db.Accounts.IgnoreQueryFilters() on p.PostAccountId equals a.Id
                           join e in db.Entries.IgnoreQueryFilters() on p.EntryId equals e.Id
-                          where p.EntityId == entityId && p.PartyId != null && p.PostingDate <= last
+                          where p.EntityId == entityId && p.PostingDate <= last
                           select new PartyPosting(p.Id, p.PartyId, a, p.PostingDate, e.Number, p.Side, p.Amount))
             .ToListAsync(ct);
         return rows;
     }
 
-    private sealed record PartyPosting(long Id, long? PartyId, Account Account, DateTime PostingDate, string EntryNumber, Side Side,
+    internal sealed record PartyPosting(long Id, long? PartyId, Account Account, DateTime PostingDate, string EntryNumber, Side Side,
         decimal Amount);
 }
