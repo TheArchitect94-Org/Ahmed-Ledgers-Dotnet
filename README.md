@@ -312,6 +312,13 @@ other value exits with code 2. `--table-prefix` names the prefix of the library'
 - **Due date** is the entry date plus `LedgerOptions.DefaultCreditTermDays` (30 by default), because entries carry no credit term. Days overdue is the number of days from the due date to `endDate`, and zero when the item is not yet due.
 - Rows with a zero outstanding amount are left out. A settlement dated after `endDate` does not reduce the amount.
 
+## Aging by party
+
+`PartyAging.GetAsync(db, entity, endDate, type, ct)` ages the open items of a receivable or payable type (see open items) by party. It returns a `PartyAgingResult` with one `PartyAgingRow` per party that has an open item, ordered by party code, then a row with a null `Party` for the items that have no party. Each row holds the outstanding amount in each bracket, keyed by the bracket label, and the row total. The result also carries the brackets and total across all rows.
+
+- **Brackets** are `LedgerOptions.AgingScheduleBrackets`, the same as the aging schedule. An item's age is the number of days from its entry date to `endDate`, and it falls in the first bracket whose limit is above that age.
+- **Outstanding amounts** come from `OpenItems`, so the settlement rules are the same.
+
 ## Behaviour notes
 
 - **Exception messages** have no trailing space when there is no detail.

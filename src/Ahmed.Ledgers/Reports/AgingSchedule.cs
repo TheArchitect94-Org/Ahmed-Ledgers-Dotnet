@@ -73,7 +73,7 @@ public sealed class AgingSchedule
 
             foreach (var line in schedule.Entries.Where(l => l.UnclearedAmount > 0))
             {
-                var bracket = BracketFor(line.Age).Label;
+                var bracket = BracketFor(Brackets, line.Age).Label;
                 Balances[bracket] += line.UnclearedAmount;
                 accountBalances[bracket] += line.UnclearedAmount;
             }
@@ -87,9 +87,10 @@ public sealed class AgingSchedule
         return new AgingScheduleResult(new Dictionary<string, decimal>(Balances), Accounts.ToList());
     }
 
-    private AgingBracket BracketFor(int age)
+    /// <summary>The first bracket whose limit is above the age, or the last bracket when none is.</summary>
+    internal static AgingBracket BracketFor(IReadOnlyList<AgingBracket> brackets, int age)
     {
-        foreach (var bracket in Brackets)
+        foreach (var bracket in brackets)
         {
             if (bracket.Days is { } limit && age < limit)
             {
@@ -97,6 +98,6 @@ public sealed class AgingSchedule
             }
         }
 
-        return Brackets[^1];
+        return brackets[^1];
     }
 }
