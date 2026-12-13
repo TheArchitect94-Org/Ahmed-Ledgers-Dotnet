@@ -335,6 +335,10 @@ other value exits with code 2. `--table-prefix` names the prefix of the library'
 - **Tax** is set only on the postings that carry a tax (`Posting.TaxId`). Those lines have the tax code and the tax amount, which is the posting amount. Other lines have no tax code or amount.
 - A balanced entry has equal debit and credit totals.
 
+## Monthly income statement
+
+`MonthlyIncomeStatement.GetAsync(db, entity, yearStart, months, ct)` returns a `MonthlyIncomeStatementResult` for `months` consecutive calendar months from the month of `yearStart`. `MonthLabels` holds a label for each month, such as `Jan 2026`, and `Columns` holds the results of each month, keyed as in `IncomeStatement.Results` (for example `NET_PROFIT`). Each column is one `IncomeStatement` for that month, so the months add up to the statement of the whole period. `months` must be at least one.
+
 ## Behaviour notes
 
 - **Exception messages** have no trailing space when there is no detail.
@@ -375,4 +379,4 @@ other value exits with code 2. `--table-prefix` names the prefix of the library'
 
 ## Status
 
-Test run: 558 total, 558 passed, 0 failed, 0 skipped.
+Test run: 569 total, 569 passed, 0 failed, 0 skipped.
