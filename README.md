@@ -371,6 +371,10 @@ other value exits with code 2. `--table-prefix` names the prefix of the library'
 
 An entity can have a parent entity (`ParentId`), and the entities below it are its daughters. `EntityHierarchy.GetAsync(db, root, ct)` returns the root and its non-deleted descendants, depth first, with the daughters of each entity in id order. Each `EntityHierarchyRow` has the entity, its depth below the root (0 for the root), the code of its own currency (null when it has none) and its year start. The root must be the signed-in entity when a user is set (`EntityMismatch`). A parent chain that loops back on itself throws `EntityCycle`.
 
+## Entity summary
+
+`EntitySummary.GetAsync(db, entity, start, end, ct)` returns one `EntitySummaryResult` for an entity, in its own currency. It reuses the statements and balances rather than computing them again. `Cash` is the closing balance of its bank accounts at `end`, `Receivables` and `Payables` are the closing balances of its receivable and payable accounts (payables are normally negative), and `Equity` is `TOTAL_EQUITY` of the balance sheet at `end`. `Revenue`, `Expense` and `NetProfit` come from the income statement from `start` to `end`. `Revenue` is the operating and non-operating revenue, and `Expense` is the operating and non-operating expense, so `Revenue - Expense` equals `NetProfit`. `OpenItemsOutstanding` is the outstanding amount of the open receivables at `end`. The entity must be the signed-in entity when a user is set.
+
 ## Behaviour notes
 
 - **Exception messages** have no trailing space when there is no detail.
