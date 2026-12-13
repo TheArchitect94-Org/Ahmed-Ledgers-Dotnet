@@ -319,6 +319,10 @@ other value exits with code 2. `--table-prefix` names the prefix of the library'
 - **Brackets** are `LedgerOptions.AgingScheduleBrackets`, the same as the aging schedule. An item's age is the number of days from its entry date to `endDate`, and it falls in the first bracket whose limit is above that age.
 - **Outstanding amounts** come from `OpenItems`, so the settlement rules are the same.
 
+## Statement of account
+
+`StatementOfAccount.GetAsync(db, party, start, end, ct, account)` returns a `StatementOfAccountResult`: the party's statement from `start` to the end of `end`, the opening and closing balances, the rows (from `PartyReport.StatementAsync`), and the aging of the party's open receivables at `end`. The `account` argument is optional. Pass the receivable account, because without one the balances are the party's total across all accounts, which is zero for balanced entries. The aging is always of the party's open items on receivable accounts, whichever account is given.
+
 ## Behaviour notes
 
 - **Exception messages** have no trailing space when there is no detail.
