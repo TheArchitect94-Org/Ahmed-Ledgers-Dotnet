@@ -344,4 +344,4 @@ other value exits with code 2. `--table-prefix` names the prefix of the library'
 
 ## Status
 
-Test run: 554 total, 554 passed, 0 failed, 0 skipped.
+Test run: 558 total, 558 passed, 0 failed, 0 skipped.
