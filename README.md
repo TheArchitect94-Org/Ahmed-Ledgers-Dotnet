@@ -304,6 +304,14 @@ ledgers-cli repair-balances --entity 1 --connection "Data Source=ledgers.db" [--
 other value exits with code 2. `--table-prefix` names the prefix of the library's tables. Exit codes: 0 success, 1 failure
 (such as an unknown entity), 2 a command line that could not be understood.
 
+## Open items
+
+`OpenItems.GetAsync(db, entity, endDate, type, ct)` lists the entries of the receivable or payable accounts that are dated on or before `endDate` and not fully settled at its end. `type` must be `AccountType.Receivable` or `AccountType.Payable`, and any other type throws an `ArgumentException`. Each `OpenItemRow` has the entry, its party (null when it has none), the due date, the amount, the amount settled by the end of `endDate`, the outstanding amount and the days overdue. The result also carries `Totals`, with the total amount, settled and outstanding.
+
+- **Amounts** are in the reporting currency, as in the aging schedule. Only invoices, bills and journals are items, and a journal that increases what is owed is skipped, as in the account schedule. Receipts and payments settle items but are not listed. Opening balances are not entries and are not listed, so the totals can differ from the aging schedule.
+- **Due date** is the entry date plus `LedgerOptions.DefaultCreditTermDays` (30 by default), because entries carry no credit term. Days overdue is the number of days from the due date to `endDate`, and zero when the item is not yet due.
+- Rows with a zero outstanding amount are left out. A settlement dated after `endDate` does not reduce the amount.
+
 ## Behaviour notes
 
 - **Exception messages** have no trailing space when there is no detail.

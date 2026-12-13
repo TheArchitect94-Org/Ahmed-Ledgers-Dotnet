@@ -185,6 +185,9 @@ public sealed class LedgerOptions
         new("365+ (bad debts)", null),
     ];
 
+    /// <summary>Days from an entry's date to its due date, used by open items when an entry has no term of its own.</summary>
+    public int DefaultCreditTermDays { get; set; } = 30;
+
     /// <summary>Configured locales.</summary>
     public List<string> Locales { get; set; } = ["en_GB", "ar_BH"];
 
