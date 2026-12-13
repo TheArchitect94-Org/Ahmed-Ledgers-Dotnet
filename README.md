@@ -360,6 +360,13 @@ other value exits with code 2. `--table-prefix` names the prefix of the library'
 - **Rank** is 1-based among parties with positive revenue, in the order above. Parties with no revenue and the no-party row have a null rank.
 - Postings of a deleted party are kept, so the totals agree with the income statement.
 
+## Direct cash flow
+
+`DirectCashFlow.GetAsync(db, entity, start, end, ct)` returns a `DirectCashFlowResult`. Cash means the bank accounts (`AccountType.Bank`), as in the cash flow statement. `Receipts` are debits to bank accounts and `Payments` are credits, in the reporting currency, each grouped into `DirectCashFlowLine`s by the account type of the counter account (`CounterType`, with its label, such as `Receivable`). Lines are ordered by label.
+
+- **Transfers** between bank accounts are left out of both lists, so they net to zero.
+- `Net` is total receipts minus total payments. `OpeningCash` and `ClosingCash` come from the bank accounts' balances at the start and end of the period, so `OpeningCash + Net` equals `ClosingCash`.
+
 ## Behaviour notes
 
 - **Exception messages** have no trailing space when there is no detail.
