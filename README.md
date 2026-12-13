@@ -209,6 +209,23 @@ these figures in the reporting currency. They come from postings, not from `Appl
   too, and the amount is the postings on the line's own account, signed as a sale (credit) or a purchase (debit) of that line. A tax
   inclusive line therefore gives its net amount. A line with two taxes counts in both.
 
+## Control account reconciliation
+
+`ControlReconciliation.GetAsync(db, entity, endDate, ct)` returns a `ControlReconciliationRow` for each receivable and payable account
+of the entity that is not deleted and has a closing balance or party-tagged postings, ordered by account code. The columns are in the
+reporting currency:
+
+- **ControlBalance.** The account's closing balance at `endDate`, as `ClosingBalanceAsync` gives it.
+- **PartyTotal.** The sum of the account's balances over all parties, from `PartyReport.BalancesAsync`.
+- **OpeningBalance.** The account's opening balance for the financial year of `endDate`. Opening balances carry no party.
+- **PartylessPostings.** The net of the account's postings with no party, from the first posting through `endDate`.
+- **Difference.** `ControlBalance` minus `PartyTotal`.
+
+Balances are debit positive, as in `PartyReport`: a receivable is normally positive and a payable normally negative. The identity
+`ControlBalance = PartyTotal + OpeningBalance + PartylessPostings` holds, so `Difference` equals the opening balance plus the party-less
+postings. It holds only when the account has no postings before the financial year of `endDate`, because the closing balance starts
+from the opening balance while the party totals count postings from the first date.
+
 ## Ledger hash
 
 Each posting row has a `Hash` that chains it to the row before it. The hash is the lowercase hex digest of the configured
@@ -307,4 +324,4 @@ other value exits with code 2. `--table-prefix` names the prefix of the library'
 
 ## Status
 
-Test run: 535 total, 535 passed, 0 failed, 0 skipped.
+Test run: 549 total, 549 passed, 0 failed, 0 skipped.
