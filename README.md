@@ -172,6 +172,19 @@ of an entity form a flat list with no hierarchy.
 
 Each `JournalEntryRow` holds the entry's id, number, date, kind, reference, narration, party id and party code, its `JournalLineRow` postings (account name and code, side, amount in the reporting currency and cost centre code), and the entry's debit and credit totals. `JournalListing.TotalsOf(rows)` gives the total debits and credits of a listing. They are equal when every entry balances.
 
+## Extended trial balance
+
+`ExtendedTrialBalance.GetAsync(db, entity, start, end, ct)` returns one row per non-deleted account with a non-zero opening, movement or
+closing balance. The opening balance is at `start`, the debit and credit movements are the postings from `start` to the end of `end`,
+and the closing balance is at `end`. Balances are in the reporting currency and debit positive, as in `TrialBalance`. `Totals` gives the
+debit and credit totals of the opening, movement and closing columns. Each pair is equal when the ledger balances. Opening and closing
+balances come from the same machinery as the statements, so for a range within one financial year the closing balances equal those of
+`TrialBalance`. Nothing rolls balances forward between years.
+
+`ComparativeTrialBalance.GetAsync(db, entity, currentStart, currentEnd, priorStart, priorEnd, ct)` returns, for each non-deleted account
+with a non-zero closing balance in either period, the closing balance at the end of each period and the change (current minus prior),
+with the totals of each column.
+
 ## Ledger hash
 
 Each posting row has a `Hash` that chains it to the row before it. The hash is the lowercase hex digest of the configured
