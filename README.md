@@ -353,6 +353,12 @@ Each group has its `OpeningBalance` (the balance before `start`), `DebitTotal`, 
 
 `MonthlyIncomeStatement.GetAsync(db, entity, yearStart, months, ct)` returns a `MonthlyIncomeStatementResult` for `months` consecutive calendar months from the month of `yearStart`. `MonthLabels` holds a label for each month, such as `Jan 2026`, and `Columns` holds the results of each month, keyed as in `IncomeStatement.Results` (for example `NET_PROFIT`). Each column is one `IncomeStatement` for that month, so the months add up to the statement of the whole period. `months` must be at least one.
 
+## Comparative statements
+
+`ComparativeStatements.BalanceSheetAsync(db, entity, currentEnd, priorEnd, ct)` returns a `ComparativeBalanceSheetResult` with the balance sheet at each end date. `ComparativeStatements.IncomeStatementAsync(db, entity, currentStart, currentEnd, priorStart, priorEnd, ct)` returns a `ComparativeIncomeStatementResult` with the income statement of each period.
+
+`Change` holds current minus prior for each key of the `Totals` and `Results` maps of the statement, and a key that is missing on one side counts as zero. Both sides come from each statement's own `GetSectionsAsync`, so they agree with the statements on their own. Each date or period needs a `Period` for its year, as a single statement does.
+
 ## Cost centre matrix
 
 `CostCentreMatrix.GetAsync(db, entity, start, end, ct)` returns a `CostCentreMatrixResult` of the revenue and expense accounts by cost centre. `Columns` holds one column per non-deleted cost centre whose own postings, or those of a descendant, fall in the period (ordered by code), then a "No cost centre" column with an empty code. `Rows` holds one row per account with `Cells` keyed by column code and the account's `Total`.
