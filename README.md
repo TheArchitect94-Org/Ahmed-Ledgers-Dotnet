@@ -352,6 +352,14 @@ other value exits with code 2. `--table-prefix` names the prefix of the library'
 
 `CostCentreTrend.GetAsync(db, entity, periods, ct)` returns a `CostCentreTrendResult` with the revenue, expense and result of each cost centre over each `(Start, End)` period, using `CostCentreReport.ResultAsync` for each period. `PeriodLabels` holds each period's start month as `yyyy-MM`. Each row holds one cost centre, parents before children, and one `CostCentreResult` per period in the order given. Figures include descendants, as in `CostCentreReport`. An empty list of periods gives no labels and no rows.
 
+## Profit and loss by party
+
+`PartyProfitAndLoss.GetAsync(db, entity, start, end, ct)` returns a `PartyProfitAndLossResult` with one `PartyProfitAndLossRow` for each party that has postings on revenue or expense accounts in the period. Revenue and expense use the `CostCentreReport` signs, and `Result` is revenue minus expense. `TotalRevenue`, `TotalExpense` and `TotalResult` add up the rows.
+
+- **Order**: revenue descending, then party code. The row for postings without a party comes last, with a null `Party`.
+- **Rank** is 1-based among parties with positive revenue, in the order above. Parties with no revenue and the no-party row have a null rank.
+- Postings of a deleted party are kept, so the totals agree with the income statement.
+
 ## Behaviour notes
 
 - **Exception messages** have no trailing space when there is no detail.
