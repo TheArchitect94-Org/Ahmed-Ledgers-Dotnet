@@ -209,6 +209,14 @@ these figures in the reporting currency. They come from postings, not from `Appl
   too, and the amount is the postings on the line's own account, signed as a sale (credit) or a purchase (debit) of that line. A tax
   inclusive line therefore gives its net amount. A line with two taxes counts in both.
 
+## Tax detail
+
+`TaxDetail.GetAsync(db, entity, start, end, taxId, ct)` lists the entry lines that carry a tax in the period, one `TaxDetailRow` for each line and tax, ordered by entry date, entry number and line. The `taxId` argument is optional and limits the rows and totals to one tax.
+
+- `LineNetAmount` is the line's taxable base in the reporting currency, the same amount `TaxSummary` adds up as `TaxableBase`, so the rows of a tax sum to its base.
+- `TaxAmount` is the tax posted to the tax's account for the line, and `Direction` is `Output` when that posting is a credit and `Input` when it is a debit. A zero rated tax has no posting, so its direction follows the line: `Output` for a credited (sales) line and `Input` otherwise.
+- `Totals` has one `TaxDetailTotal` per tax, with the base, output tax and input tax from `TaxSummary`.
+
 ## Control account reconciliation
 
 `ControlReconciliation.GetAsync(db, entity, endDate, ct)` returns a `ControlReconciliationRow` for each receivable and payable account
