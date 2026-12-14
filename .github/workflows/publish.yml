@@ -1,0 +1,60 @@
+# Builds, tests and publishes the library to nuget.org with Trusted Publishing: GitHub issues an OIDC token, NuGet/login
+# exchanges it for a short-lived API key, and no long-lived key is stored. Runs only when started by hand, and only from the
+# default branch. Each version can be published once; nuget.org does not allow overwrites.
+#
+# Requires a nuget.org trusted publishing policy for this repository and the Actions variable NUGET_USERNAME (the nuget.org
+# profile name, kept out of this public file).
+
+name: Publish
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "1"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "11.0.x"
+      - run: dotnet restore Ahmed.Ledgers.slnx
+      - run: dotnet build Ahmed.Ledgers.slnx --no-restore --configuration Release -warnaserror
+      - run: dotnet test Ahmed.Ledgers.slnx --no-build --configuration Release --nologo
+
+  publish:
+    needs: [test]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "11.0.x"
+      - name: Pack
+        run: dotnet pack src/Ahmed.Ledgers/Ahmed.Ledgers.csproj --configuration Release --output artifacts
+      - name: Exchange OIDC token for a NuGet API key
+        id: nuget
+        uses: NuGet/login@v1
+        with:
+          user: ${{ vars.NUGET_USERNAME }}
+      - name: Push to nuget.org
+        env:
+          NUGET_API_KEY: ${{ steps.nuget.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push "artifacts/*.nupkg" --source https://api.nuget.org/v3/index.json --api-key "$NUGET_API_KEY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nupkg
+          path: artifacts/
+          retention-days: 7
