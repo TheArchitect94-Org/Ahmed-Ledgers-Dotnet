@@ -8,7 +8,7 @@
     <RootNamespace>Ahmed.Ledgers</RootNamespace>
     <AssemblyName>Ahmed.Ledgers</AssemblyName>
     <PackageId>Ahmed.Ledgers</PackageId>
-    <Version>0.3.0-preview.1</Version>
+    <Version>0.4.0-preview.2</Version>
     <Authors>Wajeeh Ahmed</Authors>
     <Copyright>Copyright (c) 2026 Wajeeh Ahmed</Copyright>
     <Description>Double-entry accounting for Entity Framework Core. Inspired by the MIT-licensed double-entry accounting library by Edward Mungai.</Description>
