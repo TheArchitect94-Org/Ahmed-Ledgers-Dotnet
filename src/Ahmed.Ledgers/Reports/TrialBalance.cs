@@ -30,10 +30,16 @@ public sealed class TrialBalance : FinancialStatement
         StartDate = year is { } label ? PeriodMath.YearStart(label, entity.YearStart) : entity.PeriodStartFor(DateTime.Now);
         EndDate = entity.PeriodEndFor(StartDate);
 
-        Results[Statements.IncomeStatement] = new(0m, 0m);
-        Results[Statements.BalanceSheet] = new(0m, 0m);
-        Accounts[Statements.IncomeStatement] = [];
-        Accounts[Statements.BalanceSheet] = [];
+        InitialiseSections();
+    }
+
+    /// <summary>Creates the trial balance at an end date, with balances taken at that date for the period that contains it.</summary>
+    public TrialBalance(LedgerDbContext db, Entity entity, DateTime endDate) : base(db, entity)
+    {
+        StartDate = entity.PeriodStartFor(endDate);
+        EndDate = endDate;
+
+        InitialiseSections();
     }
 
     /// <summary>The first day of the period.</summary>
@@ -94,6 +100,14 @@ public sealed class TrialBalance : FinancialStatement
 
         return new TrialBalanceResult(Period, Debit, Credit, Snapshot(Accounts),
             new Dictionary<string, DebitCredit>(Results));
+    }
+
+    private void InitialiseSections()
+    {
+        Results[Statements.IncomeStatement] = new(0m, 0m);
+        Results[Statements.BalanceSheet] = new(0m, 0m);
+        Accounts[Statements.IncomeStatement] = [];
+        Accounts[Statements.BalanceSheet] = [];
     }
 
     private void AddTo(string statement, Account account, decimal balance)

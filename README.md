@@ -363,6 +363,10 @@ Each group has its `OpeningBalance` (the balance before `start`), `DebitTotal`, 
 
 `MultiPeriodBalanceSheet.GetAsync(db, entity, endDates, ct)` returns a `MultiPeriodBalanceSheetResult` with the balance sheet at each end date, in the order given. `Labels` holds each end date as `yyyy-MM-dd`, and `Columns` holds one `BalanceSheetResult` per date, each from that statement's own `GetSectionsAsync`. `Keys` lists the totals and results of all the columns, in first-seen order, so a reader can lay out the rows. At least one end date is required.
 
+## Multi-period trial balance
+
+`MultiPeriodTrialBalance.GetAsync(db, entity, endDates, ct)` returns a `MultiPeriodTrialBalanceResult` with a `TrialBalanceResult` for each end date, in the order given, and `Labels` holds each date as `yyyy-MM-dd`. Each column is a `TrialBalance` taken at that date, so its debit and credit totals are the same as a single trial balance at that date. At least one end date is required.
+
 ## Cost centre matrix
 
 `CostCentreMatrix.GetAsync(db, entity, start, end, ct)` returns a `CostCentreMatrixResult` of the revenue and expense accounts by cost centre. `Columns` holds one column per non-deleted cost centre whose own postings, or those of a descendant, fall in the period (ordered by code), then a "No cost centre" column with an empty code. `Rows` holds one row per account with `Cells` keyed by column code and the account's `Total`.
