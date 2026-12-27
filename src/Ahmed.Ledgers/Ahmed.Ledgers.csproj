@@ -15,9 +15,9 @@
     <PackageTags>accounting;double-entry;ledger;bookkeeping;entity-framework;efcore</PackageTags>
     <PackageLicenseFile>LICENSE</PackageLicenseFile>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <RepositoryUrl>https://gitlab.com/wajeehnaeem94/ahmed-ledgers-dotnet</RepositoryUrl>
+    <RepositoryUrl>https://github.com/TheArchitect94-Org/Ahmed-Ledgers-Dotnet</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
-    <PackageProjectUrl>https://gitlab.com/wajeehnaeem94/ahmed-ledgers-dotnet</PackageProjectUrl>
+    <PackageProjectUrl>https://github.com/TheArchitect94-Org/Ahmed-Ledgers-Dotnet</PackageProjectUrl>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
     <IncludeSymbols>true</IncludeSymbols>
@@ -34,7 +34,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="11.0.0" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Binder" Version="11.0.0" />
-    <PackageReference Include="Microsoft.SourceLink.GitLab" Version="11.0.101" PrivateAssets="All" />
+    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="11.0.101" PrivateAssets="All" />
   </ItemGroup>
 
 </Project>
