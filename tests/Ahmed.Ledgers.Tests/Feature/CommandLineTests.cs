@@ -154,12 +154,27 @@ public class CommandLineTests
         }
     }
 
+    // The host that populated an existing PostgreSQL ledger can store its timestamps in UTC.
+    // Apply that convention only to the fixture writer. The CLI opens a separate, ordinary context.
+    private sealed class PostgreSqlSeedContext(DbContextOptions options, LedgerOptions ledgerOptions)
+        : LedgerDbContext(options, ledgerOptions)
+    {
+        protected override void ConfigureConventions(ModelConfigurationBuilder builder)
+        {
+            base.ConfigureConventions(builder);
+            builder.Properties<DateTime>().HaveConversion<UtcTimestamp>();
+        }
+    }
+
+    private sealed class UtcTimestamp() : Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateTime, DateTime>(
+        value => value.ToUniversalTime(), value => value);
+
     [PostgreSqlFact]
     public async Task PostgreSqlCommandsUseCustomPrefixAndRepairOnlyWithApply()
     {
         var connection = Environment.GetEnvironmentVariable("LEDGERS_TEST_POSTGRES")!;
         const string prefix = "cli_test_";
-        await using var db = new LedgerDbContext(new DbContextOptionsBuilder().UseNpgsql(connection).Options,
+        await using var db = new PostgreSqlSeedContext(new DbContextOptionsBuilder().UseNpgsql(connection).Options,
             new LedgerOptions { TablePrefix = prefix, HashSeed = "test-seed" });
         await db.Database.EnsureCreatedAsync();
         var (entityId, balanceId) = await SeedAuditCandidateAsync(db, "Postgres", "GBP", "USD");
