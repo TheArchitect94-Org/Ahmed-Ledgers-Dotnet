@@ -3,6 +3,15 @@
 Ahmed Ledgers Dotnet is a double-entry accounting library for Entity Framework Core, targeting .NET 11. It is inspired by the MIT-licensed
 double-entry accounting library by Edward Mungai.
 
+## Install
+
+```
+dotnet add package Ahmed.Ledgers
+```
+
+The package is on [nuget.org](https://www.nuget.org/packages/Ahmed.Ledgers). Feedback and contributions are welcome: open an
+issue or a pull request on [GitHub](https://github.com/TheArchitect94-Org/Ahmed-Ledgers-Dotnet).
+
 ## Projects
 
 - `src/Ahmed.Ledgers`: the library (`LedgerDbContext`, models, posting pipeline, postings, balances, statements, migrations).
