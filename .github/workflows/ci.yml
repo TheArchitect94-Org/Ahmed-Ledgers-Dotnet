@@ -1,0 +1,29 @@
+# Builds and tests on every push to main and on every pull request. It uses GitHub's hosted runners and no secrets, so it is
+# safe to run for pull requests from forks.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "1"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "11.0.x"
+      - run: dotnet restore Ahmed.Ledgers.slnx
+      - run: dotnet build Ahmed.Ledgers.slnx --no-restore --configuration Release -warnaserror
+      - run: dotnet test Ahmed.Ledgers.slnx --no-build --configuration Release --nologo
