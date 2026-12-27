@@ -46,6 +46,12 @@ public class CommandLineTests
         await using var db = new LedgerDbContext(
             new DbContextOptionsBuilder().UseSqlite(keeper).Options, new LedgerOptions { HashSeed = "test-seed" });
 
+        return await SeedAuditCandidateAsync(db, name, reportingCode, foreignCode);
+    }
+
+    private static async Task<(long EntityId, long BalanceId)> SeedAuditCandidateAsync(
+        LedgerDbContext db, string name, string reportingCode, string foreignCode)
+    {
         var entity = new Entity { Name = name };
         db.Entities.Add(entity);
         await db.SaveChangesAsync();
@@ -56,8 +62,8 @@ public class CommandLineTests
         await db.SaveChangesAsync();
 
         entity.CurrencyId = reporting.Id;
-        var period = new Period { CalendarYear = DateTime.Now.Year, PeriodCount = 1, EntityId = entity.Id };
-        var rate = new ExchangeRate { CurrencyId = foreign.Id, ValidFrom = DateTime.Now.AddDays(-1), Rate = 2m, EntityId = entity.Id };
+        var period = new Period { CalendarYear = DateTime.UtcNow.Year, PeriodCount = 1, EntityId = entity.Id };
+        var rate = new ExchangeRate { CurrencyId = foreign.Id, ValidFrom = DateTime.UtcNow.AddDays(-1), Rate = 2m, EntityId = entity.Id };
         var account = new Account { Name = name + " receivable", AccountType = AccountType.Receivable, CurrencyId = foreign.Id, EntityId = entity.Id };
         db.Periods.Add(period);
         db.ExchangeRates.Add(rate);
@@ -70,7 +76,7 @@ public class CommandLineTests
             CurrencyId = foreign.Id,
             ExchangeRateId = rate.Id,
             PeriodId = period.Id,
-            EntryDate = new DateTime(DateTime.Now.Year - 1, 12, 31),
+            EntryDate = new DateTime(DateTime.UtcNow.Year - 1, 12, 31, 0, 0, 0, DateTimeKind.Utc),
             Reference = "opening",
             BalanceType = Side.Debit,
             BalanceValue = 100m,
@@ -135,6 +141,57 @@ public class CommandLineTests
 
         Assert.Equal(0, exitCode);
         Assert.Equal("No misattached Balances found.", output.ToString().Trim());
+    }
+
+    private sealed class PostgreSqlFactAttribute : FactAttribute
+    {
+        public PostgreSqlFactAttribute()
+        {
+            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LEDGERS_TEST_POSTGRES")))
+            {
+                Skip = "Set LEDGERS_TEST_POSTGRES to an empty disposable PostgreSQL database.";
+            }
+        }
+    }
+
+    [PostgreSqlFact]
+    public async Task PostgreSqlCommandsUseCustomPrefixAndRepairOnlyWithApply()
+    {
+        var connection = Environment.GetEnvironmentVariable("LEDGERS_TEST_POSTGRES")!;
+        const string prefix = "cli_test_";
+        await using var db = new LedgerDbContext(new DbContextOptionsBuilder().UseNpgsql(connection).Options,
+            new LedgerOptions { TablePrefix = prefix, HashSeed = "test-seed" });
+        await db.Database.EnsureCreatedAsync();
+        var (entityId, balanceId) = await SeedAuditCandidateAsync(db, "Postgres", "GBP", "USD");
+        var entity = await db.Entities.SingleAsync(e => e.Id == entityId);
+        entity.YearStart = 7;
+        var current = await db.Periods.SingleAsync(p => p.EntityId == entityId);
+        var previous = new Period { CalendarYear = current.CalendarYear - 1, PeriodCount = 1, EntityId = entityId };
+        db.Periods.Add(previous);
+        await db.SaveChangesAsync();
+        var created = new DateTime(current.CalendarYear, 3, 10, 0, 0, 0, DateTimeKind.Utc);
+        await db.Unscoped<Balance>().Where(b => b.Id == balanceId)
+            .ExecuteUpdateAsync(s => s.SetProperty(b => b.CreatedAt, created));
+
+        async Task<string> Run(string command, params string[] extra)
+        {
+            var output = new StringWriter();
+            var error = new StringWriter();
+            var code = await LedgerCommands.RunAsync(
+                [command, "--provider=PostgreSQL", "--connection", connection, "--table-prefix", prefix,
+                    "--entity", entityId.ToString(), .. extra], output, error);
+            Assert.True(code == 0, error.ToString());
+            return output.ToString();
+        }
+
+        Task<long> ReadPeriod() => db.Unscoped<Balance>().Where(b => b.Id == balanceId)
+            .Select(b => b.PeriodId).SingleAsync();
+
+        Assert.True(HasAuditRow(await Run("audit-balances"), balanceId, entityId, "200"));
+        Assert.Contains("Nothing was changed", await Run("repair-balances"));
+        Assert.Equal(current.Id, await ReadPeriod());
+        Assert.Contains("1 of 1 Balances moved", await Run("repair-balances", "--apply"));
+        Assert.Equal(previous.Id, await ReadPeriod());
     }
 
     [Fact]

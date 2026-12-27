@@ -18,9 +18,10 @@ public static class LedgerCommands
     /// <summary>The exit code of a command line that could not be understood.</summary>
     public const int UsageError = 2;
 
-    /// <summary>The only database provider the commands can open.</summary>
+    /// <summary>The default database provider.</summary>
     public const string SupportedProvider = "sqlite";
 
+    private const string PostgreSqlProvider = "postgresql";
     private const string AuditCommand = "audit-balances";
     private const string RepairCommand = "repair-balances";
 
@@ -28,13 +29,13 @@ public static class LedgerCommands
     public static string Usage =>
         """
         Usage:
-          ledgers-cli audit-balances [--entity <id>] --connection <text> [--provider sqlite] [--table-prefix <prefix>]
-          ledgers-cli repair-balances [--entity <id>] --connection <text> [--provider sqlite] [--table-prefix <prefix>] [--apply]
+          ledgers-cli audit-balances [--entity <id>] --connection <text> [--provider <name>] [--table-prefix <prefix>]
+          ledgers-cli repair-balances [--entity <id>] --connection <text> [--provider <name>] [--table-prefix <prefix>] [--apply]
 
         Options:
           --entity <id>        The entity to check. Without it, every entity is checked.
           --connection <text>  The database connection string (required), for example Data Source=ledgers.db for SQLite.
-          --provider <name>    The database provider. Only sqlite is supported for now; any other value is rejected (exit 2).
+          --provider <name>    The database provider. Choose sqlite (default) or postgresql.
           --table-prefix <p>   The prefix of the library's tables (default accounting_). Set it to the prefix your existing tables use.
           --apply              repair-balances only: move the Balances instead of only listing them.
 
@@ -92,12 +93,13 @@ public static class LedgerCommands
     public static int Run(string[] args, TextWriter output, TextWriter error) =>
         RunAsync(args, output, error).GetAwaiter().GetResult();
 
-    private sealed record Request(long? EntityId, string Connection, string TablePrefix, bool Apply);
+    private sealed record Request(long? EntityId, string Connection, string Provider, string TablePrefix, bool Apply);
 
     private static (Request? Request, int ExitCode) Parse(string command, string[] options, TextWriter output, TextWriter error)
     {
         long? entityId = null;
         string? connection = null;
+        var provider = SupportedProvider;
         var tablePrefix = new LedgerOptions().TablePrefix;
         var apply = false;
 
@@ -143,10 +145,18 @@ public static class LedgerCommands
 
                 case "--provider":
                 {
-                    var provider = inlineValue ?? (i + 1 < options.Length ? options[++i] : null);
-                    if (!string.Equals(provider, SupportedProvider, StringComparison.OrdinalIgnoreCase))
+                    var value = inlineValue ?? (i + 1 < options.Length ? options[++i] : null);
+                    if (string.Equals(value, SupportedProvider, StringComparison.OrdinalIgnoreCase))
                     {
-                        error.WriteLine($"Unsupported provider '{provider}'. Only {SupportedProvider} is supported for now.");
+                        provider = SupportedProvider;
+                    }
+                    else if (string.Equals(value, PostgreSqlProvider, StringComparison.OrdinalIgnoreCase))
+                    {
+                        provider = PostgreSqlProvider;
+                    }
+                    else
+                    {
+                        error.WriteLine($"Unsupported provider '{value}'. Choose {SupportedProvider} or {PostgreSqlProvider}.");
                         return (null, UsageError);
                     }
 
@@ -186,13 +196,23 @@ public static class LedgerCommands
             return (null, UsageError);
         }
 
-        return (new Request(entityId, connection, tablePrefix, apply), Success);
+        return (new Request(entityId, connection, provider, tablePrefix, apply), Success);
     }
 
     private static async Task<int> ExecuteAsync(string command, Request request, TextWriter output, TextWriter error, CancellationToken ct)
     {
         var options = new LedgerOptions { TablePrefix = request.TablePrefix };
-        await using var db = new LedgerDbContext(new DbContextOptionsBuilder().UseSqlite(request.Connection).Options, options);
+        var builder = new DbContextOptionsBuilder();
+        if (request.Provider == PostgreSqlProvider)
+        {
+            builder.UseNpgsql(request.Connection);
+        }
+        else
+        {
+            builder.UseSqlite(request.Connection);
+        }
+
+        await using var db = new LedgerDbContext(builder.Options, options);
 
         Entity? entity = null;
         if (request.EntityId is { } entityId)

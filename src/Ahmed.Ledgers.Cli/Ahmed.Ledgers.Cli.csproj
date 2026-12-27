@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.0" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" />
     <ProjectReference Include="..\Ahmed.Ledgers\Ahmed.Ledgers.csproj" />
   </ItemGroup>
 

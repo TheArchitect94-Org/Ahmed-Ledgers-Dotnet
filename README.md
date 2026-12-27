@@ -317,8 +317,9 @@ ledgers-cli audit-balances --entity 1 --connection "Data Source=ledgers.db"
 ledgers-cli repair-balances --entity 1 --connection "Data Source=ledgers.db" [--apply]
 ```
 
-`--connection` is required. `--entity` limits the check to one entity; without it every entity is checked. `--provider sqlite` is the default and the only provider supported; any
-other value exits with code 2. `--table-prefix` names the prefix of the library's tables. Exit codes: 0 success, 1 failure
+`--connection` is required. `--entity` limits the check to one entity; without it every entity is checked. `--provider sqlite` is the default. Use `--provider postgresql` with an Npgsql connection string to check an existing PostgreSQL ledger.
+For example, `ledgers-cli audit-balances --provider postgresql --connection "Host=localhost;Database=ledgers" --table-prefix accounting_`.
+Unknown providers exit with code 2. `--table-prefix` names the prefix of the library's tables. Exit codes: 0 success, 1 failure
 (such as an unknown entity), 2 a command line that could not be understood.
 
 ## Open items
