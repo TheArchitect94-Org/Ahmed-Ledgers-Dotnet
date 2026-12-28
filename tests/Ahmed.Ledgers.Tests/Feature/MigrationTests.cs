@@ -4,6 +4,9 @@ using Ahmed.Ledgers.Migrations;
 using Ahmed.Ledgers.Models;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Migrations.Operations;
 
 namespace Ahmed.Ledgers.Tests.Feature;
 
@@ -116,11 +119,56 @@ public class MigrationTests
                 $"INSERT INTO accounting_tombstones (subject_id, subject_type, created_at, updated_at, entity_id) VALUES (1, {subjectType}, '2026-12-12 00:00:00', '2026-12-12 00:00:00', {entityId})");
         }
 
-        await db.Database.ExecuteSqlRawAsync(_20261212013739_InitialCreate.EntrySubjectTypeRewrite);
+        var updates = new _20261212013739_InitialCreate().UpOperations
+            .OfType<UpdateDataOperation>().ToList();
+        await ExecuteOperationsAsync(db, updates);
 
         var names = await db.Tombstones.IgnoreQueryFilters().OrderBy(t => t.Id).Select(t => t.SubjectType).ToListAsync();
         Assert.Equal(
             ["Accounting.Models.Entry", "Accounting.Models.Entry", "Accounting.Models.Entry", "Accounting.Models.Entry", "Accounting.Models.Account"],
             names);
+    }
+
+    [Fact]
+    public async Task AppMigrationRewritesOnlyTheTableFromItsTargetModel()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder().UseSqlite(connection).Options;
+        await using var db = new LedgerDbContext(options, new LedgerOptions { TablePrefix = "shop_" });
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TABLE shop_tombstones (legacy_type TEXT);
+            CREATE TABLE accounting_tombstones (subject_type TEXT);
+            INSERT INTO shop_tombstones VALUES ('Accounting.Entries.CashSale'), ('Other.Entry');
+            INSERT INTO accounting_tombstones VALUES ('Accounting.Entries.CashSale');
+            """);
+
+        await ExecuteOperationsAsync(db, new CustomPrefixRewrite().UpOperations);
+
+        Assert.Equal(["Accounting.Models.Entry", "Other.Entry"],
+            await ReadAsync(connection, "SELECT legacy_type FROM shop_tombstones ORDER BY rowid"));
+        Assert.Equal(["Accounting.Entries.CashSale"],
+            await ReadAsync(connection, "SELECT subject_type FROM accounting_tombstones"));
+    }
+
+    private static async Task ExecuteOperationsAsync(LedgerDbContext db, IReadOnlyList<MigrationOperation> operations)
+    {
+        foreach (var command in db.GetService<IMigrationsSqlGenerator>().Generate(operations))
+        {
+            await db.Database.ExecuteSqlRawAsync(command.CommandText);
+        }
+    }
+
+    private sealed class CustomPrefixRewrite : Migration
+    {
+        protected override void BuildTargetModel(ModelBuilder modelBuilder)
+        {
+            var entity = modelBuilder.Entity(typeof(Tombstone).FullName!);
+            entity.ToTable("shop_tombstones");
+            entity.Property<string>(nameof(Tombstone.SubjectType)).HasColumnType("TEXT").HasColumnName("legacy_type");
+        }
+
+        protected override void Up(MigrationBuilder migrationBuilder) =>
+            Services.Tombstones.RewriteLegacySubjectTypes(migrationBuilder, TargetModel);
     }
 }

@@ -447,7 +447,12 @@ An entity can have a parent entity (`ParentId`), and the entities below it are i
 - **Hashing.** `HashSeed` has no default, because a library should not ship a known seed. `HashingAlgorithm` accepts MD5, SHA1, SHA256, SHA384, SHA512 and the SHA3 family where the platform has it.
 - **Revaluation.** `Revaluation.PrepareBalancesTranslationAsync` returns a `List<Entry>`.
 - **Tombstone subject types.** The shipped migration sets `SubjectType` to `Accounting.Models.Entry` on tombstones that name an `Accounting.Entries.*` entry class.
-- **Custom prefix and the tombstone rewrite.** The migration's rewrite names the default `accounting_tombstones` table, so it does not reach a table with a custom `TablePrefix`. A database with a custom `TablePrefix` that was created by a migration with the default prefix should call `Tombstones.RewriteLegacySubjectTypesAsync(db)` once. It uses the table from the model, and returns the number of rows changed.
+- **Custom prefix and the tombstone rewrite.** In an application-owned migration, call
+  `Ahmed.Ledgers.Services.Tombstones.RewriteLegacySubjectTypes(migrationBuilder, TargetModel);` in `Up` after the
+  tombstone table exists. EF uses the migration's mapped table and subject-type column. For an existing installation,
+  put the call in a new migration so that databases with the previous migration already applied receive it.
+  The original entry subclass cannot be inferred afterwards, so leave the data unchanged in `Down`.
+  The existing `RewriteLegacySubjectTypesAsync(db)` method remains available for one-off maintenance.
 - **Entry side.** `Credited` is fixed by the entry kind and ignored if set. Only `EntryKind.Journal` entries let you choose it, and only they can be `Compound` (other kinds throw `CompoundNotAllowed`).
 - **Tombstones** are recorded only when a user is signed in, so there is no row for system actions.
 - **Posting is atomic.** `PostAsync` saves and posts inside one database transaction, and an unbalanced entry rolls back.
