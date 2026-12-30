@@ -18,6 +18,10 @@ issue or a pull request on [GitHub](https://github.com/TheArchitect94-Org/Ahmed-
 - `src/Ahmed.Ledgers.Cli`: the `ledgers-cli` command-line tool (`audit-balances`, `repair-balances`).
 - `tests/Ahmed.Ledgers.Tests`: xUnit tests on in-memory SQLite databases.
 
+## Run the sample
+
+From [samples/FirstLedger](samples/FirstLedger), run `dotnet run` with the .NET 11 SDK. The sample creates a fresh in-memory SQLite ledger, posts a £25 cash sale and a £75 invoice, then settles the invoice and prints both financial statements. The bank balance and net profit should each be £100.
+
 ## Setup
 
 Register the options and the context in the host's service collection:
