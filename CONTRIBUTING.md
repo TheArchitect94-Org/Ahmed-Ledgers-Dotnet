@@ -44,7 +44,7 @@ your fork is fine. If `origin` points anywhere else, the build stops with "Sourc
 - `tests/Ahmed.Ledgers.Tests` holds the tests: `Unit` for single classes and `Feature` for behaviour across the pipeline, with
   `Harness` for building entities, accounts and entries.
 
-The README describes each feature and lists the known limits.
+The README gives an overview, and the `docs` folder describes each feature and its limits.
 
 ## Making a change
 
@@ -53,7 +53,7 @@ The README describes each feature and lists the known limits.
 3. Add tests. A bug fix should come with a test that fails without the fix. A new behaviour should have tests for the normal
    case and for the cases that must be refused.
 4. Make sure the build has no warnings and every test passes.
-5. Update the README when behaviour or the public surface changes. You do not need to change the test count in its Status
+5. Update the README or the pages in `docs` when behaviour or the public surface changes. You do not need to change the test count in its Status
    section, because it is updated at release time.
 
 ### Code style
