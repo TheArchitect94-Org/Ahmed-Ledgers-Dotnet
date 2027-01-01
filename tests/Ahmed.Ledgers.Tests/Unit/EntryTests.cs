@@ -192,6 +192,73 @@ public class EntryTests
     }
 
     [Fact]
+    public async Task AChangeToThePostedFieldsOfAnEntryIsRefused()
+    {
+        await using var h = await Harness.CreateAsync();
+        var account = await h.AccountAsync(AccountType.Bank);
+        var posted = await JournalAsync(h, account, 50m);
+        var other = await h.AccountAsync(AccountType.CurrentAsset);
+
+        var changes = new (string Field, Action<Entry> Change)[]
+        {
+            (nameof(Entry.AccountId), e => e.AccountId = other.Id),
+            (nameof(Entry.EntryDate), e => e.EntryDate = e.EntryDate.AddHours(-1)),
+            (nameof(Entry.MainAccountAmount), e => e.MainAccountAmount += 1m),
+            (nameof(Entry.Credited), e => e.Credited = !e.Credited),
+            (nameof(Entry.Number), e => e.Number = "JN01/9999"),
+            (nameof(Entry.PartyId), e => e.PartyId = 987654),
+            (nameof(Entry.CostCentreId), e => e.CostCentreId = 987654),
+            (nameof(Entry.CurrencyId), e => e.CurrencyId += 1),
+            (nameof(Entry.ExchangeRateId), e => e.ExchangeRateId += 1),
+        };
+
+        foreach (var (field, change) in changes)
+        {
+            h.Db.ChangeTracker.Clear();
+            var entry = await h.Db.Entries.SingleAsync(e => e.Id == posted.Id);
+            change(entry);
+
+            var error = await Assert.ThrowsAsync<PostedEntry>(() => h.Db.SaveChangesAsync());
+            Assert.True(error.Message == "Cannot change a posted Entry", field);
+        }
+    }
+
+    [Fact]
+    public async Task TheNarrationAndReferenceOfAPostedEntryCanStillBeChanged()
+    {
+        await using var h = await Harness.CreateAsync();
+        var posted = await JournalAsync(h, await h.AccountAsync(AccountType.Bank), 50m);
+
+        h.Db.ChangeTracker.Clear();
+        var entry = await h.Db.Entries.SingleAsync(e => e.Id == posted.Id);
+        entry.Narration = "corrected wording";
+        entry.Reference = "REF-1";
+        await h.Db.SaveChangesAsync();
+
+        h.Db.ChangeTracker.Clear();
+        var saved = await h.Db.Entries.SingleAsync(e => e.Id == posted.Id);
+        Assert.Equal("corrected wording", saved.Narration);
+        Assert.Equal("REF-1", saved.Reference);
+    }
+
+    [Fact]
+    public async Task AnUnpostedEntryCanStillBeChanged()
+    {
+        await using var h = await Harness.CreateAsync();
+        var account = await h.AccountAsync(AccountType.Bank);
+        var draft = await JournalAsync(h, account, 50m, post: false);
+        var other = await h.AccountAsync(AccountType.CurrentAsset);
+
+        draft.AccountId = other.Id;
+        draft.EntryDate = draft.EntryDate.AddHours(-1);
+        await h.Db.SaveChangesAsync();
+
+        h.Db.ChangeTracker.Clear();
+        var saved = await h.Db.Entries.SingleAsync(e => e.Id == draft.Id);
+        Assert.Equal(other.Id, saved.AccountId);
+    }
+
+    [Fact]
     public async Task EntryDestroying()
     {
         await using var h = await Harness.CreateAsync();

@@ -103,7 +103,7 @@ issues labelled `good first issue` are a good place to start.
 
 ## Status
 
-Test run: 604 total, 604 passed, 0 failed, 0 skipped. The PostgreSQL test runs when `LEDGERS_TEST_POSTGRES` names an empty
+Test run: 607 total, 607 passed, 0 failed, 0 skipped. The PostgreSQL test runs when `LEDGERS_TEST_POSTGRES` names an empty
 database, as it does in CI, and is skipped otherwise.
 
 Released under the MIT License.

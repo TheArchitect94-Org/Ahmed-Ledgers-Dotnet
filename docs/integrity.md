@@ -27,6 +27,11 @@ including its cost centre, makes `HasIntegrityAsync` return false. `PostingHashP
 `HashSeed` is required, and posting or verifying fails without it. Parties are not part of the hash in this version: the payload
 has no party field, so changing a posting's `PartyId` does not affect `HasIntegrityAsync`.
 
+The library also protects the entry itself once it is posted. Changing its account, cost centre, party, currency, exchange rate,
+date, number, side, compound flag or main account amount through the context throws `PostedEntry` ("Cannot change a posted
+Entry"). `Narration` and `Reference` can still be edited, because the postings do not depend on them. The hash covers posting
+rows only, so an edit made to an entry row directly in the database, outside the library, is not detected.
+
 ## Integrity report
 
 `IntegrityReport.GetAsync(db, entity, start, end, ct)` checks the postings and entries dated from `start` to the end of `end` and

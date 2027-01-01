@@ -19,6 +19,8 @@ internal sealed class EntryRule : ISaveRule
 
     private static async Task ProcessEntryAsync(LedgerDbContext db, EntityEntry tracked, Entry entry, CancellationToken ct)
     {
+        await RefuseChangesToPostedEntryAsync(db, tracked, entry, ct);
+
         var options = db.LedgerOptions;
         var entity = await db.RequireEntityAsync(entry.EntityId, ct);
 
@@ -115,6 +117,29 @@ internal sealed class EntryRule : ISaveRule
         }
 
         await LineRule.FlushLinesAsync(db, entry, ct);
+    }
+
+    // Narration and Reference stay editable: the posting rows and their hashes do not depend on them
+    private static readonly HashSet<string> PostedImmutable =
+    [
+        nameof(Entry.AccountId), nameof(Entry.CostCentreId), nameof(Entry.PartyId), nameof(Entry.CurrencyId),
+        nameof(Entry.ExchangeRateId), nameof(Entry.EntryDate), nameof(Entry.Number), nameof(Entry.Credited),
+        nameof(Entry.Compound), nameof(Entry.MainAccountAmount), nameof(Entry.EntryKind),
+    ];
+
+    private static async Task RefuseChangesToPostedEntryAsync(LedgerDbContext db, EntityEntry tracked, Entry entry, CancellationToken ct)
+    {
+        if (tracked.State != EntityState.Modified)
+        {
+            return;
+        }
+
+        var changed = tracked.Properties.Any(p => PostedImmutable.Contains(p.Metadata.Name)
+                                                   && !Equals(p.OriginalValue, p.CurrentValue));
+        if (changed && await db.IsPostedAsync(entry.Id, ct))
+        {
+            throw new PostedEntry("change");
+        }
     }
 
     internal static async Task<string> NextEntryNumberAsync(LedgerDbContext db, EntryKind type, DateTime date,
