@@ -186,7 +186,9 @@ public class CommandLineTests
         await db.SaveChangesAsync();
         var created = new DateTime(current.CalendarYear, 3, 10, 0, 0, 0, DateTimeKind.Utc);
         await db.Unscoped<Balance>().Where(b => b.Id == balanceId)
-            .ExecuteUpdateAsync(s => s.SetProperty(b => b.CreatedAt, created));
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(b => b.CreatedAt, created)
+                .SetProperty(b => b.UpdatedAt, created.AddDays(1)));
 
         async Task<string> Run(string command, params string[] extra)
         {
@@ -202,7 +204,8 @@ public class CommandLineTests
         Task<long> ReadPeriod() => db.Unscoped<Balance>().Where(b => b.Id == balanceId)
             .Select(b => b.PeriodId).SingleAsync();
 
-        Assert.True(HasAuditRow(await Run("audit-balances"), balanceId, entityId, "200"));
+        var audit = await Run("audit-balances");
+        Assert.True(HasAuditRow(audit, balanceId, entityId, "200"), audit);
         Assert.Contains("Nothing was changed", await Run("repair-balances"));
         Assert.Equal(current.Id, await ReadPeriod());
         Assert.Contains("1 of 1 Balances moved", await Run("repair-balances", "--apply"));
